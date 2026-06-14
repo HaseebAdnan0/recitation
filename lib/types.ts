@@ -1,0 +1,165 @@
+// ─────────────────────────────────────────────────────────────────────────
+// Domain types — the shared contract for the whole app.
+// ─────────────────────────────────────────────────────────────────────────
+
+/** Lightweight surah metadata (for the library grid + pickers). */
+export interface SurahMeta {
+  /** 1‑114 */
+  number: number;
+  /** Arabic name, e.g. "الفاتحة" */
+  nameArabic: string;
+  /** Latinised simple name, e.g. "Al-Fatihah" */
+  nameSimple: string;
+  /** Translated meaning, e.g. "The Opener" */
+  nameEnglish: string;
+  versesCount: number;
+  revelationPlace: "makkah" | "madinah";
+}
+
+/** A single word inside an ayah. */
+export interface AyahWord {
+  position: number;
+  textUthmani: string;
+  transliteration?: string;
+  translation?: string;
+}
+
+/**
+ * Per-word timing within an ayah: `[wordPosition, fromMs, toMs]`.
+ * This is the Quran.com `segments` shape (gapless `chapter_recitations`).
+ */
+export type WordSegment = [position: number, fromMs: number, toMs: number];
+
+/** An ayah with its text and (optionally) the active translation. */
+export interface Ayah {
+  /** Ayah number within its surah (1-based). */
+  number: number;
+  /** Global verse key, e.g. "2:255". */
+  verseKey: string;
+  /** Uthmani Arabic text. */
+  arabic: string;
+  words?: AyahWord[];
+  /** Plain-text translation for the active translation resource. */
+  translation?: string;
+}
+
+/** Timing for one ayah against an audio track. */
+export interface VerseTiming {
+  verseKey: string;
+  /** Ayah number within surah. */
+  number: number;
+  startMs: number;
+  endMs: number;
+  /** Optional per-word segments for karaoke-style highlighting. */
+  words?: WordSegment[];
+}
+
+/** A reciter / recitation style (Quran.com recitation resource). */
+export interface Reciter {
+  id: number;
+  name: string;
+  style?: string;
+}
+
+/** A translation resource (Quran.com translation resource). */
+export interface TranslationResource {
+  id: number;
+  name: string;
+  authorName: string;
+  /** Lowercased language name, e.g. "english", "french". */
+  languageName: string;
+  slug?: string;
+}
+
+// ─── Studio / rendering ────────────────────────────────────────────────────
+
+export type AspectRatio = "16:9" | "9:16" | "1:1" | "4:5";
+
+export type TranslationFont = "sans" | "cinzel";
+
+export interface BackgroundAsset {
+  id: string;
+  source: "pexels" | "pixabay" | "upload";
+  type: "video" | "photo";
+  /** Poster/thumbnail image URL. */
+  previewImage: string;
+  /** Playable mp4 (video) or full image URL. For uploads, an object URL. */
+  url: string;
+  width: number;
+  height: number;
+  durationSec?: number;
+  author?: string;
+  authorUrl?: string;
+  /** The provider's web page for the asset (for attribution links). */
+  sourceUrl?: string;
+}
+
+export interface StudioConfig {
+  reciterId: number;
+  aspectRatio: AspectRatio;
+  /** Arabic font size in px, expressed at the 1080-wide reference canvas. */
+  arabicSize: number;
+  showTranslation: boolean;
+  translationId: number;
+  translationSize: number;
+  translationFont: TranslationFont;
+  /** Hex colour, e.g. "#ffffff". */
+  textColor: string;
+  /** Dark overlay opacity, 0‑1. */
+  overlayOpacity: number;
+  background: BackgroundAsset | null;
+}
+
+/** Where the recitation audio comes from. */
+export interface AudioSource {
+  kind: "reciter" | "custom";
+  /** Full mp3 URL (reciter) or object URL (custom upload). */
+  url: string;
+  /** Original filename, for custom uploads. */
+  name?: string;
+}
+
+/**
+ * Everything the Studio needs to preview + render: the verses, their text,
+ * their timings, the audio, and the visual config.
+ */
+export interface StudioProject {
+  surah: SurahMeta;
+  /** Selected ayahs, in order, with text + timing. */
+  verses: Array<Ayah & { timing: VerseTiming }>;
+  audio: AudioSource;
+  config: StudioConfig;
+  title?: string;
+}
+
+// ─── AI alignment (custom audio) ───────────────────────────────────────────
+
+export interface AlignmentWord {
+  text: string;
+  startMs: number;
+  endMs: number;
+  confidence?: number;
+}
+
+export interface AlignmentResult {
+  /** Per-ayah boundaries derived from the alignment. */
+  verses: VerseTiming[];
+  provider: "assemblyai" | "mock";
+  /** Raw ASR words (debugging / manual adjustment). */
+  raw?: AlignmentWord[];
+  /** Low-confidence / fallback notices to surface to the user. */
+  warnings?: string[];
+}
+
+// ─── API request/response payloads ─────────────────────────────────────────
+
+/** Normalised background search hit returned by our proxy routes. */
+export type BackgroundSearchResult = BackgroundAsset;
+
+export interface BackgroundSearchResponse {
+  results: BackgroundSearchResult[];
+  page: number;
+  hasMore: boolean;
+  /** Present when a provider is disabled (missing key). */
+  disabled?: boolean;
+}

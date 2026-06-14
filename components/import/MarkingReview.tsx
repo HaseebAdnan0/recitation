@@ -1,0 +1,173 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import type { VerseTiming } from "@/lib/types";
+import { Eyebrow } from "@/components/ui/controls";
+import { formatDuration } from "@/lib/utils";
+
+const NUDGE_MS = 200;
+
+interface ReviewAyah {
+  number: number;
+  verseKey: string;
+  arabic: string;
+  translation?: string;
+}
+
+/**
+ * Lets the user fine-tune the AI-detected per-ayah boundaries against the
+ * audio before continuing to the Studio. Timings are kept monotonic.
+ */
+export function MarkingReview({
+  audioUrl,
+  ayahs,
+  timings,
+  onChange,
+}: {
+  audioUrl: string;
+  ayahs: ReviewAyah[];
+  timings: VerseTiming[];
+  onChange: (t: VerseTiming[]) => void;
+}) {
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const [currentMs, setCurrentMs] = useState(0);
+
+  useEffect(() => {
+    const el = audioRef.current;
+    if (!el) return;
+    const onTime = () => setCurrentMs(el.currentTime * 1000);
+    el.addEventListener("timeupdate", onTime);
+    return () => el.removeEventListener("timeupdate", onTime);
+  }, []);
+
+  /**
+   * Apply a change to one boundary and re-clamp the whole list so that for
+   * every i: start[i] < end[i] and end[i] <= start[i+1].
+   */
+  function update(index: number, field: "startMs" | "endMs", valueMs: number) {
+    const next = timings.map((t) => ({ ...t }));
+    next[index] = { ...next[index], [field]: Math.max(0, Math.round(valueMs)) };
+
+    // Forward sweep: keep each segment valid + non-overlapping.
+    for (let i = 0; i < next.length; i++) {
+      const prevEnd = i > 0 ? next[i - 1].endMs : 0;
+      // start cannot precede the previous ayah's end.
+      next[i].startMs = Math.max(next[i].startMs, prevEnd);
+      // end must stay after start.
+      next[i].endMs = Math.max(next[i].endMs, next[i].startMs + 1);
+    }
+    onChange(next);
+  }
+
+  function nudge(index: number, field: "startMs" | "endMs", delta: number) {
+    update(index, field, timings[index][field] + delta);
+  }
+
+  function setStartToCurrent(index: number) {
+    update(index, "startMs", currentMs);
+  }
+
+  function seekTo(ms: number) {
+    const el = audioRef.current;
+    if (!el) return;
+    el.currentTime = ms / 1000;
+    setCurrentMs(ms);
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-xl border border-border bg-surface p-3">
+        <audio ref={audioRef} src={audioUrl} controls className="w-full" />
+        <div className="mt-2 text-xs text-faint">
+          Playhead — {formatDuration(currentMs)}
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        <Eyebrow>Review verse boundaries</Eyebrow>
+        <ul className="space-y-2">
+          {ayahs.map((a, i) => {
+            const t = timings[i];
+            if (!t) return null;
+            return (
+              <li
+                key={a.verseKey}
+                className="rounded-2xl border border-border bg-surface-2 p-4"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-faint">{a.verseKey}</span>
+                    </div>
+                    <p
+                      dir="rtl"
+                      className="arabic mt-1 text-right text-lg leading-relaxed text-fg"
+                    >
+                      {a.arabic}
+                    </p>
+                    {a.translation && (
+                      <p className="mt-1 text-sm text-muted">{a.translation}</p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {(["startMs", "endMs"] as const).map((field) => (
+                    <div
+                      key={field}
+                      className="rounded-xl border border-border bg-surface px-3 py-2"
+                    >
+                      <div className="flex items-center justify-between">
+                        <Eyebrow>{field === "startMs" ? "Start" : "End"}</Eyebrow>
+                        <button
+                          type="button"
+                          onClick={() => seekTo(t[field])}
+                          className="font-mono text-sm text-fg transition-colors hover:text-emerald"
+                          title="Seek to this time"
+                        >
+                          {formatDuration(t[field])}
+                        </button>
+                      </div>
+                      <div className="mt-2 flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => nudge(i, field, -NUDGE_MS)}
+                          aria-label={`Nudge ${field} earlier`}
+                          className="flex h-7 w-7 items-center justify-center rounded-lg border border-border bg-surface-2 text-muted transition-colors hover:border-border-strong hover:text-fg"
+                        >
+                          −
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => nudge(i, field, NUDGE_MS)}
+                          aria-label={`Nudge ${field} later`}
+                          className="flex h-7 w-7 items-center justify-center rounded-lg border border-border bg-surface-2 text-muted transition-colors hover:border-border-strong hover:text-fg"
+                        >
+                          +
+                        </button>
+                        {field === "startMs" && (
+                          <button
+                            type="button"
+                            onClick={() => setStartToCurrent(i)}
+                            className="ml-auto rounded-lg border border-border bg-surface-2 px-2.5 py-1 text-[11px] text-muted transition-colors hover:border-emerald/60 hover:text-emerald"
+                            title="Set start to the current audio time"
+                          >
+                            Set to playhead
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="text-xs text-faint">
+          Use the −/+ buttons to nudge boundaries by {NUDGE_MS}ms, or play the
+          audio and tap “Set to playhead” to mark a verse start precisely.
+        </p>
+      </div>
+    </div>
+  );
+}

@@ -1,26 +1,92 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* ─────────────────────────────────────────────────────────────────────────
+   Design tokens — dark, calm, with emerald + gold accents.
+   ───────────────────────────────────────────────────────────────────────── */
+@theme {
+  --color-bg: #07090b;
+  --color-bg-soft: #0b0e12;
+  --color-surface: #0f1217;
+  --color-surface-2: #161b21;
+  --color-border: rgba(255, 255, 255, 0.08);
+  --color-border-strong: rgba(255, 255, 255, 0.16);
+
+  --color-fg: #ededed;
+  --color-muted: rgba(237, 237, 237, 0.56);
+  --color-faint: rgba(237, 237, 237, 0.48);
+
+  --color-emerald: #10b981;
+  --color-emerald-dim: #0c6b50;
+  --color-gold: #cf9f52;
+  --color-gold-dim: #8a6a2f;
+
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-arabic: "Amiri", "Scheherazade New", serif;
+  --font-cinzel: "Cinzel", serif;
+  --font-display: "Cormorant Garamond", Georgia, "Times New Roman", serif;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+@layer base {
+  html {
+    height: 100%;
+    color-scheme: dark;
+  }
+  body {
+    min-height: 100%;
+    background-color: var(--color-bg);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  ::selection {
+    background: color-mix(in srgb, var(--color-emerald) 35%, transparent);
+  }
+
+  /* Slim, dark scrollbars */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  *::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.14);
+    border-radius: 9999px;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer components {
+  /* Uppercase, letter-spaced section label (e.g. "RÉCITATION POPULAIRE"). */
+  .label-eyebrow {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--color-faint);
+  }
+
+  /* Arabic ayah text. */
+  .arabic {
+    font-family: var(--font-arabic);
+    direction: rtl;
+    line-height: 2;
+    font-feature-settings: "calt", "liga";
+  }
+
+  .card {
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 1rem;
+  }
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }

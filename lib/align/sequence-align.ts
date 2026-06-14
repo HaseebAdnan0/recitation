@@ -1,0 +1,299 @@
+// ─────────────────────────────────────────────────────────────────────────
+// Sequence alignment: map noisy ASR words onto the KNOWN ayah words to derive
+// per-ayah audio boundaries. Pure + unit-testable (no I/O, no DOM).
+//
+// Strategy:
+//   1. `buildGoldWords` — tokenize each known ayah's Arabic into normalised
+//      words, tagging every token with its ayah number (in recitation order).
+//   2. `alignSequences` — Needleman–Wunsch global alignment of the ASR tokens
+//      against the gold tokens (match=+2, mismatch=-1, gap=-1). For each gold
+//      index we get the matched ASR index (or null when it was a gap).
+//   3. `deriveVerseBoundaries` — walk the gold→asr mapping per ayah, take the
+//      first/last aligned ASR word's start/end, then interpolate/snap to keep
+//      the resulting VerseTimings monotonic and non-overlapping.
+// ─────────────────────────────────────────────────────────────────────────
+
+import type { AlignmentWord, VerseTiming } from "@/lib/types";
+import { normalizeArabic, tokenizeArabic } from "@/lib/utils";
+
+/** A normalised known-ayah word tagged with the ayah it belongs to. */
+export interface GoldWord {
+  /** Normalised token (output of `normalizeArabic`). */
+  text: string;
+  /** Ayah number (within surah) this token belongs to. */
+  ayah: number;
+}
+
+/**
+ * Tokenize each known ayah's Arabic and tag every token with its ayah number,
+ * preserving recitation order. Empty tokens are dropped by `tokenizeArabic`.
+ */
+export function buildGoldWords(
+  ayahs: { number: number; arabic: string }[],
+): GoldWord[] {
+  const out: GoldWord[] = [];
+  for (const a of ayahs) {
+    for (const text of tokenizeArabic(a.arabic)) {
+      out.push({ text, ayah: a.number });
+    }
+  }
+  return out;
+}
+
+const MATCH = 2;
+const MISMATCH = -1;
+const GAP = -1;
+
+type Move = "diag" | "up" | "left";
+
+/**
+ * Needleman–Wunsch global alignment over already-normalised tokens. Returns,
+ * for each gold index, the matched ASR index (or `null` when that gold token
+ * aligned to a gap). ASR-only insertions are simply not represented in the
+ * output (they don't map to any gold word).
+ */
+export function alignSequences(
+  asr: string[],
+  gold: string[],
+): Array<{ goldIndex: number; asrIndex: number | null }> {
+  const n = gold.length;
+  const m = asr.length;
+
+  // Trivial cases.
+  if (n === 0) return [];
+  if (m === 0) {
+    return gold.map((_, goldIndex) => ({ goldIndex, asrIndex: null }));
+  }
+
+  // score[i][j] = best score aligning gold[0..i) with asr[0..j).
+  // trace[i][j] = the move that produced score[i][j].
+  const score: number[][] = Array.from({ length: n + 1 }, () =>
+    new Array<number>(m + 1).fill(0),
+  );
+  const trace: Move[][] = Array.from({ length: n + 1 }, () =>
+    new Array<Move>(m + 1).fill("diag"),
+  );
+
+  for (let i = 1; i <= n; i++) {
+    score[i][0] = i * GAP;
+    trace[i][0] = "up";
+  }
+  for (let j = 1; j <= m; j++) {
+    score[0][j] = j * GAP;
+    trace[0][j] = "left";
+  }
+
+  for (let i = 1; i <= n; i++) {
+    for (let j = 1; j <= m; j++) {
+      const same = gold[i - 1] === asr[j - 1];
+      const diag = score[i - 1][j - 1] + (same ? MATCH : MISMATCH);
+      const up = score[i - 1][j] + GAP; // gold consumed, asr gap
+      const left = score[i][j - 1] + GAP; // asr consumed, gold gap
+
+      let best = diag;
+      let move: Move = "diag";
+      if (up > best) {
+        best = up;
+        move = "up";
+      }
+      if (left > best) {
+        best = left;
+        move = "left";
+      }
+      score[i][j] = best;
+      trace[i][j] = move;
+    }
+  }
+
+  // Backtrack from (n, m).
+  const result: Array<{ goldIndex: number; asrIndex: number | null }> = [];
+  let i = n;
+  let j = m;
+  while (i > 0 || j > 0) {
+    if (i > 0 && j > 0 && trace[i][j] === "diag") {
+      const same = gold[i - 1] === asr[j - 1];
+      result.push({ goldIndex: i - 1, asrIndex: same ? j - 1 : null });
+      i--;
+      j--;
+    } else if (i > 0 && (j === 0 || trace[i][j] === "up")) {
+      // gold[i-1] aligned to a gap.
+      result.push({ goldIndex: i - 1, asrIndex: null });
+      i--;
+    } else {
+      // asr[j-1] aligned to a gap → an ASR-only insertion; not emitted.
+      j--;
+    }
+  }
+
+  result.reverse();
+  return result;
+}
+
+/**
+ * Derive per-ayah [startMs, endMs] from an alignment of ASR words to the known
+ * ayah words. Robust to unmatched boundary words: missing starts snap to the
+ * previous ayah's end (or are interpolated), and the whole sequence is forced
+ * monotonic + non-overlapping.
+ */
+export function deriveVerseBoundaries(input: {
+  ayahs: { number: number; verseKey: string; arabic: string }[];
+  asrWords: AlignmentWord[];
+  /**
+   * Optional sink for non-fatal notices. When the ASR transcript shares no
+   * words with the gold text (so timings had to be estimated), a warning is
+   * pushed here for the caller to surface to the user.
+   */
+  warnings?: string[];
+}): VerseTiming[] {
+  const { ayahs, asrWords, warnings } = input;
+  if (ayahs.length === 0) return [];
+
+  const gold = buildGoldWords(ayahs);
+  const goldTokens = gold.map((g) => g.text);
+  const asrTokens = asrWords.map((w) => normalizeArabic(w.text));
+
+  const alignment = alignSequences(asrTokens, goldTokens);
+
+  // For each gold index, the matched ASR index (or null).
+  const matchByGold = new Map<number, number | null>();
+  for (const { goldIndex, asrIndex } of alignment) {
+    matchByGold.set(goldIndex, asrIndex);
+  }
+
+  // Overall span anchors (fall back to the ASR extent, then to 0).
+  const asrStart = asrWords.length ? asrWords[0].startMs : 0;
+  const asrEnd = asrWords.length ? asrWords[asrWords.length - 1].endMs : 0;
+
+  // ── Degenerate case: a non-empty transcript whose words match NO gold word. ──
+  // Every raw start/end would stay null, and the fill/monotonic passes would
+  // collapse the result (ayah 1 spans the whole clip, the rest become 1ms
+  // slivers). Detect "zero matched golds" and instead evenly space the ayahs
+  // across the ASR extent — the same formula as the mock/even path.
+  const anyMatched = Array.from(matchByGold.values()).some((v) => v !== null);
+  if (asrWords.length > 0 && !anyMatched) {
+    warnings?.push("Could not align speech to text — timings estimated");
+    const span = asrEnd - asrStart;
+    const share = span / ayahs.length;
+    return ayahs.map((a, i) => ({
+      verseKey: a.verseKey,
+      number: a.number,
+      startMs: Math.round(asrStart + i * share),
+      endMs: Math.round(asrStart + (i + 1) * share),
+    }));
+  }
+
+  // Collect first/last matched ASR times per ayah.
+  interface Raw {
+    number: number;
+    verseKey: string;
+    startMs: number | null;
+    endMs: number | null;
+  }
+  const byAyah = new Map<number, Raw>();
+  for (const a of ayahs) {
+    byAyah.set(a.number, {
+      number: a.number,
+      verseKey: a.verseKey,
+      startMs: null,
+      endMs: null,
+    });
+  }
+
+  for (let gi = 0; gi < gold.length; gi++) {
+    const ayahNum = gold[gi].ayah;
+    const asrIndex = matchByGold.get(gi);
+    if (asrIndex === null || asrIndex === undefined) continue;
+    const word = asrWords[asrIndex];
+    if (!word) continue;
+    const raw = byAyah.get(ayahNum);
+    if (!raw) continue;
+    if (raw.startMs === null || word.startMs < raw.startMs) {
+      raw.startMs = word.startMs;
+    }
+    if (raw.endMs === null || word.endMs > raw.endMs) {
+      raw.endMs = word.endMs;
+    }
+  }
+
+  // Ordered raw timings (in ayah order as supplied).
+  const raws: Raw[] = ayahs.map((a) => byAyah.get(a.number)!);
+
+  // ── Fill missing starts/ends by interpolation between known anchors. ──
+  // First pass: establish a start for every ayah.
+  for (let i = 0; i < raws.length; i++) {
+    if (raws[i].startMs !== null) continue;
+    // Find previous known end/start to snap to.
+    let prevAnchor: number | null = null;
+    for (let k = i - 1; k >= 0; k--) {
+      if (raws[k].endMs !== null) {
+        prevAnchor = raws[k].endMs;
+        break;
+      }
+      if (raws[k].startMs !== null) {
+        prevAnchor = raws[k].startMs;
+        break;
+      }
+    }
+    // Find next known start to interpolate toward.
+    let nextAnchor: number | null = null;
+    let nextDist = 0;
+    for (let k = i + 1; k < raws.length; k++) {
+      nextDist++;
+      if (raws[k].startMs !== null) {
+        nextAnchor = raws[k].startMs;
+        break;
+      }
+      if (raws[k].endMs !== null) {
+        nextAnchor = raws[k].endMs;
+        break;
+      }
+    }
+    const lo = prevAnchor ?? asrStart;
+    const hi = nextAnchor ?? asrEnd;
+    if (nextAnchor !== null && nextDist > 0 && hi > lo) {
+      // Interpolate the gap evenly across the unknown ayahs before nextAnchor.
+      raws[i].startMs = Math.round(lo + (hi - lo) * (1 / (nextDist + 1)));
+    } else {
+      raws[i].startMs = lo;
+    }
+  }
+
+  // Second pass: establish an end for every ayah (default = next ayah's start).
+  for (let i = 0; i < raws.length; i++) {
+    if (raws[i].endMs !== null) continue;
+    let nextStart: number | null = null;
+    for (let k = i + 1; k < raws.length; k++) {
+      if (raws[k].startMs !== null) {
+        nextStart = raws[k].startMs;
+        break;
+      }
+    }
+    raws[i].endMs = nextStart ?? asrEnd;
+  }
+
+  // ── Force monotonic, non-overlapping, strictly increasing within an ayah. ──
+  const verses: VerseTiming[] = [];
+  let cursor = raws.length ? Math.min(raws[0].startMs!, asrStart) : asrStart;
+  for (let i = 0; i < raws.length; i++) {
+    const r = raws[i];
+    const start = Math.max(r.startMs!, cursor);
+    let end = Math.max(r.endMs!, start + 1);
+    // Don't let this ayah swallow the next one's start if we know it.
+    const nextStart =
+      i + 1 < raws.length && raws[i + 1].startMs !== null
+        ? raws[i + 1].startMs!
+        : null;
+    if (nextStart !== null && end > nextStart && nextStart > start) {
+      end = nextStart;
+    }
+    verses.push({
+      verseKey: r.verseKey,
+      number: r.number,
+      startMs: Math.round(start),
+      endMs: Math.round(end),
+    });
+    cursor = end;
+  }
+
+  return verses;
+}
