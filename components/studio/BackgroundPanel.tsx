@@ -10,7 +10,6 @@ import { cn, formatEstimate } from "@/lib/utils";
 import {
   orientationForAspect,
   searchBackgrounds,
-  type BackgroundProvider,
   type BackgroundType,
 } from "@/lib/backgrounds";
 import { Button } from "@/components/ui/Button";
@@ -25,10 +24,7 @@ const MAIN_TABS: Array<{ value: MainTab; label: string }> = [
   { value: "import", label: "Import" },
 ];
 
-const PROVIDERS: Array<{ value: BackgroundProvider; label: string; envKey: string }> = [
-  { value: "pexels", label: "Pexels", envKey: "PEXELS_API_KEY" },
-  { value: "pixabay", label: "Pixabay", envKey: "PIXABAY_API_KEY" },
-];
+const PEXELS_URL = "https://www.pexels.com";
 
 export function BackgroundPanel({
   aspectRatio,
@@ -40,7 +36,6 @@ export function BackgroundPanel({
   onChange: (bg: BackgroundAsset | null) => void;
 }) {
   const [tab, setTab] = useState<MainTab>("videos");
-  const [provider, setProvider] = useState<BackgroundProvider>("pexels");
   const [query, setQuery] = useState("nature");
   const [page, setPage] = useState(1);
   const [results, setResults] = useState<BackgroundSearchResult[]>([]);
@@ -62,7 +57,7 @@ export function BackgroundPanel({
       if (append) setLoadingMore(true);
       else setLoading(true);
 
-      const res = await searchBackgrounds(provider, mediaType, {
+      const res = await searchBackgrounds(mediaType, {
         q,
         page: nextPage,
         orientation: orientationForAspect(aspectRatio),
@@ -78,17 +73,17 @@ export function BackgroundPanel({
       setLoading(false);
       setLoadingMore(false);
     },
-    [aspectRatio, mediaType, provider, tab],
+    [aspectRatio, mediaType, tab],
   );
 
-  // Re-run search when the media tab, provider, or aspect orientation changes.
+  // Re-run search when the media tab or aspect orientation changes.
   useEffect(() => {
     if (tab === "import") return;
     setResults([]);
     setSearched(false);
     runSearch(1, false, query);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, provider, aspectRatio]);
+  }, [tab, aspectRatio]);
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -123,23 +118,19 @@ export function BackgroundPanel({
         <ImportTab value={value} onImportFile={onImportFile} onClear={() => onChange(null)} />
       ) : (
         <div className="space-y-4">
-          {/* Provider toggle */}
-          <div className="flex items-center gap-2">
-            {PROVIDERS.map((p) => (
-              <button
-                key={p.value}
-                type="button"
-                onClick={() => setProvider(p.value)}
-                className={cn(
-                  "rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors",
-                  provider === p.value
-                    ? "border-emerald/60 bg-emerald/10 text-emerald"
-                    : "border-border bg-surface text-muted hover:text-fg hover:border-border-strong",
-                )}
+          {/* Prominent Pexels attribution (required for unlimited API use). */}
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs text-faint">
+              {tab === "photos" ? "Photos" : "Videos"} provided by{" "}
+              <a
+                href={PEXELS_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="font-medium text-muted underline-offset-2 hover:text-fg hover:underline"
               >
-                {p.label}
-              </button>
-            ))}
+                Pexels
+              </a>
+            </span>
           </div>
 
           {/* Search box */}
@@ -172,7 +163,7 @@ export function BackgroundPanel({
           {/* Disabled provider note */}
           {disabled ? (
             <div className="rounded-xl border border-border bg-surface px-3 py-3 text-xs text-faint">
-              Add {provider === "pexels" ? "PEXELS_API_KEY" : "PIXABAY_API_KEY"} to enable {provider === "pexels" ? "Pexels" : "Pixabay"} results.
+              Add PEXELS_API_KEY to enable stock background results.
             </div>
           ) : loading ? (
             <div className="flex items-center justify-center py-10 text-muted">
@@ -247,17 +238,17 @@ export function BackgroundPanel({
 }
 
 /**
- * Pexels/Pixabay attribution required by their terms of service. Shown
- * whenever a stock background is selected, with links back to the author
- * and the provider. Any link whose URL is missing is rendered as plain text.
+ * Pexels attribution required by their API guidelines: credit the photographer
+ * (linked to their Pexels profile) and link back to Pexels. Shown whenever a
+ * Pexels background is selected. Any link whose URL is missing is plain text.
  */
 function BackgroundCredit({ value }: { value: BackgroundAsset | null }) {
-  if (!value || (value.source !== "pexels" && value.source !== "pixabay")) {
+  if (!value || value.source !== "pexels") {
     return null;
   }
 
   const sourceUrl = value.sourceUrl;
-  const providerLabel = value.source === "pexels" ? "Pexels" : "Pixabay";
+  const providerLabel = "Pexels";
   const noun = value.type === "video" ? "Video" : "Photo";
   const author = value.author;
 

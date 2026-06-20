@@ -227,8 +227,15 @@ export function StudioPreview({
   return (
     <div className="flex w-full flex-col items-center gap-4">
       <div
-        className="relative w-full max-w-3xl overflow-hidden rounded-2xl border border-border bg-black"
-        style={{ aspectRatio: ASPECT_CSS[config.aspectRatio], maxHeight: "62vh" }}
+        className="relative w-full overflow-hidden rounded-2xl border border-border bg-black"
+        // The box keeps its exact aspect ratio while fitting BOTH a max width
+        // (48rem) and a max height (62vh). Capping the width at `62vh × ratio`
+        // is what bounds the height to 62vh for tall ratios without a separate
+        // max-height clamp (which would squash the canvas off-ratio).
+        style={{
+          aspectRatio: ASPECT_CSS[config.aspectRatio],
+          maxWidth: `min(48rem, calc(62vh * ${dims.width} / ${dims.height}))`,
+        }}
       >
         <canvas
           ref={canvasRef}

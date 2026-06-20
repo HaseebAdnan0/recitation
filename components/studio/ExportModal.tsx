@@ -81,9 +81,9 @@ export function ExportModal({
             <ProgressBar value={status === "preparing" ? null : progress} />
 
             <p className="text-xs leading-relaxed text-faint">
-              Rendering captures the video in real time, so this takes about as
-              long as the recitation{estimate ? ` (~${estimate})` : ""}. Keep this
-              tab in the foreground for best results.
+              This usually takes up to about the length of the recitation
+              {estimate ? ` (~${estimate})` : ""}. You can switch to another tab —
+              it keeps rendering in the background.
             </p>
 
             <div className="flex justify-end pt-1">

@@ -7,6 +7,7 @@ import { DEFAULT_RECITER_ID, DEFAULT_TRANSLATION_ID } from "@/lib/quran/api";
 export const DEFAULT_CONFIG: StudioConfig = {
   reciterId: DEFAULT_RECITER_ID,
   aspectRatio: "16:9",
+  resolution: "1080p",
   arabicSize: 72,
   showTranslation: true,
   translationId: DEFAULT_TRANSLATION_ID,

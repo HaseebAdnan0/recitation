@@ -19,6 +19,16 @@ export function Modal({
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
 
+  // Hold the latest onClose in a ref so the focus-trap effect below does NOT
+  // list it as a dependency. Parents commonly pass an inline onClose (new
+  // identity every render); depending on it would re-run this effect on every
+  // keystroke, and its `dialogRef.current?.focus()` would steal focus away from
+  // inputs inside the modal (type one char → focus jumps out).
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+
   useEffect(() => {
     if (!open) return;
     // Remember what was focused so we can restore it on close.
@@ -29,7 +39,7 @@ export function Modal({
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (e.key !== "Tab") return;
@@ -66,7 +76,9 @@ export function Modal({
       // Restore focus to the element that had it before opening.
       previouslyFocused?.focus?.();
     };
-  }, [open, onClose]);
+    // Intentionally only depends on `open` — onClose is read via onCloseRef so
+    // the effect runs once per open and never steals focus on re-render.
+  }, [open]);
 
   if (!open) return null;
 

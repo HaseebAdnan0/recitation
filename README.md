@@ -13,9 +13,9 @@ custom uploaded audio.
 - **Library** of all 114 surahs (Arabic + English names, search).
 - **Surah view** with ayah-by-ayah Arabic + a switchable translation
   (126 translations across ~67 languages — default *Saheeh International*).
-- **Studio**: reciter, video format (16:9 / 9:16 / 1:1 / 4:5), Arabic & translation
-  size/font/colour, dark overlay, and **stock backgrounds** (Pexels + Pixabay) or
-  your own uploaded image/video.
+- **Studio**: reciter, video format (16:9 / 9:16 / 1:1 / 4:5), output resolution
+  (720p / 1080p / 1440p), Arabic & translation size/font/colour, dark overlay, and
+  **stock backgrounds** (Pexels) or your own uploaded image/video.
 - **Client-side MP4 export** — canvas compositor → `MediaRecorder` capture →
   `ffmpeg.wasm` WebM→MP4. No render server.
 - **Import your own recitation**: upload audio, choose surah + ayah range, and let
@@ -42,8 +42,7 @@ npm run dev                  # http://localhost:3000
 
 | Var | Used for | Without it |
 | --- | --- | --- |
-| `PEXELS_API_KEY` | Pexels background videos/photos | Pexels tab empty |
-| `PIXABAY_API_KEY` | Pixabay background videos/photos | Pixabay tab disabled |
+| `PEXELS_API_KEY` | Pexels background videos/photos | Background search disabled |
 | `ASSEMBLYAI_API_KEY` | AI auto-timestamping of custom audio | Mock (even) timings to review |
 | `NEXT_PUBLIC_SITE_URL` | `metadataBase` for OG/Twitter card URLs | Falls back to `http://localhost:3000` |
 | `NEXT_PUBLIC_FFMPEG_CORE_BASE` | Override the ffmpeg-core base URL for MP4 export | Falls back to the unpkg CDN (see below) |
@@ -69,7 +68,7 @@ app/                     # routes
   surah/[id]/page.tsx    # ayah selection
   studio/page.tsx        # studio + export
   api/proxy/route.ts     # CORS media proxy (audio/video for canvas capture)
-  api/pexels|pixabay/*   # background search proxies
+  api/pexels/*           # background search proxies (videos + photos)
   api/align/route.ts     # AssemblyAI alignment
 components/              # ui/, library/, surah/, studio/, import/
                          #   import/ImportRecitationCard.tsx is the modal flow
@@ -121,9 +120,10 @@ npm test     # vitest — covers the ASR↔ayah sequence-alignment logic
 
 ## Notes & attribution
 
-- Background media: **Pexels** and **Pixabay** (free licences). Visible credit
-  ("Photo by … on Pexels/Pixabay", with links) is shown on the **selected
-  background** in the Studio. Pixabay responses are cached 24h per their API terms.
+- Background media: **Pexels** (free licence). A prominent "Photos/Videos
+  provided by Pexels" link is shown wherever results appear, and a visible credit
+  ("Photo by … on Pexels", linked to the photographer's Pexels profile) is shown
+  on the **selected background** — per the Pexels API attribution guidelines.
 - Quran text, translations, audio + timing: **Quran.com / Tarteel QUL**.
 - Client-side rendering captures in real time, so a clip takes roughly its own
   length to export, plus a short MP4 encode.

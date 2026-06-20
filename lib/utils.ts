@@ -1,17 +1,49 @@
-import type { AspectRatio } from "./types";
+import type { AspectRatio, ExportResolution } from "./types";
 
 /** Minimal className combiner (truthy strings only). */
 export function cn(...parts: Array<string | false | null | undefined>): string {
   return parts.filter(Boolean).join(" ");
 }
 
-/** Pixel dimensions for each supported aspect ratio (render resolution). */
+/**
+ * Pixel dimensions for each supported aspect ratio at the 1080-class reference
+ * (used for the preview canvas and as the base that {@link resolveExportDimensions}
+ * scales for the chosen output resolution).
+ */
 export const ASPECT_DIMENSIONS: Record<AspectRatio, { width: number; height: number }> = {
   "16:9": { width: 1920, height: 1080 },
   "9:16": { width: 1080, height: 1920 },
   "1:1": { width: 1080, height: 1080 },
   "4:5": { width: 1080, height: 1350 },
 };
+
+/** Short-edge (vertical-class) pixel height for each resolution tier. */
+export const RESOLUTION_HEIGHTS: Record<ExportResolution, number> = {
+  "720p": 720,
+  "1080p": 1080,
+  "1440p": 1440,
+};
+
+/** Selectable output resolution tiers (smallest → largest), for the UI. */
+export const RESOLUTION_OPTIONS: ExportResolution[] = ["720p", "1080p", "1440p"];
+
+/**
+ * Resolve the actual export pixel dimensions for an aspect ratio + resolution
+ * tier. The aspect's 1080-class base is scaled by the tier and rounded to even
+ * numbers (H.264 requires even width/height).
+ */
+export function resolveExportDimensions(
+  aspect: AspectRatio,
+  resolution: ExportResolution,
+): { width: number; height: number } {
+  const base = ASPECT_DIMENSIONS[aspect];
+  const scale = RESOLUTION_HEIGHTS[resolution] / 1080;
+  const even = (n: number) => {
+    const r = Math.round(n * scale);
+    return r % 2 === 0 ? r : r + 1;
+  };
+  return { width: even(base.width), height: even(base.height) };
+}
 
 /** CSS aspect-ratio value for previews. */
 export const ASPECT_CSS: Record<AspectRatio, string> = {

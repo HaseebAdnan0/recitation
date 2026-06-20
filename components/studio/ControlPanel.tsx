@@ -5,8 +5,13 @@ import { getReciters } from "@/lib/quran/api";
 import { Eyebrow, Segmented, Slider, Toggle } from "@/components/ui/controls";
 import { TranslationPicker } from "@/components/studio/TranslationPicker";
 import { BackgroundPanel } from "@/components/studio/BackgroundPanel";
-import { formatEstimate } from "@/lib/utils";
-import type { AspectRatio, SurahMeta, TranslationFont } from "@/lib/types";
+import { formatEstimate, resolveExportDimensions, RESOLUTION_OPTIONS } from "@/lib/utils";
+import type {
+  AspectRatio,
+  ExportResolution,
+  SurahMeta,
+  TranslationFont,
+} from "@/lib/types";
 
 const RECITERS = getReciters();
 
@@ -41,6 +46,8 @@ export function ControlPanel({
   const updateConfig = useStudio((s) => s.updateConfig);
   const setTranslationId = useStudio((s) => s.setTranslationId);
   const setBackground = useStudio((s) => s.setBackground);
+
+  const exportDims = resolveExportDimensions(config.aspectRatio, config.resolution);
 
   return (
     <div className="space-y-6">
@@ -86,6 +93,22 @@ export function ControlPanel({
           options={FORMAT_OPTIONS}
           value={config.aspectRatio}
           onChange={(v) => updateConfig({ aspectRatio: v })}
+        />
+      </div>
+
+      {/* Resolution */}
+      <div className="space-y-2">
+        <Eyebrow>
+          Resolution
+          <span className="text-muted"> — {exportDims.width} × {exportDims.height}</span>
+        </Eyebrow>
+        <Segmented<ExportResolution>
+          options={RESOLUTION_OPTIONS.map((r) => ({
+            value: r,
+            label: <span className="text-sm">{r}</span>,
+          }))}
+          value={config.resolution}
+          onChange={(v) => updateConfig({ resolution: v })}
         />
       </div>
 

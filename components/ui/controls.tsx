@@ -79,7 +79,12 @@ export function Toggle({
         aria-checked={checked}
         onClick={() => onChange(!checked)}
         className={cn(
-          "relative h-6 w-11 shrink-0 rounded-full border outline-none transition-colors",
+          // Flexbox lays the knob out in flow (no absolute positioning), so its
+          // travel is exactly content-width − knob-width and can't depend on the
+          // button's default padding or the spacing scale. border-2 supplies the
+          // 2px inset on every side: track 44px − 4px border = 40px content,
+          // knob 20px ⇒ translate-x-5 (20px) lands it flush on the right.
+          "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 outline-none transition-colors",
           "focus-visible:ring-2 focus-visible:ring-emerald/50",
           checked
             ? "border-transparent bg-emerald"
@@ -88,8 +93,8 @@ export function Toggle({
       >
         <span
           className={cn(
-            "absolute top-0.5 h-5 w-5 rounded-full shadow-sm transition-transform",
-            checked ? "translate-x-[22px] bg-white" : "translate-x-0.5 bg-faint",
+            "pointer-events-none inline-block h-5 w-5 rounded-full shadow-sm transition-transform",
+            checked ? "translate-x-5 bg-white" : "translate-x-0 bg-faint",
           )}
         />
       </button>

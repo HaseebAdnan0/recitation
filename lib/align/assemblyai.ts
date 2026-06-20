@@ -14,6 +14,8 @@ const API_BASE = "https://api.assemblyai.com/v2";
 const POLL_INTERVAL_MS = 3000;
 /** Safety cap so a stuck job can't poll forever (~10 minutes). */
 const MAX_POLLS = 200;
+/** Network-level retry budget per request (handles transient "fetch failed"). */
+const FETCH_ATTEMPTS = 4;
 
 interface UploadResponse {
   upload_url: string;
@@ -42,6 +44,47 @@ function toBytes(audio: ArrayBuffer | Blob | Buffer): BodyInit {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
+ * `fetch` with retry + per-attempt timeout. AssemblyAI calls (especially the
+ * upload) intermittently fail at the network layer — Node's undici surfaces this
+ * as a bare `TypeError: fetch failed` (DNS hiccup, connection reset, TLS stall).
+ * A single transient blip used to fail the whole auto-detect; here we retry such
+ * failures (and 5xx/429) with exponential backoff so it succeeds on its own.
+ *
+ * Bodies are ArrayBuffer/Blob/string (never one-shot streams), so re-sending the
+ * same `init` across attempts is safe.
+ */
+async function fetchWithRetry(
+  url: string,
+  init: RequestInit,
+  opts: { label: string; timeoutMs: number },
+): Promise<Response> {
+  let lastErr: unknown;
+  for (let attempt = 0; attempt < FETCH_ATTEMPTS; attempt++) {
+    try {
+      const res = await fetch(url, {
+        ...init,
+        signal: AbortSignal.timeout(opts.timeoutMs),
+      });
+      // Retry transient server-side failures; return everything else (incl. 4xx,
+      // which the caller turns into a precise error message).
+      if (res.status >= 500 || res.status === 429) {
+        lastErr = new Error(`${opts.label} HTTP ${res.status}`);
+      } else {
+        return res;
+      }
+    } catch (err) {
+      // Network-level failure or per-attempt timeout — retryable.
+      lastErr = err;
+    }
+    if (attempt < FETCH_ATTEMPTS - 1) {
+      await sleep(400 * 2 ** attempt); // 400ms, 800ms, 1600ms
+    }
+  }
+  const reason = lastErr instanceof Error ? lastErr.message : String(lastErr);
+  throw new Error(`${opts.label} failed after ${FETCH_ATTEMPTS} attempts (${reason})`);
+}
+
+/**
  * Transcribe an Arabic audio clip and return word-level timings.
  *
  * @param audio   Raw audio (ArrayBuffer | Blob | Buffer).
@@ -57,14 +100,18 @@ export async function transcribeArabic(
   if (!apiKey) throw new Error("AssemblyAI API key is required");
 
   // ── 1. Upload raw bytes. ──
-  const uploadRes = await fetch(`${API_BASE}/upload`, {
-    method: "POST",
-    headers: {
-      Authorization: apiKey,
-      "Content-Type": "application/octet-stream",
+  const uploadRes = await fetchWithRetry(
+    `${API_BASE}/upload`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: apiKey,
+        "Content-Type": "application/octet-stream",
+      },
+      body: toBytes(audio),
     },
-    body: toBytes(audio),
-  });
+    { label: "AssemblyAI upload", timeoutMs: 120_000 },
+  );
   if (!uploadRes.ok) {
     throw new Error(
       `AssemblyAI upload failed: ${uploadRes.status} ${uploadRes.statusText}`,
@@ -74,14 +121,18 @@ export async function transcribeArabic(
   if (!upload_url) throw new Error("AssemblyAI upload returned no upload_url");
 
   // ── 2. Create the transcript job. ──
-  const createRes = await fetch(`${API_BASE}/transcript`, {
-    method: "POST",
-    headers: {
-      Authorization: apiKey,
-      "Content-Type": "application/json",
+  const createRes = await fetchWithRetry(
+    `${API_BASE}/transcript`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: apiKey,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ audio_url: upload_url, language_code: "ar" }),
     },
-    body: JSON.stringify({ audio_url: upload_url, language_code: "ar" }),
-  });
+    { label: "AssemblyAI transcript creation", timeoutMs: 30_000 },
+  );
   if (!createRes.ok) {
     throw new Error(
       `AssemblyAI transcript creation failed: ${createRes.status} ${createRes.statusText}`,
@@ -92,9 +143,11 @@ export async function transcribeArabic(
 
   // ── 3. Poll until completed. ──
   for (let attempt = 0; attempt < MAX_POLLS; attempt++) {
-    const pollRes = await fetch(`${API_BASE}/transcript/${created.id}`, {
-      headers: { Authorization: apiKey },
-    });
+    const pollRes = await fetchWithRetry(
+      `${API_BASE}/transcript/${created.id}`,
+      { headers: { Authorization: apiKey } },
+      { label: "AssemblyAI poll", timeoutMs: 30_000 },
+    );
     if (!pollRes.ok) {
       throw new Error(
         `AssemblyAI poll failed: ${pollRes.status} ${pollRes.statusText}`,

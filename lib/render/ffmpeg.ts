@@ -46,18 +46,26 @@ async function getFfmpeg(): Promise<FFmpeg> {
 }
 
 /**
- * Transcode a recorded WebM blob to MP4 (H.264 video + AAC audio).
+ * Transcode a recorded MediaRecorder blob (normally WebM) to MP4
+ * (H.264 video + AAC audio).
+ *
+ * Why re-encode rather than just remux: MediaRecorder output has no top-level
+ * duration and a variable frame rate. Re-encoding to a constant 30fps with
+ * `-r 30` makes ffmpeg lay every frame on a fixed timebase, so the resulting
+ * MP4 reports the correct duration and plays at the right speed in every player
+ * (fixing the "46s plays as a laggy 8s" bug). `+faststart` moves the moov atom
+ * to the front for instant playback.
  *
  * `onProgress` receives a 0..1 value derived from ffmpeg's progress events.
- * The faststart flag moves the moov atom to the front for instant playback.
  */
 export async function transcodeToMp4(
-  webm: Blob,
+  recorded: Blob,
   onProgress?: (progress: number) => void,
 ): Promise<Blob> {
   const ffmpeg = await getFfmpeg();
 
-  const inputName = "input.webm";
+  // ffmpeg probes the input by content, but give it a sensible extension.
+  const inputName = recorded.type.includes("mp4") ? "input.mp4" : "input.webm";
   const outputName = "output.mp4";
 
   const onProgressEvent = ({ progress }: { progress: number }) => {
@@ -70,7 +78,7 @@ export async function transcodeToMp4(
 
   ffmpeg.on("progress", onProgressEvent);
   try {
-    await ffmpeg.writeFile(inputName, await fetchFile(webm));
+    await ffmpeg.writeFile(inputName, await fetchFile(recorded));
     await ffmpeg.exec([
       "-i",
       inputName,
@@ -80,6 +88,10 @@ export async function transcodeToMp4(
       "veryfast",
       "-pix_fmt",
       "yuv420p",
+      // Force constant 30fps so the output has a fixed timebase and correct
+      // duration regardless of the source's variable capture rate.
+      "-r",
+      "30",
       "-movflags",
       "+faststart",
       "-c:a",

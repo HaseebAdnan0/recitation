@@ -10,6 +10,14 @@ export const TRANSLATION_FAMILY: Record<TranslationFont, string> = {
 /** Reference dimension the px sizes are authored against. */
 const REF = 1080;
 
+/**
+ * A 2D drawing context backed by either an on-screen `<canvas>` (live preview,
+ * main thread) or an `OffscreenCanvas` (the export worker / main-thread
+ * compositing). The draw helpers below only use methods common to both, so they
+ * accept either.
+ */
+type Canvas2DContext = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+
 export interface SceneInput {
   config: StudioConfig;
   arabic: string;
@@ -37,7 +45,7 @@ export async function ensureFontsReady(): Promise<void> {
 
 /** Cover-fit draw of an image/video onto the whole canvas. */
 function drawCover(
-  ctx: CanvasRenderingContext2D,
+  ctx: Canvas2DContext,
   src: CanvasImageSource,
   natural: { width: number; height: number } | null | undefined,
   cw: number,
@@ -58,7 +66,7 @@ function drawCover(
 }
 
 /** Greedy word-wrap into lines that fit `maxWidth`. */
-function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
+function wrapLines(ctx: Canvas2DContext, text: string, maxWidth: number): string[] {
   const words = text.split(/\s+/).filter(Boolean);
   if (words.length === 0) return [];
   const lines: string[] = [];
@@ -77,15 +85,22 @@ function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number
 }
 
 /**
- * Draw one full composited frame: background (cover) → dark overlay → centered
- * Arabic ayah → centered translation. Used by both the live preview and the
- * exported render so they are pixel-identical.
+ * Draw just the background layer: base fill → background (cover) → dark overlay.
+ * Split out from {@link drawScene} so the exporter can render a static
+ * background once (image / no background) and reuse it across frames.
  */
-export function drawScene(ctx: CanvasRenderingContext2D, cw: number, ch: number, input: SceneInput) {
-  const { config, arabic, translation, background, backgroundSize } = input;
-  const scale = Math.min(cw, ch) / REF;
+export function drawBackground(
+  ctx: Canvas2DContext,
+  cw: number,
+  ch: number,
+  opts: {
+    background: CanvasImageSource | null;
+    backgroundSize?: { width: number; height: number } | null;
+    overlayOpacity: number;
+  },
+) {
+  const { background, backgroundSize, overlayOpacity } = opts;
 
-  // 1. Background
   ctx.clearRect(0, 0, cw, ch);
   ctx.fillStyle = "#07090b";
   ctx.fillRect(0, 0, cw, ch);
@@ -97,13 +112,28 @@ export function drawScene(ctx: CanvasRenderingContext2D, cw: number, ch: number,
     }
   }
 
-  // 2. Dark overlay
-  if (config.overlayOpacity > 0) {
-    ctx.fillStyle = `rgba(0,0,0,${config.overlayOpacity})`;
+  if (overlayOpacity > 0) {
+    ctx.fillStyle = `rgba(0,0,0,${overlayOpacity})`;
     ctx.fillRect(0, 0, cw, ch);
   }
+}
 
-  // 3. Text block (measured, then centered vertically as a group)
+/**
+ * Draw just the text block (Arabic ayah + translation, with legibility shadow)
+ * onto whatever is already in `ctx`. Split out so the exporter can cache it on
+ * a transparent layer per ayah (it only changes when the active ayah changes)
+ * instead of re-measuring/re-rendering shadowed text every frame.
+ */
+export function drawTextLayer(
+  ctx: Canvas2DContext,
+  cw: number,
+  ch: number,
+  input: Pick<SceneInput, "config" | "arabic" | "translation">,
+) {
+  const { config, arabic, translation } = input;
+  const scale = Math.min(cw, ch) / REF;
+
+  // Text block (measured, then centered vertically as a group)
   const maxWidth = cw * 0.84;
   const arabicPx = config.arabicSize * scale;
   const arabicLH = arabicPx * 1.75;
@@ -162,4 +192,18 @@ export function drawScene(ctx: CanvasRenderingContext2D, cw: number, ch: number,
   ctx.shadowColor = "transparent";
   ctx.shadowBlur = 0;
   ctx.shadowOffsetY = 0;
+}
+
+/**
+ * Draw one full composited frame: background (cover) → dark overlay → centered
+ * Arabic ayah → centered translation. Used by the live preview (and as the
+ * single-call path) so preview and export stay pixel-identical.
+ */
+export function drawScene(ctx: CanvasRenderingContext2D, cw: number, ch: number, input: SceneInput) {
+  drawBackground(ctx, cw, ch, {
+    background: input.background,
+    backgroundSize: input.backgroundSize,
+    overlayOpacity: input.config.overlayOpacity,
+  });
+  drawTextLayer(ctx, cw, ch, input);
 }

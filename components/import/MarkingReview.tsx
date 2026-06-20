@@ -31,14 +31,57 @@ export function MarkingReview({
 }) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const [currentMs, setCurrentMs] = useState(0);
+  /** Index of the ayah currently previewing (null when not segment-playing). */
+  const [playingIndex, setPlayingIndex] = useState<number | null>(null);
+  /** The active segment's stop boundary, read inside the (once-bound) listener. */
+  const segmentRef = useRef<{ index: number; endMs: number } | null>(null);
 
   useEffect(() => {
     const el = audioRef.current;
     if (!el) return;
-    const onTime = () => setCurrentMs(el.currentTime * 1000);
+    const clearSegment = () => {
+      segmentRef.current = null;
+      setPlayingIndex(null);
+    };
+    const onTime = () => {
+      setCurrentMs(el.currentTime * 1000);
+      // Auto-stop a per-ayah preview once it reaches that ayah's end boundary.
+      const seg = segmentRef.current;
+      if (seg && el.currentTime * 1000 >= seg.endMs) {
+        el.pause();
+        clearSegment();
+      }
+    };
+    // A manual pause (native controls) or natural end clears the highlight too.
     el.addEventListener("timeupdate", onTime);
-    return () => el.removeEventListener("timeupdate", onTime);
+    el.addEventListener("pause", clearSegment);
+    el.addEventListener("ended", clearSegment);
+    return () => {
+      el.removeEventListener("timeupdate", onTime);
+      el.removeEventListener("pause", clearSegment);
+      el.removeEventListener("ended", clearSegment);
+    };
   }, []);
+
+  /** Play (or stop) just one ayah, from its start boundary to its end boundary. */
+  function toggleSegment(index: number) {
+    const el = audioRef.current;
+    if (!el) return;
+    if (playingIndex === index) {
+      el.pause(); // the "pause" listener clears segmentRef + playingIndex
+      return;
+    }
+    const t = timings[index];
+    if (!t) return;
+    el.currentTime = t.startMs / 1000;
+    setCurrentMs(t.startMs);
+    segmentRef.current = { index, endMs: t.endMs };
+    setPlayingIndex(index);
+    void el.play().catch(() => {
+      segmentRef.current = null;
+      setPlayingIndex(null);
+    });
+  }
 
   /**
    * Apply a change to one boundary and re-clamp the whole list so that for
@@ -97,6 +140,27 @@ export function MarkingReview({
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => toggleSegment(i)}
+                        aria-label={
+                          playingIndex === i
+                            ? `Stop playing ayah ${a.number}`
+                            : `Play ayah ${a.number} from its marked timestamps`
+                        }
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border bg-surface-2 text-muted transition-colors hover:border-emerald/60 hover:text-emerald"
+                      >
+                        {playingIndex === i ? (
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
+                            <rect x="6" y="5" width="4" height="14" rx="1" />
+                            <rect x="14" y="5" width="4" height="14" rx="1" />
+                          </svg>
+                        ) : (
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M8 5v14l11-7z" />
+                          </svg>
+                        )}
+                      </button>
                       <span className="text-xs text-faint">{a.verseKey}</span>
                     </div>
                     <p

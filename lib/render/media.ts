@@ -1,9 +1,9 @@
 /**
  * Media helpers shared by the live preview and the offscreen exporter.
  *
- * Backgrounds may be local uploads (object URLs, same-origin) or remote
- * Pexels/Pixabay assets (served through our CORS-friendly media proxy so the
- * canvas stays untainted and `captureStream()` works).
+ * Backgrounds may be local uploads (object URLs, same-origin) or remote Pexels
+ * assets (served through our CORS-friendly media proxy so the canvas stays
+ * untainted and `captureStream()` works).
  */
 
 import type { BackgroundAsset } from "@/lib/types";

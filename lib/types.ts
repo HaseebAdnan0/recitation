@@ -75,11 +75,14 @@ export interface TranslationResource {
 
 export type AspectRatio = "16:9" | "9:16" | "1:1" | "4:5";
 
+/** Output resolution tier (vertical-pixel class of the 16:9 reference). */
+export type ExportResolution = "720p" | "1080p" | "1440p";
+
 export type TranslationFont = "sans" | "cinzel";
 
 export interface BackgroundAsset {
   id: string;
-  source: "pexels" | "pixabay" | "upload";
+  source: "pexels" | "upload";
   type: "video" | "photo";
   /** Poster/thumbnail image URL. */
   previewImage: string;
@@ -97,6 +100,8 @@ export interface BackgroundAsset {
 export interface StudioConfig {
   reciterId: number;
   aspectRatio: AspectRatio;
+  /** Output resolution tier (applied on top of the aspect ratio at export). */
+  resolution: ExportResolution;
   /** Arabic font size in px, expressed at the 1080-wide reference canvas. */
   arabicSize: number;
   showTranslation: boolean;

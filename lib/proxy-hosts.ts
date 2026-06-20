@@ -10,8 +10,6 @@ export const PROXY_HOST_SUFFIXES = [
   "tarteel.ai",
   // Pexels
   "pexels.com",
-  // Pixabay
-  "pixabay.com",
   // Vimeo (Pexels video files are sometimes served here)
   "vimeo.com",
   "vimeocdn.com",

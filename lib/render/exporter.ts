@@ -1,19 +1,29 @@
 /**
  * Client-side video exporter.
  *
- * Pipeline: offscreen <canvas> compositor (drawScene per frame, driven by the
- * recitation audio's currentTime) → canvas.captureStream() video track +
- * WebAudio MediaStreamDestination audio track → MediaRecorder (WebM) → if the
- * recorded container is not MP4, ffmpeg.wasm transcodes WebM → MP4.
+ * Primary path is a deterministic, non-realtime WebCodecs render+encode (see
+ * `webcodecs-exporter.ts`): every frame is drawn and encoded with an exact
+ * timestamp and muxed straight to MP4, giving an exact duration and a
+ * per-frame-seeked background that can't stall. The dispatcher below uses it
+ * whenever the browser supports it.
  *
- * Capture is real-time (MediaRecorder records the live stream), so an export
- * takes roughly as long as the recitation itself.
+ * Fallback path (this file, `exportVideoRealtime`): offscreen <canvas>
+ * compositor driven by the audio's currentTime → canvas.captureStream() +
+ * WebAudio MediaStreamDestination → MediaRecorder (WebM) → ffmpeg.wasm
+ * normalizes the recording into a constant-frame-rate MP4. Used only where
+ * WebCodecs/H.264/AAC isn't available (e.g. older Firefox).
+ *
+ * The fallback deliberately records WebM (not MP4): MediaRecorder's MP4 is
+ * fragmented MP4 with no top-level duration, which makes external players
+ * mis-time it (a 46s clip plays as a laggy ~8s). WebM carries per-frame
+ * timestamps that ffmpeg uses to build an MP4 with the right duration. The
+ * fallback's capture is real-time, so it takes roughly as long as the
+ * recitation plus the ffmpeg encode.
  */
 
-import type { BackgroundAsset, StudioConfig } from "@/lib/types";
-import { ASPECT_DIMENSIONS } from "@/lib/utils";
+import { resolveExportDimensions } from "@/lib/utils";
 import { drawScene, ensureFontsReady } from "@/lib/render/draw";
-import { activeIndexAt, type Timeline } from "@/lib/render/timing";
+import { activeIndexAt } from "@/lib/render/timing";
 import {
   resolveBackgroundUrl,
   loadBackgroundImage,
@@ -21,51 +31,96 @@ import {
   createAudioElement,
 } from "@/lib/render/media";
 import { transcodeToMp4 } from "@/lib/render/ffmpeg";
+import {
+  exportVideoWebCodecs,
+  exportVideoWebCodecsWorker,
+  isWebCodecsExportSupported,
+  isWorkerWebCodecsSupported,
+} from "@/lib/render/webcodecs-exporter";
+import {
+  ExportAbortError,
+  WebCodecsUnsupportedError,
+  type ExportInput,
+  type ExportOptions,
+  type ExportStage,
+  type ExportProgress,
+} from "@/lib/render/export-shared";
 
-export interface ExportInput {
-  config: StudioConfig;
-  audioUrl: string;
-  background: BackgroundAsset | null;
-  verses: { arabic: string; translation?: string }[];
-  timeline: Timeline;
-  fileName?: string;
-}
+// Re-export the shared types/errors so existing importers of
+// "@/lib/render/exporter" keep working unchanged.
+export {
+  ExportAbortError,
+  type ExportInput,
+  type ExportOptions,
+  type ExportStage,
+  type ExportProgress,
+};
 
-export type ExportStage = "preparing" | "rendering" | "encoding";
-
-export interface ExportProgress {
-  stage: ExportStage;
-  /** 0..1 within the current stage. */
-  progress: number;
-}
-
-export interface ExportOptions {
-  onProgress: (p: ExportProgress) => void;
-  signal?: AbortSignal;
-}
-
-/** Error thrown when an export is aborted via AbortSignal. */
-export class ExportAbortError extends Error {
-  constructor() {
-    super("Export cancelled");
-    this.name = "ExportAbortError";
+/**
+ * Export dispatcher, fastest viable path first:
+ *
+ *  1. Off-main-thread WebCodecs (a dedicated worker) — fast and immune to
+ *     background-tab throttling. Preferred whenever Worker + OffscreenCanvas +
+ *     WebCodecs are available.
+ *  2. In-thread WebCodecs — same deterministic encode on the main thread, for
+ *     browsers with WebCodecs but no worker/OffscreenCanvas support.
+ *  3. Realtime MediaRecorder + ffmpeg — last resort.
+ *
+ * `WebCodecsUnsupportedError` is only thrown during cheap setup (before any
+ * heavy rendering), so falling back never doubles a long render. Any *other*
+ * worker-path failure also falls back to the in-thread path (which the user has
+ * confirmed working) rather than failing the export outright — except an
+ * abort, which must surface as a cancellation.
+ */
+export async function exportVideo(
+  input: ExportInput,
+  opts: ExportOptions,
+): Promise<Blob> {
+  if (isWorkerWebCodecsSupported()) {
+    try {
+      return await exportVideoWebCodecsWorker(input, opts);
+    } catch (err) {
+      if (err instanceof ExportAbortError) throw err;
+      // Worker path unavailable or failed — drop to the in-thread encode.
+      console.warn("[export] Worker WebCodecs path failed; falling back in-thread.", err);
+    }
   }
+
+  if (isWebCodecsExportSupported()) {
+    try {
+      return await exportVideoWebCodecs(input, opts);
+    } catch (err) {
+      if (err instanceof ExportAbortError) throw err;
+      if (err instanceof WebCodecsUnsupportedError) {
+        // Cheap setup-time bailout — safe to fall back to realtime capture.
+        return await exportVideoRealtime(input, opts);
+      }
+      throw err;
+    }
+  }
+  return await exportVideoRealtime(input, opts);
 }
 
 /**
- * Pick the best supported mime type for MediaRecorder. MP4 (H.264/AAC) is
- * preferred so modern browsers (Chrome 130+, Safari) record MP4 directly and
- * skip the slow ffmpeg.wasm transcode entirely. WebM is the fallback (then
- * transcoded to MP4).
+ * Pick the best supported mime type for MediaRecorder.
+ *
+ * WebM is preferred over MP4 — even on browsers (Chrome 130+, Safari) that can
+ * record MP4 directly. MediaRecorder's MP4 is fragmented MP4 with no top-level
+ * (moov/mvhd) duration: Chrome's own <video> reconstructs the duration by
+ * scanning fragments (so the in-app preview looks correct), but most external
+ * players read the empty mvhd duration and play the file far too fast / report a
+ * fraction of the real length — this is the "46s downloads as a laggy 8s" bug.
+ *
+ * WebM recorded here is always passed through ffmpeg.wasm, which rebuilds a
+ * clean constant-frame-rate MP4 with the correct duration from the WebM's
+ * per-frame timestamps. MP4 stays as an absolute last resort (still normalized).
  */
 function pickMimeType(): string {
   const candidates = [
-    "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
-    "video/mp4;codecs=avc1,mp4a",
-    "video/mp4",
     "video/webm;codecs=vp9,opus",
     "video/webm;codecs=vp8,opus",
     "video/webm",
+    "video/mp4",
   ];
   if (typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported) {
     for (const type of candidates) {
@@ -76,9 +131,10 @@ function pickMimeType(): string {
 }
 
 /**
- * Run the full export and resolve with an MP4 Blob.
+ * Realtime fallback export (canvas.captureStream + MediaRecorder + ffmpeg).
+ * Resolves with an MP4 Blob. Used only when WebCodecs isn't available.
  */
-export async function exportVideo(
+async function exportVideoRealtime(
   input: ExportInput,
   opts: ExportOptions,
 ): Promise<Blob> {
@@ -93,7 +149,7 @@ export async function exportVideo(
   await ensureFontsReady();
   onProgress({ stage: "preparing", progress: 0.2 });
 
-  const { width, height } = ASPECT_DIMENSIONS[config.aspectRatio];
+  const { width, height } = resolveExportDimensions(config.aspectRatio, config.resolution);
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -108,6 +164,13 @@ export async function exportVideo(
     const url = resolveBackgroundUrl(background);
     if (background.type === "video") {
       bgVideo = await createBackgroundVideo(url);
+      // Chrome stops decoding a played <video> that isn't in the rendered DOM
+      // tree once its buffer drains (frames freeze on the last decoded one).
+      // Attach it 1px and invisible — but still "rendered" — so playback keeps
+      // advancing for the duration of the realtime capture.
+      bgVideo.style.cssText =
+        "position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none;z-index:-1;";
+      document.body.appendChild(bgVideo);
       drawable = bgVideo;
       backgroundSize = {
         width: bgVideo.videoWidth || background.width,
@@ -197,6 +260,7 @@ export async function exportVideo(
       cleanupAbort();
       mixedStream.getTracks().forEach((t) => t.stop());
       bgVideo?.pause();
+      bgVideo?.remove();
       void audioCtx.close().catch(() => {});
     };
 
@@ -318,11 +382,9 @@ export async function exportVideo(
   if (signal?.aborted) throw new ExportAbortError();
 
   // ── Stage: encoding ───────────────────────────────────────────────────
-  if (recordedBlob.type.includes("mp4")) {
-    onProgress({ stage: "encoding", progress: 1 });
-    return recordedBlob;
-  }
-
+  // Always normalize through ffmpeg so the output is a clean, constant-frame-
+  // rate MP4 with a correct top-level duration — never the raw MediaRecorder
+  // container (whose duration metadata external players mis-read).
   onProgress({ stage: "encoding", progress: 0 });
   const mp4 = await transcodeToMp4(recordedBlob, (p) => {
     if (signal?.aborted) return;

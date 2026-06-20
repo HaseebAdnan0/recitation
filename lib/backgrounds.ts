@@ -1,6 +1,5 @@
 import type { AspectRatio, BackgroundSearchResponse } from "@/lib/types";
 
-export type BackgroundProvider = "pexels" | "pixabay";
 export type BackgroundType = "video" | "photo";
 export type BackgroundOrientation = "landscape" | "portrait" | "square";
 
@@ -28,12 +27,11 @@ export function orientationForAspect(aspect: AspectRatio): BackgroundOrientation
 }
 
 /**
- * Search stock backgrounds via our own proxy routes (which hold the API keys).
- * Returns an empty/disabled response on network errors so the UI can degrade
- * gracefully.
+ * Search Pexels stock backgrounds via our own proxy route (which holds the API
+ * key). Returns an empty/disabled response on network errors so the UI can
+ * degrade gracefully.
  */
 export async function searchBackgrounds(
-  provider: BackgroundProvider,
   type: BackgroundType,
   opts: SearchBackgroundsOptions,
 ): Promise<BackgroundSearchResponse> {
@@ -42,7 +40,7 @@ export async function searchBackgrounds(
     page: String(opts.page),
     orientation: opts.orientation,
   });
-  const path = `/api/${provider}/${type === "video" ? "videos" : "photos"}?${params.toString()}`;
+  const path = `/api/pexels/${type === "video" ? "videos" : "photos"}?${params.toString()}`;
 
   try {
     const res = await fetch(path);
