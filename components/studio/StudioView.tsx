@@ -79,7 +79,15 @@ export function StudioView() {
     let alive = true;
     setAudioErr(null);
     if (isCustom && customAudio) {
-      setAudio({ audioUrl: customAudio.url, timings: customTimings ?? [] });
+      // Local uploads are same-origin blob/data URLs (no CORS needed). Community
+      // recitations are remote R2 URLs, so route them through the media proxy
+      // for a CORS-clean fetch — same as reciter audio.
+      const isLocal =
+        customAudio.url.startsWith("blob:") || customAudio.url.startsWith("data:");
+      setAudio({
+        audioUrl: isLocal ? customAudio.url : proxied(customAudio.url),
+        timings: customTimings ?? [],
+      });
       return;
     }
     setAudio(null);

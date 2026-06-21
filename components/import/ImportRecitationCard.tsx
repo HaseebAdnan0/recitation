@@ -11,9 +11,35 @@ import { getChapterVerses, getSurahs } from "@/lib/quran/api";
 import { useStudio } from "@/lib/store";
 import { clamp, cn, range } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
-import { Eyebrow } from "@/components/ui/controls";
+import { Eyebrow, Toggle } from "@/components/ui/controls";
 import { Modal, Spinner } from "@/components/ui/Modal";
 import { MarkingReview } from "@/components/import/MarkingReview";
+import { useSession } from "@/components/auth/SessionProvider";
+
+type PublishStatus = "idle" | "uploading" | "saving" | "done" | "error";
+
+/** Best-effort audio MIME from the filename when the browser leaves it blank. */
+function guessAudioMime(name: string): string {
+  const ext = name.split(".").pop()?.toLowerCase();
+  switch (ext) {
+    case "mp3":
+      return "audio/mpeg";
+    case "m4a":
+      return "audio/mp4";
+    case "aac":
+      return "audio/aac";
+    case "wav":
+      return "audio/wav";
+    case "ogg":
+      return "audio/ogg";
+    case "webm":
+      return "audio/webm";
+    case "flac":
+      return "audio/flac";
+    default:
+      return "audio/mpeg";
+  }
+}
 
 type Step = "intro" | "config" | "aligning" | "review";
 
@@ -63,11 +89,19 @@ function readAudioDuration(objectUrl: string): Promise<number> {
 export function ImportRecitationCard() {
   const router = useRouter();
   const setCustomProject = useStudio((s) => s.setCustomProject);
+  const { user } = useSession();
 
   const surahs = useMemo(() => getSurahs(), []);
 
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<Step>("intro");
+
+  // Publish-to-community state (review step).
+  const [durationMs, setDurationMs] = useState(0);
+  const [reciterName, setReciterName] = useState("");
+  const [anonymous, setAnonymous] = useState(false);
+  const [publishStatus, setPublishStatus] = useState<PublishStatus>("idle");
+  const [publishError, setPublishError] = useState<string | null>(null);
 
   // Config state.
   const [title, setTitle] = useState("");
@@ -131,6 +165,11 @@ export function ImportRecitationCard() {
     setWarnings([]);
     setError(null);
     setArabicByNumber(new Map());
+    setDurationMs(0);
+    setReciterName("");
+    setAnonymous(false);
+    setPublishStatus("idle");
+    setPublishError(null);
   }
 
   function close() {
@@ -176,14 +215,15 @@ export function ImportRecitationCard() {
 
     try {
       const url = objectUrl!;
-      const durationMs = await readAudioDuration(url);
+      const detectedMs = await readAudioDuration(url);
+      setDurationMs(detectedMs);
 
       const body = new FormData();
       body.set("audio", file);
       body.set("surah", String(surahNumber));
       body.set("from", String(clampedFrom));
       body.set("to", String(clampedTo));
-      body.set("durationMs", String(durationMs));
+      body.set("durationMs", String(detectedMs));
 
       // Fetch alignment + known Arabic text (for the review screen) in parallel.
       const [res, allVerses] = await Promise.all([
@@ -206,6 +246,73 @@ export function ImportRecitationCard() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Alignment failed.");
       setStep("config");
+    }
+  }
+
+  /**
+   * Publish the reviewed recitation to the community: upload the audio straight
+   * to R2 with a presigned URL, then save the metadata + timings.
+   */
+  async function publishToCommunity() {
+    if (!file || verses.length === 0) return;
+    const publishTitle =
+      title.trim() ||
+      `${surah?.nameSimple ?? `Surah ${surahNumber}`} ${clampedFrom}-${clampedTo}`;
+    setPublishStatus("uploading");
+    setPublishError(null);
+    try {
+      const contentType = file.type || guessAudioMime(file.name);
+
+      // 1. Get a presigned upload target.
+      const presignRes = await fetch("/api/recitations/create-upload", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contentType }),
+      });
+      if (!presignRes.ok) {
+        const data = (await presignRes.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(data?.error ?? "Could not start the upload.");
+      }
+      const { uploadId, key, putUrl } = (await presignRes.json()) as {
+        uploadId: string;
+        key: string;
+        putUrl: string;
+      };
+
+      // 2. Upload the audio bytes directly to R2.
+      const putRes = await fetch(putUrl, {
+        method: "PUT",
+        headers: { "Content-Type": contentType },
+        body: file,
+      });
+      if (!putRes.ok) throw new Error("Upload failed. Check your connection and retry.");
+
+      // 3. Save the recitation metadata.
+      setPublishStatus("saving");
+      const saveRes = await fetch("/api/recitations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          uploadId,
+          key,
+          title: publishTitle,
+          surahNumber,
+          ayahStart: clampedFrom,
+          ayahEnd: clampedTo,
+          reciterName: reciterName.trim() || undefined,
+          isAnonymous: anonymous,
+          durationMs,
+          timings: verses,
+        }),
+      });
+      if (!saveRes.ok) {
+        const data = (await saveRes.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(data?.error ?? "Could not save the recitation.");
+      }
+      setPublishStatus("done");
+    } catch (err) {
+      setPublishStatus("error");
+      setPublishError(err instanceof Error ? err.message : "Publishing failed.");
     }
   }
 
@@ -239,6 +346,11 @@ export function ImportRecitationCard() {
       setWarnings([]);
       setError(null);
       setArabicByNumber(new Map());
+      setDurationMs(0);
+      setReciterName("");
+      setAnonymous(false);
+      setPublishStatus("idle");
+      setPublishError(null);
     }, 0);
     router.push("/studio");
   }
@@ -479,6 +591,84 @@ export function ImportRecitationCard() {
                   onChange={setVerses}
                 />
               )}
+
+              {/* ── Share to community ── */}
+              <div className="space-y-3 rounded-2xl border border-border bg-surface-2 p-4">
+                <div className="flex items-center justify-between">
+                  <Eyebrow>Share to Community</Eyebrow>
+                  <span className="text-[11px] text-faint">Public</span>
+                </div>
+
+                {publishStatus === "done" ? (
+                  <div className="space-y-3">
+                    <div className="rounded-xl border border-emerald/40 bg-emerald/10 px-3 py-2 text-sm text-emerald">
+                      Published to the community.
+                    </div>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        setOpen(false);
+                        setTimeout(resetFlow, 0);
+                        router.push("/community");
+                      }}
+                    >
+                      View in Community
+                    </Button>
+                  </div>
+                ) : !user ? (
+                  <p className="text-xs text-muted">
+                    Sign in (top right) to publish this recitation to the public
+                    Community page, where others can play, upvote, and remix it.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    <p className="text-xs text-muted">
+                      Publish this recitation publicly so others can play, upvote,
+                      and open it in the Studio.
+                    </p>
+                    {publishError && (
+                      <div className="rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-300">
+                        {publishError}
+                      </div>
+                    )}
+                    <div className="space-y-2">
+                      <Eyebrow>Reciter name (optional)</Eyebrow>
+                      <input
+                        value={reciterName}
+                        onChange={(e) => setReciterName(e.target.value)}
+                        placeholder="Who is reciting?"
+                        maxLength={120}
+                        className="w-full rounded-xl border border-border bg-surface px-3 py-2.5 text-sm text-fg outline-none transition-colors placeholder:text-faint focus:border-border-strong"
+                      />
+                    </div>
+                    <Toggle
+                      label="Post anonymously"
+                      checked={anonymous}
+                      onChange={setAnonymous}
+                    />
+                    <Button
+                      variant="gold"
+                      size="sm"
+                      onClick={() => void publishToCommunity()}
+                      disabled={publishStatus === "uploading" || publishStatus === "saving"}
+                    >
+                      {publishStatus === "uploading" ? (
+                        <>
+                          <Spinner className="h-4 w-4" /> Uploading…
+                        </>
+                      ) : publishStatus === "saving" ? (
+                        <>
+                          <Spinner className="h-4 w-4" /> Saving…
+                        </>
+                      ) : (
+                        "Publish to Community"
+                      )}
+                    </Button>
+                  </div>
+                )}
+              </div>
+
               <div className="flex items-center justify-between gap-3">
                 <Button variant="ghost" onClick={() => setStep("config")}>
                   Back

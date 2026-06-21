@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Geist } from "next/font/google";
 import "./globals.css";
+import { SessionProvider } from "@/components/auth/SessionProvider";
+import { SiteHeader } from "@/components/layout/SiteHeader";
 
 // UI sans via next/font. Arabic + display fonts are loaded by a Google Fonts
 // <link> below under their real family names ("Amiri", "Cinzel", "Cormorant
@@ -58,7 +60,10 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-full flex flex-col" suppressHydrationWarning>
-        {children}
+        <SessionProvider>
+          <SiteHeader />
+          {children}
+        </SessionProvider>
       </body>
     </html>
   );
