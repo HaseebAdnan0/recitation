@@ -1,0 +1,98 @@
+-- ─────────────────────────────────────────────────────────────────────────
+-- Community backend schema (MySQL / Hostinger).
+--
+-- Holds accounts, magic-link tokens, sessions, published recitations, and
+-- upvotes. Audio bytes live in Cloudflare R2; only the object key + public URL
+-- are stored here. Apply with `npm run db:migrate` (uses .env.local).
+--
+-- All statements are idempotent (CREATE TABLE IF NOT EXISTS).
+-- ─────────────────────────────────────────────────────────────────────────
+
+CREATE TABLE IF NOT EXISTS users (
+  id           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  email        VARCHAR(255)    NOT NULL,
+  display_name VARCHAR(80)     NULL,
+  role         ENUM('user','admin') NOT NULL DEFAULT 'user',
+  created_at   TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_users_email (email)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Passwordless sign-in tokens. The raw token travels only in the email link;
+-- we store its sha256 so a DB leak can't be replayed.
+CREATE TABLE IF NOT EXISTS auth_tokens (
+  id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  email       VARCHAR(255)    NOT NULL,
+  token_hash  CHAR(64)        NOT NULL,
+  expires_at  DATETIME        NOT NULL,
+  consumed_at DATETIME        NULL DEFAULT NULL,
+  created_at  TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_auth_token_hash (token_hash),
+  KEY idx_auth_email (email)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Server-side sessions. id = sha256(cookie secret); the secret lives only in
+-- the user's httpOnly cookie.
+CREATE TABLE IF NOT EXISTS sessions (
+  id         CHAR(64)        NOT NULL,
+  user_id    BIGINT UNSIGNED NOT NULL,
+  expires_at DATETIME        NOT NULL,
+  created_at TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_sessions_user (user_id),
+  CONSTRAINT fk_sessions_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- A published recitation. user_id is always recorded (admin can see the owner);
+-- is_anonymous controls whether the public API exposes the uploader's name.
+CREATE TABLE IF NOT EXISTS recitations (
+  id           CHAR(36)        NOT NULL,
+  user_id      BIGINT UNSIGNED NOT NULL,
+  is_anonymous TINYINT(1)      NOT NULL DEFAULT 0,
+  title        VARCHAR(160)    NOT NULL,
+  surah_number SMALLINT UNSIGNED NOT NULL,
+  ayah_start   SMALLINT UNSIGNED NOT NULL,
+  ayah_end     SMALLINT UNSIGNED NOT NULL,
+  reciter_name VARCHAR(120)    NULL,
+  audio_key    VARCHAR(255)    NOT NULL,
+  audio_url    VARCHAR(500)    NOT NULL,
+  mime         VARCHAR(60)     NULL,
+  duration_ms  INT UNSIGNED    NULL,
+  timings_json JSON            NOT NULL,
+  upvote_count INT UNSIGNED    NOT NULL DEFAULT 0,
+  status       ENUM('public','removed') NOT NULL DEFAULT 'public',
+  created_at   TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_rec_status_created  (status, created_at),
+  KEY idx_rec_status_upvotes  (status, upvote_count),
+  KEY idx_rec_reciter         (reciter_name),
+  KEY idx_rec_surah           (surah_number),
+  KEY idx_rec_user            (user_id),
+  CONSTRAINT fk_rec_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- One upvote per user per recitation (enforced by the composite primary key).
+CREATE TABLE IF NOT EXISTS upvotes (
+  user_id       BIGINT UNSIGNED NOT NULL,
+  recitation_id CHAR(36)        NOT NULL,
+  created_at    TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id, recitation_id),
+  KEY idx_upvote_rec (recitation_id),
+  CONSTRAINT fk_upvote_user FOREIGN KEY (user_id)       REFERENCES users(id)       ON DELETE CASCADE,
+  CONSTRAINT fk_upvote_rec  FOREIGN KEY (recitation_id) REFERENCES recitations(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- User reports for moderation (Phase 6).
+CREATE TABLE IF NOT EXISTS reports (
+  id               BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  recitation_id    CHAR(36)        NOT NULL,
+  reporter_user_id BIGINT UNSIGNED NULL,
+  reason           VARCHAR(80)     NOT NULL,
+  details          VARCHAR(500)    NULL,
+  created_at       TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  resolved_at      DATETIME        NULL DEFAULT NULL,
+  PRIMARY KEY (id),
+  KEY idx_report_rec (recitation_id),
+  CONSTRAINT fk_report_rec FOREIGN KEY (recitation_id) REFERENCES recitations(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

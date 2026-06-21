@@ -15,11 +15,29 @@ export const PROXY_HOST_SUFFIXES = [
   "vimeocdn.com",
 ];
 
+/**
+ * The Cloudflare R2 public host (community audio), parsed from
+ * `R2_PUBLIC_BASE_URL`. Server-only: this env var is not `NEXT_PUBLIC_*`, so on
+ * the client this is empty — which is fine, since community audio is proxied
+ * from `StudioView` directly and only the server's `/api/proxy` enforces this
+ * allowlist.
+ */
+function r2PublicHost(): string | null {
+  const base = process.env.R2_PUBLIC_BASE_URL;
+  if (!base) return null;
+  try {
+    return new URL(base).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
 export function isAllowedProxyHost(urlStr: string): boolean {
   try {
     const u = new URL(urlStr);
     if (u.protocol !== "https:" && u.protocol !== "http:") return false;
     const host = u.hostname.toLowerCase();
+    if (host === r2PublicHost()) return true;
     return PROXY_HOST_SUFFIXES.some(
       (suf) => host === suf || host.endsWith(`.${suf}`),
     );
