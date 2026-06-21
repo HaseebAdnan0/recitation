@@ -21,6 +21,13 @@ custom uploaded audio.
 - **Import your own recitation**: upload audio, choose surah + ayah range, and let
   **AssemblyAI** auto-detect per-ayah timestamps (falls back to evenly-spaced,
   reviewable boundaries when no key is set).
+- **Community** (optional, needs the backend env below): sign in with a
+  passwordless email link, **publish** your imported recitation publicly (with an
+  optional "post anonymously"), browse the `/community` feed, **filter by reciter**,
+  **upvote**, open any recitation in the Studio, and **report** content. Admins get
+  a moderation queue at `/admin/reports`. Audio is stored in **Cloudflare R2**;
+  accounts, recitations, and upvotes in **MySQL**. When these env vars are unset the
+  feature self-disables and the rest of the app is unaffected.
 
 ## Tech
 
@@ -47,9 +54,18 @@ npm run dev                  # http://localhost:3000
 | `NEXT_PUBLIC_SITE_URL` | `metadataBase` for OG/Twitter card URLs | Falls back to `http://localhost:3000` |
 | `NEXT_PUBLIC_FFMPEG_CORE_BASE` | Override the ffmpeg-core base URL for MP4 export | Falls back to the unpkg CDN (see below) |
 
-> The three secret keys are read **server-side only** (in `/api/*` route handlers)
+> The secret keys are read **server-side only** (in `/api/*` route handlers)
 > and never shipped to the browser. The two `NEXT_PUBLIC_*` vars are intentionally
 > exposed to the client. Keep `.env.local` out of git (it already is).
+
+#### Community backend (all required together; unset = feature disabled)
+
+| Group | Vars | Notes |
+| --- | --- | --- |
+| **MySQL** | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | `localhost` on the Hostinger server; the Remote MySQL host for local dev. Run `npm run db:migrate` once to create the tables. |
+| **Cloudflare R2** | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_PUBLIC_BASE_URL` | Stores audio. Enable public access on the bucket and set a CORS rule allowing `PUT`/`GET` from the site origin. |
+| **SMTP** | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Sends passwordless sign-in links (Hostinger mailbox). |
+| **Admins** | `ADMIN_EMAILS` | Comma-separated emails granted the admin role (moderation queue, delete any recitation). |
 >
 > **Runtime CDN dependency:** MP4 export downloads `@ffmpeg/core` (~30MB) at export
 > time from `unpkg.com` by default. Set `NEXT_PUBLIC_FFMPEG_CORE_BASE` to a
@@ -70,12 +86,24 @@ app/                     # routes
   api/proxy/route.ts     # CORS media proxy (audio/video for canvas capture)
   api/pexels/*           # background search proxies (videos + photos)
   api/align/route.ts     # AssemblyAI alignment
-components/              # ui/, library/, surah/, studio/, import/
-                         #   import/ImportRecitationCard.tsx is the modal flow
+  api/auth/*             # passwordless magic-link auth (request/callback/me/signout)
+  api/recitations/*      # publish (create-upload + finalize), feed, detail,
+                         #   delete, upvote, report
+  api/reciters/route.ts  # distinct reciter labels for the Community filter
+  api/admin/reports/*    # moderation queue (admin only)
+  community/page.tsx     # public Community feed
+  admin/reports/page.tsx # moderation queue UI
+components/              # ui/, library/, surah/, studio/, import/, auth/,
+                         #   community/, admin/, layout/ (SiteHeader)
 lib/
   quran/api.ts           # Quran.com v4 client
   render/                # draw.ts, timing.ts, media.ts, exporter.ts, ffmpeg.ts
   align/                 # AssemblyAI + sequence alignment
+  auth/server.ts         # magic-link tokens + sessions (server only)
+  db/                    # MySQL pool (client.ts) + schema.sql
+  storage/r2.ts          # Cloudflare R2 (presigned upload, public URL)
+  mail/mailer.ts         # SMTP sign-in emails
+  community/             # types (shared) + server.ts (queries)
   proxy-hosts.ts         # allowlist + helpers for the /api/proxy media proxy
   store.ts               # cross-route Studio state
 data/                    # TypeScript modules: surahs.ts, reciters.ts,
@@ -108,9 +136,11 @@ On the host:
 For a VPS, the same `node .next/standalone/server.js` works behind a reverse proxy
 (nginx) or a process manager (pm2).
 
-> **Future / Supabase**: v1 is stateless. To add saved projects, accounts, or to
-> store uploaded audio, Supabase (Postgres + Auth + Storage) slots in behind the
-> same `/api` routes without changing the client.
+> **Community backend**: accounts, published recitations, and upvotes live in
+> Hostinger **MySQL**; uploaded audio lives in **Cloudflare R2** (browser uploads
+> straight to R2 via a presigned URL, so large files never transit the Node
+> server). Set the env vars above and run `npm run db:migrate`. The core
+> recitation-video tool stays fully client-side and works without any of this.
 
 ## Tests
 
