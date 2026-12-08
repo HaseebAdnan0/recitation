@@ -121,6 +121,12 @@ export interface BackgroundAsset {
   authorUrl?: string;
   /** The provider's web page for the asset (for attribution links). */
   sourceUrl?: string;
+  /**
+   * Play the video in step with the recitation instead of looping it: at
+   * recitation-audio time `t` seconds the frame shown is the video's frame at
+   * `syncOffsetSec + t`. Set for clips cut from a recorded recitation video.
+   */
+  syncOffsetSec?: number;
 }
 
 export interface StudioConfig {
@@ -172,11 +178,25 @@ export interface AlignmentWord {
   confidence?: number;
 }
 
+/** One continuous stretch of a recording: a surah, an ayah span, its timings. */
+export interface RecitedPassage {
+  surah: number;
+  fromAyah: number;
+  toAyah: number;
+  verses: VerseTiming[];
+}
+
 export interface AlignmentResult {
   /** Per-ayah boundaries derived from the alignment. */
   verses: VerseTiming[];
   /** The surah + ayah span the timings cover (detected when not supplied). */
   passage?: { surah: number; fromAyah: number; toAyah: number };
+  /**
+   * Every passage recited, in recording order (detection mode). A recording
+   * that moves through several surahs has several; `verses`/`passage` mirror
+   * the first.
+   */
+  passages?: RecitedPassage[];
   provider: "assemblyai" | "mock";
   /** Raw ASR words (debugging / manual adjustment). */
   raw?: AlignmentWord[];

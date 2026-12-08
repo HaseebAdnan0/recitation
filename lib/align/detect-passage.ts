@@ -1,14 +1,22 @@
 // ─────────────────────────────────────────────────────────────────────────
-// Passage detection: given ASR words from an unlabelled recitation, find the
-// surah and ayah span being recited. Pure + unit-testable.
+// Passage detection: given ASR words from an unlabelled recitation, find what
+// is being recited, in order. A taraweeh-style recording can move through
+// several surahs (and repeat Al-Fatihah each rakah), so the result is a list
+// of runs, each one surah and ayah span. Pure + unit-testable.
 //
 // Every run of N consecutive normalised Qur'an words is indexed. Each ASR
-// N-gram that hits the index votes for the ayahs it appears in; phrases that
-// repeat across the Qur'an spread one vote over all their hits, so unique
-// phrases decide the surah. The span is the densest run of matched ayahs in
-// that surah, so a stray hit far away cannot stretch it.
+// N-gram that hits the index points at the ayahs it appears in; phrases that
+// repeat across surahs are ignored for deciding where the reciter is. The
+// recording switches to a new run when several phrases in a row agree on a
+// different surah. Each run's ayah span is its densest run of matched ayahs,
+// so a stray hit far away cannot stretch it.
+//
+// Long runs are cut into chunks at ayah ends, located through phrases that
+// occur only once ("anchors"), so word alignment never builds a matrix the
+// size of an hour of speech.
 // ─────────────────────────────────────────────────────────────────────────
 
+import type { AlignmentWord } from "@/lib/types";
 import { tokenizeArabic } from "@/lib/utils";
 
 export interface VerseText {
@@ -16,19 +24,24 @@ export interface VerseText {
   arabic: string;
 }
 
-export interface DetectedPassage {
-  surah: number;
-  fromAyah: number;
-  toAyah: number;
-  /** Share of ASR n-grams that matched the chosen surah (0..1). */
-  confidence: number;
-}
-
 const NGRAM = 3;
 /** Phrases found more often than this are too common to locate anything. */
 const MAX_HITS_PER_NGRAM = 12;
 /** Matched ayahs further apart than this start a separate run. */
 const MAX_AYAH_GAP = 3;
+/** Of the next this-many located phrases... */
+const SWITCH_WINDOW = 4;
+/** ...at least this many must agree before the recording switches surah. */
+const SWITCH_AGREEMENT = 3;
+/** Runs with fewer located phrases than this are noise. */
+const MIN_RUN_PHRASES = 4;
+/** ASR words kept either side of a run, for edge words the index missed. */
+const RUN_MARGIN_WORDS = 8;
+/** A run's opening words this far ahead of the rest were mistimed by the ASR. */
+const DETACHED_PAUSE_MS = 4000;
+/** How many opening words to check, and how long each is taken to last. */
+const OPENING_WORDS = 2;
+const OPENING_WORD_MS = 400;
 
 interface Location {
   surah: number;
@@ -37,10 +50,30 @@ interface Location {
 
 export type PassageIndex = Map<string, Location[]>;
 
-function ngrams(tokens: string[]): string[] {
-  const out: string[] = [];
-  for (let i = 0; i + NGRAM <= tokens.length; i++) out.push(tokens.slice(i, i + NGRAM).join(" "));
-  return out;
+/** A phrase whose position is known exactly: ASR word `word` is in these ayahs. */
+export interface Anchor {
+  word: number;
+  minAyah: number;
+  maxAyah: number;
+}
+
+export interface RecitedRun {
+  surah: number;
+  fromAyah: number;
+  toAyah: number;
+  /** First and last ASR word index (inclusive) belonging to this run. */
+  wordStart: number;
+  wordEnd: number;
+  /** First ASR word known for certain to be in this run. */
+  openingWord: number;
+  anchors: Anchor[];
+}
+
+export interface RunChunk {
+  fromAyah: number;
+  toAyah: number;
+  wordStart: number;
+  wordEnd: number;
 }
 
 /** Index every N-gram of the Qur'an. N-grams may span an ayah boundary. */
@@ -91,33 +124,191 @@ function densestRun(ayahs: number[]): { from: number; to: number } {
   return { from: best.from, to: best.to };
 }
 
-/**
- * Find the surah + ayah span an ASR transcript covers, or null when too little
- * of it matches the Qur'an to say.
- */
-export function detectPassage(asrTexts: string[], index: PassageIndex): DetectedPassage | null {
-  const tokens = asrTexts.flatMap((t) => tokenizeArabic(t));
-  const grams = ngrams(tokens);
-  if (grams.length === 0) return null;
+interface LocatedPhrase {
+  /** ASR word index the phrase starts at, and the one it ends at. */
+  word: number;
+  lastWord: number;
+  surah: number;
+  ayahs: number[];
+}
 
-  const surahVotes = new Map<number, number>();
-  const ayahHits: Location[] = [];
-  for (const gram of grams) {
-    const hits = index.get(gram);
+/** Every ASR phrase that points into exactly one surah, in recording order. */
+function locatePhrases(asrTexts: string[], index: PassageIndex): LocatedPhrase[] {
+  const tokens = asrTexts.flatMap((text, word) => tokenizeArabic(text).map((token) => ({ token, word })));
+  const located: LocatedPhrase[] = [];
+  for (let i = 0; i + NGRAM <= tokens.length; i++) {
+    const window = tokens.slice(i, i + NGRAM);
+    const hits = index.get(window.map((t) => t.token).join(" "));
     if (!hits || hits.length > MAX_HITS_PER_NGRAM) continue;
-    for (const hit of hits) {
-      surahVotes.set(hit.surah, (surahVotes.get(hit.surah) ?? 0) + 1 / hits.length);
-      ayahHits.push(hit);
-    }
+    const surahs = new Set(hits.map((h) => h.surah));
+    if (surahs.size !== 1) continue;
+    located.push({
+      word: window[0].word,
+      lastWord: window[NGRAM - 1].word,
+      surah: hits[0].surah,
+      ayahs: hits.map((h) => h.ayah),
+    });
   }
-  if (surahVotes.size === 0) return null;
+  return located;
+}
 
-  const [surah, votes] = [...surahVotes.entries()].sort((a, b) => b[1] - a[1])[0];
-  const { from, to } = densestRun(ayahHits.filter((h) => h.surah === surah).map((h) => h.ayah));
+/** True when most of the next few located phrases are in `surah`. */
+function switchConfirmed(phrases: LocatedPhrase[], from: number, surah: number): boolean {
+  const ahead = phrases.slice(from, from + SWITCH_WINDOW);
+  const needed = Math.min(SWITCH_AGREEMENT, ahead.length);
+  return ahead.filter((p) => p.surah === surah).length >= needed;
+}
+
+function toRun(phrases: LocatedPhrase[], wordCount: number): RecitedRun {
+  const surah = phrases[0].surah;
+  const { from, to } = densestRun(phrases.flatMap((p) => p.ayahs));
+  const inSpan = phrases.filter((p) => p.ayahs.some((a) => a >= from && a <= to));
+  const anchors: Anchor[] = inSpan
+    .filter((p) => Math.max(...p.ayahs) - Math.min(...p.ayahs) <= 1)
+    .map((p) => ({ word: p.word, minAyah: Math.min(...p.ayahs), maxAyah: Math.max(...p.ayahs) }));
   return {
     surah,
     fromAyah: from,
     toAyah: to,
-    confidence: Math.min(1, votes / grams.length),
+    openingWord: inSpan[0].word,
+    wordStart: Math.max(0, inSpan[0].word - RUN_MARGIN_WORDS),
+    wordEnd: Math.min(wordCount - 1, inSpan[inSpan.length - 1].lastWord + RUN_MARGIN_WORDS),
+    anchors,
   };
+}
+
+/**
+ * When the ASR skips speech just before a new surah, it can time that surah's
+ * first word at the start of the skipped stretch. Move such words up against
+ * the word they lead into.
+ */
+export function rejoinOpenings(
+  words: AlignmentWord[],
+  runs: Array<Pick<RecitedRun, "openingWord">>,
+): AlignmentWord[] {
+  const out = [...words];
+  for (const { openingWord } of runs) {
+    for (let k = openingWord + OPENING_WORDS - 1; k >= openingWord; k--) {
+      const next = out[k + 1];
+      if (!next || next.startMs - out[k].endMs < DETACHED_PAUSE_MS) continue;
+      out[k] = { ...out[k], startMs: next.startMs - OPENING_WORD_MS, endMs: next.startMs };
+    }
+  }
+  return out;
+}
+
+/** The word in [first, last) followed by the longest silence. */
+function longestPauseAfter(words: AlignmentWord[], first: number, last: number): number {
+  let best = first;
+  let bestPause = -Infinity;
+  for (let i = first; i < last; i++) {
+    const pause = words[i + 1].startMs - words[i].endMs;
+    if (pause > bestPause) {
+      bestPause = pause;
+      best = i;
+    }
+  }
+  return best;
+}
+
+/** Stop neighbouring runs' margins overlapping: part them at the longest pause. */
+function separateRuns(runs: RecitedRun[], words: AlignmentWord[]): void {
+  for (let i = 1; i < runs.length; i++) {
+    const before = runs[i - 1];
+    const after = runs[i];
+    const lastLocated = Math.max(before.wordStart, before.wordEnd - RUN_MARGIN_WORDS);
+    const firstLocated = after.openingWord;
+    if (firstLocated <= lastLocated) continue;
+    const split = longestPauseAfter(words, lastLocated, firstLocated);
+    before.wordEnd = Math.min(before.wordEnd, split);
+    after.wordStart = Math.max(after.wordStart, split + 1);
+  }
+}
+
+/**
+ * Split a recording into the surah runs it recites, in order. Returns an
+ * empty list when too little of it matches the Qur'an to say.
+ */
+export function findRecitedRuns(words: AlignmentWord[], index: PassageIndex): RecitedRun[] {
+  const phrases = locatePhrases(
+    words.map((w) => w.text),
+    index,
+  );
+  const groups: LocatedPhrase[][] = [];
+  let current: LocatedPhrase[] = [];
+  phrases.forEach((phrase, i) => {
+    const runSurah = current[0]?.surah;
+    if (runSurah !== undefined && phrase.surah !== runSurah) {
+      if (!switchConfirmed(phrases, i, phrase.surah)) return;
+      groups.push(current);
+      current = [];
+    }
+    current.push(phrase);
+  });
+  if (current.length) groups.push(current);
+
+  const runs = groups
+    .filter((g) => g.length >= MIN_RUN_PHRASES)
+    .map((g) => toRun(g, words.length));
+  separateRuns(runs, rejoinOpenings(words, runs));
+  return runs;
+}
+
+/**
+ * Anchors for a recording already known to recite `surah` (manual imports):
+ * phrases that occur once in the given ayahs.
+ */
+export function anchorsIn(asrTexts: string[], ayahs: VerseText[]): Anchor[] {
+  return locatePhrases(asrTexts, buildPassageIndex(ayahs))
+    .filter((p) => Math.max(...p.ayahs) - Math.min(...p.ayahs) <= 1)
+    .map((p) => ({ word: p.word, minAyah: Math.min(...p.ayahs), maxAyah: Math.max(...p.ayahs) }));
+}
+
+/**
+ * Cut a run into chunks of about `maxWords` Qur'an words, ending at ayah ends.
+ * Each cut in the recording sits between the last anchor before the ayah end
+ * and the first one after it, or is interpolated when no anchor is near.
+ */
+export function chunkRun(
+  run: Pick<RecitedRun, "fromAyah" | "toAyah" | "wordStart" | "wordEnd" | "anchors">,
+  wordsPerAyah: Map<number, number>,
+  maxWords: number,
+): RunChunk[] {
+  const groups: Array<{ fromAyah: number; toAyah: number }> = [];
+  let start = run.fromAyah;
+  let count = 0;
+  for (let ayah = run.fromAyah; ayah <= run.toAyah; ayah++) {
+    count += wordsPerAyah.get(ayah) ?? 0;
+    if (count >= maxWords && ayah < run.toAyah) {
+      groups.push({ fromAyah: start, toAyah: ayah });
+      start = ayah + 1;
+      count = 0;
+    }
+  }
+  groups.push({ fromAyah: start, toAyah: run.toAyah });
+  if (groups.length === 1) return [{ ...groups[0], wordStart: run.wordStart, wordEnd: run.wordEnd }];
+
+  const totalWords = [...Array(run.toAyah - run.fromAyah + 1)].reduce(
+    (sum: number, _, i) => sum + (wordsPerAyah.get(run.fromAyah + i) ?? 0),
+    0,
+  );
+  let wordsSoFar = 0;
+  const cuts = groups.slice(0, -1).map((group) => {
+    for (let a = group.fromAyah; a <= group.toAyah; a++) wordsSoFar += wordsPerAyah.get(a) ?? 0;
+    const after = run.anchors.filter((a) => a.minAyah > group.toAyah).map((a) => a.word);
+    const firstAfter = after.length ? Math.min(...after) : null;
+    const before = run.anchors
+      .filter((a) => a.maxAyah <= group.toAyah && (firstAfter === null || a.word < firstAfter))
+      .map((a) => a.word);
+    const lastBefore = before.length ? Math.max(...before) : null;
+    if (firstAfter !== null && lastBefore !== null) return Math.floor((lastBefore + firstAfter) / 2);
+    const share = totalWords ? wordsSoFar / totalWords : 0.5;
+    return Math.round(run.wordStart + share * (run.wordEnd - run.wordStart));
+  });
+
+  return groups.map((group, i) => ({
+    ...group,
+    wordStart: i === 0 ? run.wordStart : cuts[i - 1] + 1,
+    wordEnd: i === groups.length - 1 ? run.wordEnd : cuts[i],
+  }));
 }

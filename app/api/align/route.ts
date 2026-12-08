@@ -16,22 +16,35 @@
 // ─────────────────────────────────────────────────────────────────────────
 
 import { NextRequest, NextResponse } from "next/server";
-import type { AlignmentResult, AlignmentWord, VerseTiming } from "@/lib/types";
+import type {
+  AlignmentResult,
+  AlignmentWord,
+  RecitedPassage,
+  VerseTiming,
+} from "@/lib/types";
 import { getAllVerses, getChapterVerses } from "@/lib/quran/api";
 import { transcribeArabic } from "@/lib/align/assemblyai";
 import { deriveVerseBoundaries } from "@/lib/align/sequence-align";
 import {
+  anchorsIn,
   buildPassageIndex,
-  detectPassage,
+  chunkRun,
+  findRecitedRuns,
+  rejoinOpenings,
   type PassageIndex,
+  type RecitedRun,
 } from "@/lib/align/detect-passage";
+import { tokenizeArabic } from "@/lib/utils";
 
 export const runtime = "nodejs";
 // Auto-timestamping (upload + transcription + polling) can take a while.
 export const maxDuration = 300;
 
-/** Detection below this share of matched phrases is reported as uncertain. */
-const LOW_DETECTION_CONFIDENCE = 0.25;
+/**
+ * Qur'an words per alignment chunk. Word alignment is quadratic, so an hour of
+ * recitation is aligned a few hundred words at a time.
+ */
+const CHUNK_MAX_WORDS = 400;
 
 function badRequest(message: string) {
   return NextResponse.json({ error: message }, { status: 400 });
@@ -55,6 +68,31 @@ async function loadAyahs(surah: number, from: number, to: number) {
   return verses
     .filter((v) => v.number >= from && v.number <= to)
     .map((v) => ({ number: v.number, verseKey: v.verseKey, arabic: v.arabic }));
+}
+
+/** Per-ayah and per-word timings for one run, aligned chunk by chunk. */
+async function alignRun(
+  run: Omit<RecitedRun, "anchors" | "openingWord"> & { anchors?: RecitedRun["anchors"] },
+  asrWords: AlignmentWord[],
+  warnings: string[],
+): Promise<RecitedPassage> {
+  const ayahs = await loadAyahs(run.surah, run.fromAyah, run.toAyah);
+  const anchors =
+    run.anchors ??
+    anchorsIn(
+      asrWords.map((w) => w.text),
+      ayahs.map((a) => ({ verseKey: a.verseKey, arabic: a.arabic })),
+    );
+  const wordsPerAyah = new Map(ayahs.map((a) => [a.number, tokenizeArabic(a.arabic).length]));
+  const chunks = chunkRun({ ...run, anchors }, wordsPerAyah, CHUNK_MAX_WORDS);
+  const verses = chunks.flatMap((chunk) =>
+    deriveVerseBoundaries({
+      ayahs: ayahs.filter((a) => a.number >= chunk.fromAyah && a.number <= chunk.toAyah),
+      asrWords: asrWords.slice(chunk.wordStart, chunk.wordEnd + 1),
+      warnings,
+    }),
+  );
+  return { surah: run.surah, fromAyah: run.fromAyah, toAyah: run.toAyah, verses };
 }
 
 function averageConfidence(words: AlignmentWord[]): number | null {
@@ -99,27 +137,23 @@ export async function POST(req: NextRequest) {
       const asrWords = await transcribeArabic(await audio.arrayBuffer(), apiKey);
       const warnings: string[] = [];
 
-      let passage = { surah, fromAyah: from, toAyah: to };
+      let passages: RecitedPassage[];
       if (detect) {
-        const found = detectPassage(asrWords.map((w) => w.text), await getPassageIndex());
-        if (!found) {
+        const runs = findRecitedRuns(asrWords, await getPassageIndex());
+        if (runs.length === 0) {
           return NextResponse.json(
             { error: "Could not recognise the recitation. Choose the surah and ayahs manually." },
             { status: 422 },
           );
         }
-        if (found.confidence < LOW_DETECTION_CONFIDENCE) {
-          warnings.push("The detected surah is uncertain. Check it before making clips.");
-        }
-        passage = { surah: found.surah, fromAyah: found.fromAyah, toAyah: found.toAyah };
+        const words = rejoinOpenings(asrWords, runs);
+        passages = await Promise.all(runs.map((run) => alignRun(run, words, warnings)));
+      } else {
+        const whole = { surah, fromAyah: from, toAyah: to, wordStart: 0, wordEnd: asrWords.length - 1 };
+        passages = [await alignRun(whole, asrWords, warnings)];
       }
-
-      const ayahs = await loadAyahs(passage.surah, passage.fromAyah, passage.toAyah);
-      if (ayahs.length === 0) return badRequest("No ayahs in requested range");
-
-      // `warnings` is passed in so deriveVerseBoundaries can flag the case where
-      // no ASR word matched any gold word (timings estimated by even spacing).
-      const verses = deriveVerseBoundaries({ ayahs, asrWords, warnings });
+      const [primary] = passages;
+      if (primary.verses.length === 0) return badRequest("No ayahs in requested range");
 
       const confidence = averageConfidence(asrWords);
       if (confidence !== null && confidence < 0.5) {
@@ -134,11 +168,13 @@ export async function POST(req: NextRequest) {
       }
 
       const result: AlignmentResult = {
-        verses,
-        passage,
+        verses: primary.verses,
+        passage: { surah: primary.surah, fromAyah: primary.fromAyah, toAyah: primary.toAyah },
+        passages,
         provider: "assemblyai",
         raw: asrWords,
-        warnings: warnings.length ? warnings : undefined,
+        // Chunks can repeat the same notice.
+        warnings: warnings.length ? [...new Set(warnings)] : undefined,
       };
       return NextResponse.json(result);
     } catch (err) {
