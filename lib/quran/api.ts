@@ -14,6 +14,7 @@ import type {
   WordSegment,
 } from "@/lib/types";
 import { cleanTranslation } from "@/lib/utils";
+import { readStopMark } from "@/lib/quran/waqf";
 import { SURAHS } from "@/data/surahs";
 import { RECITERS } from "@/data/reciters";
 import { TRANSLATIONS } from "@/data/translations";
@@ -108,6 +109,7 @@ interface RawWord {
   position: number;
   char_type_name: string;
   text_uthmani?: string;
+  text_indopak?: string;
   text?: string;
   translation?: { text: string };
   transliteration?: { text: string };
@@ -133,6 +135,7 @@ function mapWords(raw?: RawWord[]): AyahWord[] | undefined {
       textUthmani: w.text_uthmani ?? w.text ?? "",
       translation: w.translation?.text,
       transliteration: w.transliteration?.text,
+      stopMark: readStopMark(w.text_uthmani, w.text_indopak),
     }));
 }
 
@@ -156,7 +159,8 @@ export async function getChapterVerses(
     if (translationId) params.set("translations", String(translationId));
     if (words) {
       params.set("words", "true");
-      params.set("word_fields", "text_uthmani");
+      // Indo-Pak text carries the لا sign on ayah ends that Uthmani leaves out.
+      params.set("word_fields", "text_uthmani,text_indopak");
     }
     const data: VersesResponse = await fetchJson<VersesResponse>(
       `/verses/by_chapter/${chapter}?${params.toString()}`,
@@ -175,6 +179,16 @@ export async function getChapterVerses(
     page = data.pagination.next_page;
   }
   return out;
+}
+
+interface AllVersesResponse {
+  verses: Array<{ verse_key: string; text_uthmani: string }>;
+}
+
+/** Every ayah of the Qur'an (Uthmani text), in mushaf order. One request. */
+export async function getAllVerses(): Promise<Array<{ verseKey: string; arabic: string }>> {
+  const data = await fetchJson<AllVersesResponse>("/quran/verses/uthmani");
+  return data.verses.map((v) => ({ verseKey: v.verse_key, arabic: v.text_uthmani }));
 }
 
 /**

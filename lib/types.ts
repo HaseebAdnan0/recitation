@@ -16,12 +16,38 @@ export interface SurahMeta {
   revelationPlace: "makkah" | "madinah";
 }
 
+/**
+ * Waqf (pause) sign printed after a word. Indo-Pak names in brackets.
+ * - `lazim`    ۘ (م)   stopping is required
+ * - `mutlaq`   ؕ (ط)   a normal, complete stop
+ * - `qili`     ۗ       stopping is preferred
+ * - `jaiz`     ۚ (ج)   stopping is permitted
+ * - `sila`     ۖ (صلی) continuing is preferred, stopping allowed
+ * - `muanaqa`  ۛ       paired marks: stop at one of the two, not both
+ * - `la`       ۙ (لا)  do not stop here
+ */
+export type WaqfMark = "lazim" | "mutlaq" | "qili" | "jaiz" | "sila" | "muanaqa" | "la";
+
 /** A single word inside an ayah. */
 export interface AyahWord {
   position: number;
   textUthmani: string;
   transliteration?: string;
   translation?: string;
+  /** Pause sign printed after this word, if any. */
+  stopMark?: WaqfMark;
+}
+
+/**
+ * A playable passage: whole ayahs `fromAyah..toAyah`, optionally trimmed to
+ * start at `startWord` of the first ayah and end at `endWord` of the last
+ * (1-based word positions; omitted = the whole ayah).
+ */
+export interface PassageRange {
+  fromAyah: number;
+  toAyah: number;
+  startWord?: number;
+  endWord?: number;
 }
 
 /**
@@ -149,6 +175,8 @@ export interface AlignmentWord {
 export interface AlignmentResult {
   /** Per-ayah boundaries derived from the alignment. */
   verses: VerseTiming[];
+  /** The surah + ayah span the timings cover (detected when not supplied). */
+  passage?: { surah: number; fromAyah: number; toAyah: number };
   provider: "assemblyai" | "mock";
   /** Raw ASR words (debugging / manual adjustment). */
   raw?: AlignmentWord[];
