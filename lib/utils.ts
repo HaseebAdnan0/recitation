@@ -63,6 +63,22 @@ export function formatDuration(ms: number): string {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
+/** Format milliseconds with hundredths, as "m:ss.cc" or "h:mm:ss.cc". */
+export function formatTimestamp(ms: number): string {
+  const hundredths = Math.max(0, Math.round(ms / 10));
+  const wholeSec = Math.floor(hundredths / 100);
+  return `${formatDuration(wholeSec * 1000)}.${String(hundredths % 100).padStart(2, "0")}`;
+}
+
+/** Read "ss.cc", "m:ss.cc" or "h:mm:ss.cc" as milliseconds; null if malformed. */
+export function parseTimestamp(text: string): number | null {
+  const match = /^(?:(?:(\d+):)?(\d{1,3}):)?(\d+(?:\.\d+)?)$/.exec(text.trim());
+  if (!match) return null;
+  const [, hours = "0", minutes, seconds] = match;
+  if (minutes !== undefined && Number(seconds) >= 60) return null;
+  return Math.round((Number(hours) * 3600 + Number(minutes ?? 0) * 60 + Number(seconds)) * 1000);
+}
+
 /** Human "~2min 11s" style estimate. */
 export function formatEstimate(ms: number): string {
   const totalSec = Math.round(ms / 1000);

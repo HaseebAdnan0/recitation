@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { VerseTiming } from "@/lib/types";
 import { Eyebrow } from "@/components/ui/controls";
-import { formatDuration } from "@/lib/utils";
+import { formatTimestamp } from "@/lib/utils";
+import { TimestampInput } from "@/components/ui/TimestampInput";
 
 const NUDGE_MS = 200;
 
@@ -122,7 +123,7 @@ export function MarkingReview({
       <div className="rounded-xl border border-border bg-surface p-3">
         <audio ref={audioRef} src={audioUrl} controls className="w-full" />
         <div className="mt-2 text-xs text-faint">
-          Playhead — {formatDuration(currentMs)}
+          Playhead — {formatTimestamp(currentMs)}
         </div>
       </div>
 
@@ -182,15 +183,14 @@ export function MarkingReview({
                       className="rounded-xl border border-border bg-surface px-3 py-2"
                     >
                       <div className="flex items-center justify-between">
-                        <Eyebrow>{field === "startMs" ? "Start" : "End"}</Eyebrow>
-                        <button
-                          type="button"
-                          onClick={() => seekTo(t[field])}
-                          className="font-mono text-sm text-fg transition-colors hover:text-emerald"
-                          title="Seek to this time"
-                        >
-                          {formatDuration(t[field])}
+                        <button type="button" onClick={() => seekTo(t[field])} title="Seek to this time">
+                          <Eyebrow>{field === "startMs" ? "Start" : "End"}</Eyebrow>
                         </button>
+                        <TimestampInput
+                          label={`Ayah ${t.number} ${field === "startMs" ? "start" : "end"}`}
+                          valueMs={t[field]}
+                          onChange={(ms) => update(i, field, ms)}
+                        />
                       </div>
                       <div className="mt-2 flex items-center gap-2">
                         <button
