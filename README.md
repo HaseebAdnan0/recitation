@@ -16,6 +16,20 @@ custom uploaded audio.
 - **Studio**: reciter, video format (16:9 / 9:16 / 1:1 / 4:5), output resolution
   (720p / 1080p / 1440p), Arabic & translation size/font/colour, dark overlay, and
   **stock backgrounds** (Pexels) or your own uploaded image/video.
+- **Stop-point checks everywhere**: every passage (surah view, Studio, import,
+  clip finder) is judged against the waqf signs. Ending on, or starting right
+  after, a لا sign (including the لا that the Indo-Pak script prints on ayah ends,
+  e.g. 107:4) is a red warning; a mid-ayah cut at a pause sign (ط, ج, م, …) is an
+  amber one; a clean ayah end is recommended. Warnings offer a one-click fix to
+  the nearest sound ayah end.
+- **Partial ayahs**: start a passage mid-ayah or end it mid-ayah by tapping
+  words. Each word shows how sound a cut there would be. Uses per-word timings
+  (reciter segments, or AI timings for custom audio).
+- **Clip finder** (`/clips`): upload a long recitation, audio or video. The surah
+  and ayahs are detected from the speech, then the audio is analysed locally (no
+  model, no API quota) for rising intensity, wide melodic range, long sustained
+  notes and unbroken flow. The best clips, cut only at sound stopping points, open
+  straight in the Studio. Needs `ASSEMBLYAI_API_KEY` for the word timings.
 - **Client-side MP4 export** — canvas compositor → `MediaRecorder` capture →
   `ffmpeg.wasm` WebM→MP4. No render server.
 - **Import your own recitation**: upload audio, choose surah + ayah range, and let
@@ -91,14 +105,19 @@ app/                     # routes
                          #   delete, upvote, report
   api/reciters/route.ts  # distinct reciter labels for the Community filter
   api/admin/reports/*    # moderation queue (admin only)
+  clips/page.tsx         # clip finder for long recitations
   community/page.tsx     # public Community feed
   admin/reports/page.tsx # moderation queue UI
 components/              # ui/, library/, surah/, studio/, import/, auth/,
-                         #   community/, admin/, layout/ (SiteHeader)
+                         #   community/, admin/, layout/ (SiteHeader),
+                         #   passage/ (stop-point warnings, word trimmer), clips/
 lib/
   quran/api.ts           # Quran.com v4 client
+  quran/waqf.ts          # waqf sign rules: judge passage starts and ends
   render/                # draw.ts, timing.ts, media.ts, exporter.ts, ffmpeg.ts
-  align/                 # AssemblyAI + sequence alignment
+  align/                 # AssemblyAI, sequence alignment (ayah + word timings),
+                         #   passage detection for unlabelled recordings
+  clips/                 # clip finder: audio features, scoring, mediabunny I/O
   auth/server.ts         # magic-link tokens + sessions (server only)
   db/                    # MySQL pool (client.ts) + schema.sql
   storage/r2.ts          # Cloudflare R2 (presigned upload, public URL)
@@ -145,7 +164,7 @@ For a VPS, the same `node .next/standalone/server.js` works behind a reverse pro
 ## Tests
 
 ```bash
-npm test     # vitest — covers the ASR↔ayah sequence-alignment logic
+npm test     # vitest — alignment, passage detection, waqf rules, trims, clip scoring
 ```
 
 ## Notes & attribution
