@@ -3,6 +3,7 @@
 // Used to deliver passwordless magic-link sign-in emails.
 // ─────────────────────────────────────────────────────────────────────────
 
+import { BRAND_NAME } from "@/lib/brand";
 import nodemailer, { type Transporter } from "nodemailer";
 
 let transport: Transporter | null = null;
@@ -39,7 +40,7 @@ function fromAddress(): string {
 /** Send a one-time sign-in link. `url` already carries the token. */
 export async function sendMagicLink(to: string, url: string): Promise<void> {
   const text = [
-    "Sign in to Quran Studio:",
+    `Sign in to ${BRAND_NAME}:`,
     "",
     url,
     "",
@@ -49,7 +50,7 @@ export async function sendMagicLink(to: string, url: string): Promise<void> {
 
   const html = `
     <div style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#0f172a">
-      <h1 style="font-size:18px;margin:0 0 16px">Sign in to Quran Studio</h1>
+      <h1 style="font-size:18px;margin:0 0 16px">Sign in to ${BRAND_NAME}</h1>
       <p style="font-size:14px;line-height:1.6;margin:0 0 20px">
         Click the button below to finish signing in.
       </p>
@@ -67,7 +68,7 @@ export async function sendMagicLink(to: string, url: string): Promise<void> {
   await getTransport().sendMail({
     from: fromAddress(),
     to,
-    subject: "Your sign-in link for Quran Studio",
+    subject: `Your sign-in link for ${BRAND_NAME}`,
     text,
     html,
   });

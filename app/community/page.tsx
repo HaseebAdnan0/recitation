@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { CommunityBrowser } from "@/components/community/CommunityBrowser";
 
 export const metadata: Metadata = {
-  title: "Community recitations — Quran Studio",
+  title: "Community recitations",
   description:
     "Recitations shared by the community. Filter by reciter, upvote favourites, and open any one in the Studio.",
 };

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ClipFinder } from "@/components/clips/ClipFinder";
 
 export const metadata: Metadata = {
-  title: "Clip finder — Quran Studio",
+  title: "Clip finder",
   description:
     "Upload a long recitation and get its most moving passages as ready-to-edit clips that start and end at sound stopping points.",
 };

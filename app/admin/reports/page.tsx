@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ReportsAdmin } from "@/components/admin/ReportsAdmin";
 
 export const metadata: Metadata = {
-  title: "Moderation — Quran Studio",
+  title: "Moderation",
   robots: { index: false, follow: false },
 };
 

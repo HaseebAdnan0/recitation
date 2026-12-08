@@ -1,4 +1,4 @@
-# Quran Studio — recitation video generator
+# AyahTV — Quran recitation video generator
 
 Browse the Qur'an in English (and 60+ other translation languages), pick a reciter
 **or import your own recitation**, customise the look, and export a shareable

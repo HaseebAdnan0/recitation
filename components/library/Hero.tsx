@@ -1,11 +1,11 @@
 import { Eyebrow } from "@/components/ui/controls";
-import { Emblem } from "@/components/library/Emblem";
+import { LogoMark } from "@/components/layout/Logo";
 
-/** Centered library hero: emblem, eyebrow, display heading, emerald divider. */
+/** Centered library hero: logo mark, eyebrow, display heading, emerald divider. */
 export function Hero() {
   return (
     <header className="flex flex-col items-center text-center">
-      <Emblem className="mb-6" />
+      <LogoMark className="mb-6 h-20 w-20" />
       <Eyebrow>The Holy Qur&apos;an Library</Eyebrow>
       <h1 className="mt-4 font-display text-5xl leading-[1.05] tracking-tight text-fg sm:text-6xl">
         Explore the

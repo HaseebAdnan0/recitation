@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AuthControl } from "@/components/auth/AuthControl";
 import { useSession } from "@/components/auth/SessionProvider";
+import { Logo } from "@/components/layout/Logo";
 import { cn } from "@/lib/utils";
 
 const NAV = [
@@ -26,8 +27,8 @@ export function SiteHeader() {
     <header className="sticky top-0 z-40 border-b border-border bg-bg/80 backdrop-blur">
       <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between gap-4 px-5 sm:px-8">
         <div className="flex items-center gap-5">
-          <Link href="/" className="font-display text-lg italic text-fg">
-            Quran Studio
+          <Link href="/" className="flex">
+            <Logo />
           </Link>
           <nav className="flex items-center gap-1">
             {nav.map((item) => {

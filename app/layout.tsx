@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist } from "next/font/google";
 import "./globals.css";
 import { SessionProvider } from "@/components/auth/SessionProvider";
+import { BRAND_NAME } from "@/lib/brand";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 
 // UI sans via next/font. Arabic + display fonts are loaded by a Google Fonts
@@ -13,22 +14,22 @@ const geist = Geist({
 });
 
 // Absolute base for OG/Twitter URLs. Set NEXT_PUBLIC_SITE_URL to the deployed
-// origin (e.g. https://quran.example.com); falls back to localhost for dev.
+// origin (e.g. https://ayahtv.com); falls back to localhost for dev.
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
-const title = "Quran Studio — recitation videos";
+const title = `${BRAND_NAME} — Quran recitation videos`;
 const description =
   "Browse the Qur'an, pick a reciter or import your own recitation, and generate beautiful translated recitation videos.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title,
+  title: { default: title, template: `%s — ${BRAND_NAME}` },
   description,
   openGraph: {
     title,
     description,
     type: "website",
-    siteName: "Quran Studio",
+    siteName: BRAND_NAME,
   },
   twitter: {
     card: "summary_large_image",
