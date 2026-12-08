@@ -29,7 +29,10 @@ custom uploaded audio.
   and ayahs are detected from the speech, then the audio is analysed locally (no
   model, no API quota) for rising intensity, wide melodic range, long sustained
   notes and unbroken flow. The best clips, cut only at sound stopping points, open
-  straight in the Studio. Needs `ASSEMBLYAI_API_KEY` for the word timings.
+  straight in the Studio. Recordings may cross several surahs, an uploaded video
+  becomes the clip's background, and clip edges can be set to 0.01s. Uploads need
+  `ASSEMBLYAI_API_KEY` for the word timings; a reciter's recording does not.
+- **Long ayahs** (such as 2:282) are split across several screens at pause signs.
 - **Client-side MP4 export** — canvas compositor → `MediaRecorder` capture →
   `ffmpeg.wasm` WebM→MP4. No render server.
 - **Import your own recitation**: upload audio, choose surah + ayah range, and let
