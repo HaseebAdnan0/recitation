@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 
 const NAV = [
   { href: "/", label: "Library" },
+  { href: "/clips", label: "Clips" },
   { href: "/community", label: "Community" },
 ];
 
