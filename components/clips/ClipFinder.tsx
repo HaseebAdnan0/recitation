@@ -2,50 +2,57 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { AlignmentResult, VerseTiming } from "@/lib/types";
+import type { AlignmentResult, BackgroundAsset, RecitedPassage, SurahMeta } from "@/lib/types";
 import type { FeatureTrack } from "@/lib/clips/features";
 import { findClips, type Clip, type ClipLength } from "@/lib/clips/score";
-import { analyseRecitation, cutClipAudio, extractSpeechAudio } from "@/lib/clips/media";
-import { offsetTimings } from "@/lib/render/timing";
-import { getSurah, getSurahs } from "@/lib/quran/api";
+import { analyseRecitation, cutClipAudio, downloadRecitation, extractSpeechAudio, videoPoster } from "@/lib/clips/media";
+import { proxied } from "@/lib/proxy-hosts";
+import { registerLocalMedia } from "@/lib/render/media";
+import { clipTimings } from "@/lib/render/timing";
+import { DEFAULT_RECITER_ID, getChapterAudio, getReciters, getSurah, getSurahs } from "@/lib/quran/api";
 import { useStudio } from "@/lib/store";
-import { useSurahWords } from "@/hooks/useSurahWords";
+import { useManySurahWords } from "@/hooks/useSurahWords";
 import { clamp, cn, range } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
 import { Eyebrow, Segmented } from "@/components/ui/controls";
 import { Spinner } from "@/components/ui/Modal";
 import { ClipCard } from "@/components/clips/ClipCard";
+import { ClipLengthPicker, DEFAULT_CLIP_LENGTH } from "@/components/clips/ClipLengthPicker";
 
-type LengthKey = "short" | "medium" | "long";
+type Source = "upload" | "reciter";
 
-const LENGTHS: Record<LengthKey, ClipLength> = {
-  short: { minSec: 15, maxSec: 30 },
-  medium: { minSec: 30, maxSec: 60 },
-  long: { minSec: 60, maxSec: 90 },
-};
-const LENGTH_OPTIONS: Array<{ value: LengthKey; label: string; sub: string }> = [
-  { value: "short", label: "Short", sub: "15–30s" },
-  { value: "medium", label: "Medium", sub: "30–60s" },
-  { value: "long", label: "Long", sub: "60–90s" },
+const SOURCE_OPTIONS: Array<{ value: Source; label: string }> = [
+  { value: "upload", label: "Upload a file" },
+  { value: "reciter", label: "Choose a reciter" },
 ];
+const FIRST_SURAH = 1;
 const CLIP_COUNT = 6;
+/** Shortest clip hand adjustment allows. */
+const MIN_CLIP_MS = 1000;
 /** Keep a little audio after the last word so the reciter's voice can ring out. */
 const CLIP_TAIL_MS = 300;
 const DETECT_SURAH = 0;
 
-type Step = "extract" | "transcribe" | "analyse";
+type Step = "download" | "extract" | "transcribe" | "analyse";
+const STEPS: Record<Source, Step[]> = {
+  upload: ["extract", "transcribe", "analyse"],
+  reciter: ["download", "analyse"],
+};
+const NO_PROGRESS: Record<Step, number> = { download: 0, extract: 0, transcribe: 0, analyse: 0 };
 const STEP_LABEL: Record<Step, string> = {
+  download: "Downloading the recitation",
   extract: "Extracting the audio",
   transcribe: "Transcribing and matching ayahs",
   analyse: "Listening for intensity, melody and flow",
 };
 
 interface Analysis {
-  surah: number;
-  verses: VerseTiming[];
+  /** Every passage recited, in recording order. */
+  passages: RecitedPassage[];
   track: FeatureTrack;
   warnings: string[];
-  provider: AlignmentResult["provider"];
+  /** Why no clips can be cut, when word timings are missing. */
+  unavailable?: string;
 }
 
 async function requestAlignment(audio: File, manual: { surah: number; from: number; to: number } | null) {
@@ -64,45 +71,64 @@ async function requestAlignment(audio: File, manual: { surah: number; from: numb
   return (await res.json()) as AlignmentResult;
 }
 
+interface ClipSpan {
+  startMs: number;
+  endMs: number;
+}
+
+const clipKey = (clip: ClipSpan) => `${clip.startMs}-${clip.endMs}`;
+
 /** Upload a long recitation, find its strongest moments, and open them as clips. */
 export function ClipFinder() {
   const router = useRouter();
   const setCustomProject = useStudio((s) => s.setCustomProject);
+  const setBackground = useStudio((s) => s.setBackground);
   const surahs = getSurahs();
+  const reciters = getReciters();
 
+  const [source, setSource] = useState<Source>("upload");
+  const [reciterId, setReciterId] = useState(DEFAULT_RECITER_ID);
   const [file, setFile] = useState<File | null>(null);
   const [fileUrl, setFileUrl] = useState<string | null>(null);
   const [surahChoice, setSurahChoice] = useState(DETECT_SURAH);
   const [from, setFrom] = useState(1);
   const [to, setTo] = useState(1);
-  const [length, setLength] = useState<LengthKey>("medium");
+  const [length, setLength] = useState<ClipLength>(DEFAULT_CLIP_LENGTH);
 
   const [working, setWorking] = useState(false);
-  const [progress, setProgress] = useState<Record<Step, number>>({ extract: 0, transcribe: 0, analyse: 0 });
+  const [progress, setProgress] = useState(NO_PROGRESS);
   const [error, setError] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [playing, setPlaying] = useState<number | null>(null);
   const [opening, setOpening] = useState<number | null>(null);
+  const [adjusted, setAdjusted] = useState<Record<string, ClipSpan>>({});
   const audioRef = useRef<HTMLAudioElement>(null);
+  // Set once a clip hands the uploaded video to the Studio as its background;
+  // from then on the Studio owns the object URL, so it must not be revoked here.
+  const handedOffRef = useRef(false);
   const stopAtRef = useRef(0);
 
   useEffect(() => {
     return () => {
-      if (fileUrl) URL.revokeObjectURL(fileUrl);
+      if (fileUrl && !handedOffRef.current) URL.revokeObjectURL(fileUrl);
     };
   }, [fileUrl]);
 
-  const surahWords = useSurahWords(analysis?.surah ?? null);
-  const clips = useMemo<Clip[]>(() => {
+  const surahWords = useManySurahWords(analysis?.passages.map((p) => p.surah) ?? []);
+  const suggestions = useMemo<Clip[]>(() => {
     if (!analysis || !surahWords) return [];
     return findClips({
-      verses: analysis.verses,
-      stops: surahWords,
+      passages: analysis.passages.map((p) => ({
+        surah: p.surah,
+        verses: p.verses,
+        stops: surahWords.get(p.surah) ?? [],
+      })),
       track: analysis.track,
-      length: LENGTHS[length],
+      length,
       count: CLIP_COUNT,
     });
   }, [analysis, surahWords, length]);
+  const clips = suggestions.map((clip) => ({ ...clip, ...adjusted[clipKey(clip)] }));
 
   /** Transcription reports no progress, so it shows half-full and pulsing while it runs. */
   const transcribing = progress.extract >= 1 && progress.transcribe < 1;
@@ -110,14 +136,43 @@ export function ClipFinder() {
     step === "transcribe" ? (progress.transcribe >= 1 ? 1 : transcribing ? 0.5 : 0) : progress[step];
 
   const chosenSurah = surahChoice === DETECT_SURAH ? undefined : getSurah(surahChoice);
-  const detectedSurah = analysis ? getSurah(analysis.surah) : undefined;
+  /** What still has to be chosen before clips can be found. */
+  const missing =
+    source === "upload"
+      ? file
+        ? null
+        : "Choose an audio or video file first."
+      : chosenSurah
+        ? null
+        : "Choose a surah first.";
 
-  function pickFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const picked = e.target.files?.[0] ?? null;
+  function loadFile(picked: File | null) {
+    stopPreview();
     setFile(picked);
-    setFileUrl(picked ? URL.createObjectURL(picked) : null);
+    handedOffRef.current = false;
+    const url = picked ? URL.createObjectURL(picked) : null;
+    if (url && picked) registerLocalMedia(url, picked);
+    setFileUrl(url);
     setAnalysis(null);
+    setAdjusted({});
     setError(null);
+  }
+
+  function chooseSource(next: Source) {
+    if (working || next === source) return;
+    setSource(next);
+    loadFile(null);
+    if (next === "reciter" && surahChoice === DETECT_SURAH) chooseSurah(FIRST_SURAH);
+  }
+
+  /** Move a suggested clip's edges by hand, within the recording. */
+  function adjustClip(suggestion: Clip, { startMs, endMs }: ClipSpan) {
+    if (!analysis) return;
+    const durationMs = analysis.track.loudnessDb.length * analysis.track.hopSec * 1000;
+    const end = Math.min(endMs, durationMs);
+    if (end - startMs < MIN_CLIP_MS) return;
+    stopPreview();
+    setAdjusted((all) => ({ ...all, [clipKey(suggestion)]: { startMs, endMs: end } }));
   }
 
   function chooseSurah(n: number) {
@@ -126,32 +181,62 @@ export function ClipFinder() {
     setTo(getSurah(n)?.versesCount ?? 1);
   }
 
+  /** Match an uploaded recording to its ayahs, and listen to it. */
+  async function analyseUpload(upload: File): Promise<Analysis> {
+    const manual = chosenSurah ? { surah: chosenSurah.number, from, to } : null;
+    const alignment = extractSpeechAudio(upload, (p) => setProgress((s) => ({ ...s, extract: p }))).then(
+      (speech) => {
+        setProgress((s) => ({ ...s, extract: 1 }));
+        return requestAlignment(speech, manual);
+      },
+    );
+    const features = analyseRecitation(upload, (p) => setProgress((s) => ({ ...s, analyse: p })));
+    const [aligned, { track }] = await Promise.all([alignment, features]);
+    const passages =
+      aligned.passages ?? (aligned.passage ? [{ ...aligned.passage, verses: aligned.verses }] : []);
+    if (passages.length === 0) throw new Error("The recitation could not be matched to a surah.");
+    return {
+      passages,
+      track,
+      warnings: aligned.warnings ?? [],
+      unavailable:
+        aligned.provider === "mock"
+          ? "Finding clips needs word timings from automatic transcription. Set ASSEMBLYAI_API_KEY on the server and try again."
+          : undefined,
+    };
+  }
+
+  /** Listen to a reciter's recording, whose word timings are already known. */
+  async function analyseReciter(surah: SurahMeta): Promise<Analysis> {
+    const { audioUrl, timings } = await getChapterAudio(reciterId, surah.number);
+    const verses = timings
+      .filter((t) => t.number >= from && t.number <= to)
+      // Some recordings carry incomplete word entries.
+      .map((t) => ({ ...t, words: t.words?.filter((w) => w.length === 3) }));
+    if (!verses.some((v) => v.words?.length)) {
+      throw new Error("This reciter's recording has no word timings. Choose another reciter.");
+    }
+    const recording = await downloadRecitation(proxied(audioUrl), `${surah.nameSimple}.mp3`, (p) =>
+      setProgress((s) => ({ ...s, download: p })),
+    );
+    setProgress((s) => ({ ...s, download: 1 }));
+    loadFile(recording);
+    const { track } = await analyseRecitation(recording, (p) => setProgress((s) => ({ ...s, analyse: p })));
+    return { passages: [{ surah: surah.number, fromAyah: from, toAyah: to, verses }], track, warnings: [] };
+  }
+
   async function analyse() {
-    if (!file) return;
+    if (missing) return;
+    stopPreview();
     setWorking(true);
     setError(null);
     setAnalysis(null);
-    setProgress({ extract: 0, transcribe: 0, analyse: 0 });
-    const manual = chosenSurah ? { surah: chosenSurah.number, from, to } : null;
-
+    setAdjusted({});
+    setProgress(NO_PROGRESS);
     try {
-      const alignment = extractSpeechAudio(file, (p) => setProgress((s) => ({ ...s, extract: p }))).then(
-        (speech) => {
-          setProgress((s) => ({ ...s, extract: 1 }));
-          return requestAlignment(speech, manual);
-        },
+      setAnalysis(
+        source === "reciter" ? await analyseReciter(chosenSurah!) : await analyseUpload(file!),
       );
-      const features = analyseRecitation(file, (p) => setProgress((s) => ({ ...s, analyse: p })));
-      const [aligned, { track }] = await Promise.all([alignment, features]);
-      setProgress({ extract: 1, transcribe: 1, analyse: 1 });
-      if (!aligned.passage) throw new Error("The recitation could not be matched to a surah.");
-      setAnalysis({
-        surah: aligned.passage.surah,
-        verses: aligned.verses,
-        track,
-        warnings: aligned.warnings ?? [],
-        provider: aligned.provider,
-      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Analysis failed.");
     } finally {
@@ -176,31 +261,70 @@ export function ClipFinder() {
     void audio.play().then(() => setPlaying(index)).catch(() => setPlaying(null));
   }
 
-  function onTimeUpdate() {
-    const audio = audioRef.current;
-    if (audio && playing !== null && audio.currentTime >= stopAtRef.current) stopPreview();
+  // Checked every frame: `timeupdate` fires too rarely to stop at an exact time.
+  useEffect(() => {
+    if (playing === null) return;
+    let frame = 0;
+    const check = () => {
+      const audio = audioRef.current;
+      if (audio && audio.currentTime >= stopAtRef.current) audio.pause();
+      else frame = requestAnimationFrame(check);
+    };
+    frame = requestAnimationFrame(check);
+    return () => cancelAnimationFrame(frame);
+  }, [playing]);
+
+  /** The uploaded video itself, playing in step with the clip, or null for audio files. */
+  async function clipBackground(clip: Clip): Promise<BackgroundAsset | null> {
+    if (!file || !fileUrl || !file.type.startsWith("video/")) return null;
+    const poster = await videoPoster(file, clip.startMs / 1000).catch(() => null);
+    if (!poster) return null;
+    return {
+      id: `clip-${clip.startMs}`,
+      source: "upload",
+      type: "video",
+      previewImage: poster.dataUrl,
+      url: fileUrl,
+      width: poster.width,
+      height: poster.height,
+      // The clip's audio starts at clip.startMs in the original recording.
+      syncOffsetSec: clip.startMs / 1000,
+    };
   }
 
   async function openInStudio(index: number, clip: Clip) {
-    if (!file || !analysis || !detectedSurah) return;
+    const passage = analysis?.passages[clip.source];
+    const surah = getSurah(clip.surah);
+    if (!file || !passage || !surah) return;
     setOpening(index);
     try {
-      const audioBlob = await cutClipAudio(file, clip.startMs, clip.endMs + CLIP_TAIL_MS);
+      const [audioBlob, background] = await Promise.all([
+        cutClipAudio(file, clip.startMs, clip.endMs + CLIP_TAIL_MS),
+        clipBackground(clip),
+      ]);
       const { fromAyah, toAyah, startWord, endWord } = clip.passage;
-      const timings = offsetTimings(
-        analysis.verses.filter((v) => v.number >= fromAyah && v.number <= toAyah),
-        clip.startMs,
+      const timings = clipTimings(
+        passage.verses.filter((v) => v.number >= fromAyah && v.number <= toAyah),
+        clip,
+        clip.passage,
       );
+      if (timings.length === 0) throw new Error("No ayah is recited between these times.");
+      const firstAyah = timings[0].number;
+      const lastAyah = timings[timings.length - 1].number;
       stopPreview();
       setCustomProject({
-        surahNumber: analysis.surah,
-        ayahs: range(fromAyah, toAyah),
-        audio: { kind: "custom", url: URL.createObjectURL(audioBlob), name: `${detectedSurah.nameSimple} clip` },
+        surahNumber: clip.surah,
+        ayahs: range(firstAyah, lastAyah),
+        audio: { kind: "custom", url: URL.createObjectURL(audioBlob), name: `${surah.nameSimple} clip` },
         timings,
-        title: `${detectedSurah.nameSimple} ${fromAyah}–${toAyah}`,
-        startWord,
-        endWord,
+        title: `${surah.nameSimple} ${firstAyah}–${lastAyah}`,
+        startWord: firstAyah === fromAyah ? startWord : undefined,
+        endWord: lastAyah === toAyah ? endWord : undefined,
       });
+      if (background) {
+        handedOffRef.current = true;
+        setBackground(background);
+      }
       router.push("/studio");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not prepare this clip.");
@@ -211,16 +335,37 @@ export function ClipFinder() {
   return (
     <div className="space-y-8">
       <section className="card space-y-5 p-5">
-        <div className="space-y-2">
-          <Eyebrow>Recitation (audio or video)</Eyebrow>
-          <input
-            type="file"
-            accept="audio/*,video/*"
-            onChange={pickFile}
-            disabled={working}
-            className="block w-full text-sm text-muted file:mr-4 file:rounded-lg file:border-0 file:bg-surface-2 file:px-4 file:py-2 file:text-sm file:text-fg"
-          />
-        </div>
+        <Segmented options={SOURCE_OPTIONS} value={source} onChange={chooseSource} />
+
+        {source === "upload" ? (
+          <div className="space-y-2">
+            <Eyebrow>Recitation (audio or video)</Eyebrow>
+            <input
+              type="file"
+              accept="audio/*,video/*"
+              onChange={(e) => loadFile(e.target.files?.[0] ?? null)}
+              disabled={working}
+              className="block w-full text-sm text-muted file:mr-4 file:rounded-lg file:border-0 file:bg-surface-2 file:px-4 file:py-2 file:text-sm file:text-fg"
+            />
+          </div>
+        ) : (
+          <div className="space-y-2">
+            <Eyebrow>Reciter</Eyebrow>
+            <select
+              aria-label="Reciter"
+              value={reciterId}
+              onChange={(e) => setReciterId(Number(e.target.value))}
+              disabled={working}
+              className="w-full rounded-xl border border-border bg-surface px-3 py-2.5 text-sm text-fg outline-none"
+            >
+              {reciters.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.style ? `${r.name} (${r.style})` : r.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
 
         <div className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr]">
           <div className="space-y-2">
@@ -231,7 +376,7 @@ export function ClipFinder() {
               disabled={working}
               className="w-full rounded-xl border border-border bg-surface px-3 py-2.5 text-sm text-fg outline-none"
             >
-              <option value={DETECT_SURAH}>Detect automatically</option>
+              {source === "upload" && <option value={DETECT_SURAH}>Detect automatically</option>}
               {surahs.map((s) => (
                 <option key={s.number} value={s.number}>
                   {s.number}. {s.nameSimple}
@@ -267,14 +412,12 @@ export function ClipFinder() {
           )}
         </div>
 
-        <div className="space-y-2">
-          <Eyebrow>Clip length</Eyebrow>
-          <Segmented options={LENGTH_OPTIONS} value={length} onChange={setLength} />
-        </div>
+        <ClipLengthPicker value={length} onChange={setLength} />
 
         <div className="flex items-center justify-end gap-3">
           {error && <p className="mr-auto text-sm text-red-300">{error}</p>}
-          <Button variant="gold" onClick={analyse} disabled={!file || working}>
+          {missing && <p className="text-xs text-muted">{missing}</p>}
+          <Button variant="gold" onClick={analyse} disabled={!!missing || working}>
             {working && <Spinner />}
             Find clips
           </Button>
@@ -283,7 +426,7 @@ export function ClipFinder() {
 
       {working && (
         <section className="card space-y-3 p-5">
-          {(Object.keys(STEP_LABEL) as Step[]).map((step) => (
+          {STEPS[source].map((step) => (
             <div key={step} className="space-y-1.5">
               <div className="flex justify-between text-xs text-muted">
                 <span>{STEP_LABEL[step]}</span>
@@ -303,18 +446,17 @@ export function ClipFinder() {
         </section>
       )}
 
-      {analysis && detectedSurah && (
+      {analysis && (
         <section className="space-y-4">
           <header className="space-y-1">
             <h2 className="font-display text-2xl text-fg">
-              {detectedSurah.nameSimple}
-              <span className="ml-2 text-base text-muted">
-                ayahs {analysis.verses[0]?.number}–{analysis.verses.at(-1)?.number}
-              </span>
+              {analysis.passages
+                .map((p) => `${getSurah(p.surah)?.nameSimple ?? `Surah ${p.surah}`} ${p.fromAyah}–${p.toAyah}`)
+                .join(" · ")}
             </h2>
             <p className="text-xs text-faint">
               Clips start and end only where a stop is sound: ayah ends without a لا sign, or a pause sign
-              mid-ayah (flagged).
+              mid-ayah (flagged). A clip never runs from one passage into the next.
             </p>
           </header>
 
@@ -324,11 +466,8 @@ export function ClipFinder() {
             </p>
           ))}
 
-          {analysis.provider === "mock" ? (
-            <p className="text-sm text-muted">
-              Finding clips needs word timings from automatic transcription. Set ASSEMBLYAI_API_KEY on the
-              server and try again.
-            </p>
+          {analysis.unavailable ? (
+            <p className="text-sm text-muted">{analysis.unavailable}</p>
           ) : !surahWords ? (
             <div className="flex items-center gap-2 text-sm text-muted">
               <Spinner /> Loading the ayah text…
@@ -341,12 +480,13 @@ export function ClipFinder() {
             <div className="grid gap-4 md:grid-cols-2">
               {clips.map((clip, index) => (
                 <ClipCard
-                  key={`${clip.startMs}-${clip.endMs}`}
+                  key={clipKey(suggestions[index])}
                   rank={index + 1}
                   clip={clip}
-                  surah={detectedSurah}
+                  surah={getSurah(clip.surah)!}
                   playing={playing === index}
                   opening={opening === index}
+                  onAdjust={(span) => adjustClip(suggestions[index], span)}
                   onPreview={() => preview(index, clip)}
                   onOpen={() => openInStudio(index, clip)}
                 />
@@ -357,7 +497,7 @@ export function ClipFinder() {
       )}
 
       {fileUrl && (
-        <audio ref={audioRef} src={fileUrl} onTimeUpdate={onTimeUpdate} onPause={() => setPlaying(null)} hidden />
+        <audio ref={audioRef} src={fileUrl} onPause={() => setPlaying(null)} hidden />
       )}
     </div>
   );

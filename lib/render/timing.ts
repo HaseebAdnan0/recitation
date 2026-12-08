@@ -122,3 +122,36 @@ export function offsetTimings(timings: VerseTiming[], offsetMs: number): VerseTi
     words: timing.words?.map(([position, from, to]) => [position, shift(from), shift(to)]),
   }));
 }
+
+/**
+ * Timings for a clip cut from a longer recording, relative to the clip's start.
+ * The first ayah begins and the last ends exactly at the clip's edges, so edges
+ * adjusted by hand are honoured; ayahs left wholly outside are dropped.
+ */
+export function clipTimings(
+  timings: VerseTiming[],
+  span: { startMs: number; endMs: number },
+  trim: { startWord?: number; endWord?: number },
+): VerseTiming[] {
+  const clamp = (ms: number) => Math.min(span.endMs, Math.max(span.startMs, ms));
+  const inside = [...timings]
+    .sort((a, b) => a.number - b.number)
+    .filter((t) => t.endMs > span.startMs && t.startMs < span.endMs);
+  const fitted = inside.map((timing, index): VerseTiming => {
+    const isFirst = index === 0;
+    const isLast = index === inside.length - 1;
+    const firstWord = trim.startWord ?? 1;
+    const lastWord = trim.endWord ?? timing.words?.at(-1)?.[0];
+    return {
+      ...timing,
+      startMs: isFirst ? span.startMs : clamp(timing.startMs),
+      endMs: isLast ? span.endMs : clamp(timing.endMs),
+      words: timing.words?.map(([position, from, to]) => [
+        position,
+        isFirst && position === firstWord ? span.startMs : clamp(from),
+        isLast && position === lastWord ? span.endMs : clamp(to),
+      ]),
+    };
+  });
+  return offsetTimings(fitted, span.startMs);
+}

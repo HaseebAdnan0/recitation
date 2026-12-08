@@ -13,7 +13,7 @@ export default function ClipsPage() {
       <header className="space-y-2">
         <h1 className="font-display text-3xl text-fg">Clip finder</h1>
         <p className="max-w-2xl text-sm text-muted">
-          Upload a long recitation, audio or video. We match it to the ayahs, listen for rising
+          Upload a long recitation, or choose a reciter. We match it to the ayahs, listen for rising
           intensity, wide melody, long sustained notes and unbroken flow, and suggest the strongest
           passages as clips you can open straight in the Studio.
         </p>

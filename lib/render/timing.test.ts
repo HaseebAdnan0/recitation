@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { VerseTiming } from "@/lib/types";
-import { canTrim, offsetTimings, trimTimings } from "./timing";
+import { canTrim, clipTimings, offsetTimings, trimTimings } from "./timing";
 
 const timings: VerseTiming[] = [
   {
@@ -49,5 +49,22 @@ describe("offsetTimings", () => {
     expect(first).toMatchObject({ startMs: 0, endMs: 8600 });
     expect(first.words?.[0]).toEqual([1, 0, 500]);
     expect(first.words?.[1]).toEqual([2, 500, 1400]);
+  });
+});
+
+describe("clipTimings", () => {
+  it("stretches the edge ayahs to the clip's own edges", () => {
+    const out = clipTimings(timings, { startMs: 7000, endMs: 31000 }, {});
+    expect([out[0].startMs, out[0].endMs]).toEqual([0, 9600]);
+    expect([out[1].startMs, out[1].endMs]).toEqual([9600, 24000]);
+  });
+
+  it("keeps a hand-adjusted start when the clip begins mid-ayah", () => {
+    const out = clipTimings(timings, { startMs: 9300, endMs: 30000 }, { startWord: 3 });
+    expect(trimTimings(out, { startWord: 3 })[0].startMs).toBe(0);
+  });
+
+  it("drops ayahs the clip no longer reaches", () => {
+    expect(clipTimings(timings, { startMs: 7600, endMs: 16000 }, {}).map((t) => t.number)).toEqual([2]);
   });
 });

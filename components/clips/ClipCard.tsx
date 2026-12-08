@@ -2,8 +2,9 @@
 
 import type { SurahMeta } from "@/lib/types";
 import { MEASURE_LABEL, type Clip } from "@/lib/clips/score";
-import { cn, formatDuration } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
+import { TimestampInput } from "@/components/ui/TimestampInput";
 import { Spinner } from "@/components/ui/Modal";
 import { SEVERITY_TONE } from "@/components/passage/severity";
 
@@ -23,6 +24,7 @@ export function ClipCard({
   surah,
   playing,
   opening,
+  onAdjust,
   onPreview,
   onOpen,
 }: {
@@ -31,6 +33,7 @@ export function ClipCard({
   surah: SurahMeta;
   playing: boolean;
   opening: boolean;
+  onAdjust: (span: { startMs: number; endMs: number }) => void;
   onPreview: () => void;
   onOpen: () => void;
 }) {
@@ -41,11 +44,22 @@ export function ClipCard({
       <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <span className="font-display text-lg text-gold">#{rank}</span>
         <span className="text-sm text-fg">{passageLabel(surah, clip)}</span>
-        <span className="ml-auto text-xs text-muted">
-          {formatDuration(clip.startMs)} – {formatDuration(clip.endMs)} ·{" "}
-          {Math.round((clip.endMs - clip.startMs) / 1000)}s
-        </span>
+        <span className="ml-auto text-xs text-muted">{((clip.endMs - clip.startMs) / 1000).toFixed(2)}s</span>
       </header>
+
+      <div className="flex items-center gap-2 text-xs text-muted">
+        <TimestampInput
+          label="Clip start"
+          valueMs={clip.startMs}
+          onChange={(startMs) => onAdjust({ startMs, endMs: clip.endMs })}
+        />
+        –
+        <TimestampInput
+          label="Clip end"
+          valueMs={clip.endMs}
+          onChange={(endMs) => onAdjust({ startMs: clip.startMs, endMs })}
+        />
+      </div>
 
       <div className="h-1.5 overflow-hidden rounded-full bg-surface-2" aria-label="Score">
         <div className="h-full rounded-full bg-emerald" style={{ width: `${Math.round(clip.score * 100)}%` }} />

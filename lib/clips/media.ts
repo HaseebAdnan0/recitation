@@ -4,11 +4,14 @@
 // decoded into memory.
 //   - `extractSpeechAudio`  small mono audio track to send for transcription
 //   - `analyseRecitation`   loudness + pitch features for clip scoring
+//   - `downloadRecitation`  a reciter's recording already on the platform
 //   - `cutClipAudio`        one clip's audio as WAV, for the Studio
 // ─────────────────────────────────────────────────────────────────────────
 
 import { FeatureExtractor, type FeatureTrack } from "@/lib/clips/features";
 
+/** Width of the still used as the clip background's thumbnail. */
+const POSTER_WIDTH = 320;
 /** Speech-grade Opus: small uploads, plenty for recognition. */
 const SPEECH_BITRATE = 32_000;
 /** Fallback when the browser cannot encode Opus (e.g. older Safari). */
@@ -38,7 +41,6 @@ async function convert(
   file: Blob,
   format: "ogg" | "wav",
   audio: { sampleRate?: number; bitrate?: number },
-  trim: { start: number; end: number } | undefined,
   onProgress?: Progress,
 ): Promise<Blob> {
   const mb = await import("mediabunny");
@@ -56,7 +58,6 @@ async function convert(
       codec: format === "ogg" ? "opus" : "pcm-s16",
       ...audio,
     },
-    trim,
   });
   if (!conversion.isValid) throw new Error("This file has no audio track we can read.");
   const report = throttled(onProgress);
@@ -67,12 +68,30 @@ async function convert(
   return new Blob([buffer], { type: format === "ogg" ? "audio/ogg" : "audio/wav" });
 }
 
+/** Download a remote recitation into memory, reporting progress. */
+export async function downloadRecitation(url: string, name: string, onProgress?: Progress): Promise<File> {
+  const response = await fetch(url);
+  if (!response.ok || !response.body) throw new Error("Could not download this recitation.");
+  const total = Number(response.headers.get("content-length")) || 0;
+  const report = throttled(onProgress);
+  const parts: BlobPart[] = [];
+  let received = 0;
+  const reader = response.body.getReader();
+  for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
+    parts.push(chunk.value);
+    received += chunk.value.byteLength;
+    if (report && total > 0) report(Math.min(1, received / total));
+  }
+  const type = response.headers.get("content-type") ?? "audio/mpeg";
+  return new File(parts, name, { type });
+}
+
 /** A compact mono audio track from any audio or video file. */
 export async function extractSpeechAudio(file: Blob, onProgress?: Progress): Promise<File> {
   const { canEncodeAudio } = await import("mediabunny");
   const blob = (await canEncodeAudio("opus"))
-    ? await convert(file, "ogg", { bitrate: SPEECH_BITRATE }, undefined, onProgress)
-    : await convert(file, "wav", { sampleRate: FALLBACK_WAV_RATE }, undefined, onProgress);
+    ? await convert(file, "ogg", { bitrate: SPEECH_BITRATE }, onProgress)
+    : await convert(file, "wav", { sampleRate: FALLBACK_WAV_RATE }, onProgress);
   const extension = blob.type === "audio/ogg" ? "ogg" : "wav";
   return new File([blob], `recitation.${extension}`, { type: blob.type });
 }
@@ -98,7 +117,90 @@ export async function analyseRecitation(
   return { track: extractor.finish(), durationSec };
 }
 
-/** One clip's audio, as a WAV the Studio can decode anywhere. */
+/** Wrap mono samples (-1..1) as a 16-bit PCM WAV file. */
+function wavFromMono(samples: Float32Array, sampleRate: number): Blob {
+  const headerBytes = 44;
+  const bytesPerSample = 2;
+  const dataBytes = samples.length * bytesPerSample;
+  const view = new DataView(new ArrayBuffer(headerBytes + dataBytes));
+  const text = (offset: number, value: string) =>
+    [...value].forEach((c, i) => view.setUint8(offset + i, c.charCodeAt(0)));
+  text(0, "RIFF");
+  view.setUint32(4, headerBytes - 8 + dataBytes, true);
+  text(8, "WAVEfmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * bytesPerSample, true);
+  view.setUint16(32, bytesPerSample, true);
+  view.setUint16(34, 8 * bytesPerSample, true);
+  text(36, "data");
+  view.setUint32(40, dataBytes, true);
+  samples.forEach((sample, i) => {
+    const clamped = Math.max(-1, Math.min(1, sample));
+    view.setInt16(headerBytes + i * bytesPerSample, Math.round(clamped * 0x7fff), true);
+  });
+  return new Blob([view.buffer], { type: "audio/wav" });
+}
+
+/**
+ * One clip's audio, as a WAV the Studio can decode anywhere. Samples are placed
+ * by hand because mediabunny's trimmed conversion rejects cuts that fall
+ * between two samples ("Timestamps must be non-negative").
+ */
 export async function cutClipAudio(file: Blob, startMs: number, endMs: number): Promise<Blob> {
-  return convert(file, "wav", {}, { start: startMs / 1000, end: endMs / 1000 });
+  const { AudioBufferSink } = await import("mediabunny");
+  const input = await openInput(file);
+  try {
+    const track = await input.getPrimaryAudioTrack();
+    if (!track) throw new Error("This file has no audio track.");
+    const startSec = startMs / 1000;
+    const sampleRate = track.sampleRate;
+    const samples = new Float32Array(Math.max(1, Math.round(((endMs - startMs) / 1000) * sampleRate)));
+    for await (const { buffer, timestamp } of new AudioBufferSink(track).buffers(startSec, endMs / 1000)) {
+      const offset = Math.round((timestamp - startSec) * sampleRate);
+      for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
+        buffer.getChannelData(channel).forEach((sample, i) => {
+          const at = offset + i;
+          if (at >= 0 && at < samples.length) samples[at] += sample / buffer.numberOfChannels;
+        });
+      }
+    }
+    return wavFromMono(samples, sampleRate);
+  } finally {
+    input.dispose();
+  }
+}
+
+/** Size and a small JPEG still of a video file at `atSec`, or null for audio-only files. */
+export async function videoPoster(
+  file: Blob,
+  atSec: number,
+): Promise<{ width: number; height: number; dataUrl: string } | null> {
+  const { CanvasSink } = await import("mediabunny");
+  const input = await openInput(file);
+  try {
+    const track = await input.getPrimaryVideoTrack();
+    if (!track || !(await track.canDecode())) return null;
+    const width = await track.getDisplayWidth();
+    const height = await track.getDisplayHeight();
+    const sink = new CanvasSink(track, { width: POSTER_WIDTH, height: Math.round((POSTER_WIDTH * height) / width), fit: "fill" });
+    const frame = await sink.getCanvas(atSec);
+    if (!frame) return null;
+    const canvas = frame.canvas;
+    const blob =
+      canvas instanceof OffscreenCanvas
+        ? await canvas.convertToBlob({ type: "image/jpeg", quality: 0.8 })
+        : await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.8));
+    if (!blob) return null;
+    const dataUrl = await new Promise<string>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.readAsDataURL(blob);
+    });
+    return { width, height, dataUrl };
+  } finally {
+    input.dispose();
+  }
 }

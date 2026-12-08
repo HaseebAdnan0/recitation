@@ -40,6 +40,9 @@ export interface ClipLength {
 }
 
 export interface Clip {
+  surah: number;
+  /** Index of the passage (in `findClips` input) this clip was cut from. */
+  source: number;
   startMs: number;
   endMs: number;
   passage: PassageRange;
@@ -62,6 +65,8 @@ const WEIGHTS: Record<Measure, number> = {
 const SOFT_EDGE_PENALTY = 0.08;
 /** A measure counts as a highlight when it beats this share of candidates. */
 const HIGHLIGHT_PERCENTILE = 0.75;
+/** Candidates measured per recording; hours of audio would otherwise yield tens of thousands. */
+const MAX_CANDIDATES = 1500;
 /** Two clips may share at most this fraction of the shorter one. */
 const MAX_OVERLAP = 0.2;
 /** A note this long with pitch this steady counts as sustained. */
@@ -183,10 +188,15 @@ export function measureWindow(track: FeatureTrack, startMs: number, endMs: numbe
 }
 
 interface Candidate {
+  surah: number;
+  source: number;
   startMs: number;
   endMs: number;
   startCut: Cut;
   endCut: Cut;
+}
+
+interface MeasuredCandidate extends Candidate {
   measures: Record<Measure, number>;
 }
 
@@ -196,7 +206,11 @@ function softEdges(...severities: CutSeverity[]): number {
   return severities.filter((s) => s === "soft").length;
 }
 
-function enumerate(cuts: Cut[], track: FeatureTrack, length: ClipLength): Candidate[] {
+function enumerate(
+  passage: { surah: number; source: number },
+  cuts: Cut[],
+  length: ClipLength,
+): Candidate[] {
   const candidates: Candidate[] = [];
   for (let i = 0; i < cuts.length; i++) {
     const startCut = cuts[i];
@@ -207,19 +221,30 @@ function enumerate(cuts: Cut[], track: FeatureTrack, length: ClipLength): Candid
       if (seconds > length.maxSec) break;
       if (seconds < length.minSec || !usable(endCut)) continue;
       candidates.push({
+        ...passage,
         startMs: startCut.nextStartMs,
         endMs: endCut.endMs,
         startCut,
         endCut,
-        measures: measureWindow(track, startCut.nextStartMs, endCut.endMs),
       });
     }
   }
   return candidates;
 }
 
+/** At most MAX_CANDIDATES, spread over the recording, preferring ideal edges. */
+function thin(candidates: Candidate[]): Candidate[] {
+  if (candidates.length <= MAX_CANDIDATES) return candidates;
+  const ideal = candidates.filter(
+    (c) => softEdges(c.startCut.verdict.severity, c.endCut.verdict.severity) === 0,
+  );
+  const pool = ideal.length >= MAX_CANDIDATES ? ideal : candidates;
+  const step = pool.length / MAX_CANDIDATES;
+  return Array.from({ length: MAX_CANDIDATES }, (_, i) => pool[Math.floor(i * step)]);
+}
+
 /** For each measure, each candidate's share of candidates it beats (0..1). */
-function percentileRanks(candidates: Candidate[]): Array<Record<Measure, number>> {
+function percentileRanks(candidates: MeasuredCandidate[]): Array<Record<Measure, number>> {
   const ranks = candidates.map(() => ({}) as Record<Measure, number>);
   for (const measure of Object.keys(WEIGHTS) as Measure[]) {
     const order = candidates
@@ -251,16 +276,34 @@ function toPassage(candidate: Candidate, stops: AyahStops[]): PassageRange {
   };
 }
 
-/** The best non-overlapping clips, highest score first. */
-export function findClips(input: {
+/** One recited passage to cut clips from; clips never cross between passages. */
+export interface ClipSource {
+  surah: number;
   verses: VerseTiming[];
   stops: AyahStops[];
+}
+
+/**
+ * The best non-overlapping clips across every passage of a recording, highest
+ * score first. Candidates are ranked against each other across passages.
+ */
+export function findClips(input: {
+  passages: ClipSource[];
   track: FeatureTrack;
   length: ClipLength;
   count: number;
 }): Clip[] {
-  const cuts = buildCuts(input.verses, input.stops);
-  const candidates = enumerate(cuts, input.track, input.length);
+  const spans = input.passages.flatMap((passage, source) =>
+    enumerate(
+      { surah: passage.surah, source },
+      buildCuts(passage.verses, passage.stops),
+      input.length,
+    ),
+  );
+  const candidates = thin(spans).map((span) => ({
+    ...span,
+    measures: measureWindow(input.track, span.startMs, span.endMs),
+  }));
   if (candidates.length === 0) return [];
   const ranks = percentileRanks(candidates);
 
@@ -284,10 +327,13 @@ export function findClips(input: {
   for (const { candidate, score, highlights } of scored) {
     if (picked.length >= input.count) break;
     if (picked.some((clip) => overlapShare(clip, candidate) > MAX_OVERLAP)) continue;
+    const stops = input.passages[candidate.source].stops;
     picked.push({
+      surah: candidate.surah,
+      source: candidate.source,
       startMs: candidate.startMs,
       endMs: candidate.endMs,
-      passage: toPassage(candidate, input.stops),
+      passage: toPassage(candidate, stops),
       score,
       highlights,
       start: candidate.startCut.verdict,

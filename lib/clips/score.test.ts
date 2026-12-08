@@ -69,8 +69,7 @@ describe("findClips", () => {
   it("picks the expressive passage, cut at ayah ends, never on a لا", () => {
     const { verses, stops } = recitation();
     const clips = findClips({
-      verses,
-      stops,
+      passages: [{ surah: 1, verses, stops }],
       track: track(40, { fromSec: 20, toSec: 32 }),
       length: { minSec: 8, maxSec: 12 },
       count: 2,
@@ -86,11 +85,34 @@ describe("findClips", () => {
     }
   });
 
+  it("ranks clips across passages without crossing between them", () => {
+    const { verses, stops } = recitation();
+    const later = verses.map((v) => ({
+      ...v,
+      startMs: v.startMs + 40000,
+      endMs: v.endMs + 40000,
+      words: v.words!.map(([p, a, b]) => [p, a + 40000, b + 40000] as [number, number, number]),
+    }));
+    const clips = findClips({
+      passages: [
+        { surah: 1, verses, stops },
+        { surah: 2, verses: later, stops },
+      ],
+      track: track(80, { fromSec: 60, toSec: 72 }),
+      length: { minSec: 8, maxSec: 12 },
+      count: 3,
+    });
+    expect(clips[0].surah).toBe(2);
+    for (const clip of clips) {
+      const crosses = clip.startMs < 40000 && clip.endMs > 40000;
+      expect(crosses).toBe(false);
+    }
+  });
+
   it("returns nothing when no window fits the length", () => {
     const { verses, stops } = recitation();
     const clips = findClips({
-      verses,
-      stops,
+      passages: [{ surah: 1, verses, stops }],
       track: track(40, { fromSec: 0, toSec: 1 }),
       length: { minSec: 100, maxSec: 120 },
       count: 3,
