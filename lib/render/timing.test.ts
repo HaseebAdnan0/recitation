@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { VerseTiming } from "@/lib/types";
-import { canTrim, trimTimings } from "./timing";
+import { canTrim, offsetTimings, trimTimings } from "./timing";
 
 const timings: VerseTiming[] = [
   {
@@ -40,5 +40,14 @@ describe("trimTimings", () => {
     expect(out[0].startMs).toBe(7600);
     expect(canTrim(timings, { startWord: 9 })).toBe(false);
     expect(canTrim(timings, { startWord: 2, endWord: 2 })).toBe(true);
+  });
+});
+
+describe("offsetTimings", () => {
+  it("shifts ayah and word times, clamping at zero", () => {
+    const [first] = offsetTimings(timings, 8000);
+    expect(first).toMatchObject({ startMs: 0, endMs: 8600 });
+    expect(first.words?.[0]).toEqual([1, 0, 500]);
+    expect(first.words?.[1]).toEqual([2, 500, 1400]);
   });
 });

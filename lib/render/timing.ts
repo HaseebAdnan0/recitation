@@ -111,3 +111,14 @@ export function canTrim(
   const endOk = !trim.endWord || !!segmentFor(sorted[sorted.length - 1], trim.endWord);
   return startOk && endOk;
 }
+
+/** Move timings earlier by `offsetMs` (e.g. into a cut-out clip), never below 0. */
+export function offsetTimings(timings: VerseTiming[], offsetMs: number): VerseTiming[] {
+  const shift = (ms: number) => Math.max(0, ms - offsetMs);
+  return timings.map((timing) => ({
+    ...timing,
+    startMs: shift(timing.startMs),
+    endMs: shift(timing.endMs),
+    words: timing.words?.map(([position, from, to]) => [position, shift(from), shift(to)]),
+  }));
+}
