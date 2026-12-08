@@ -28,6 +28,17 @@ describe("detectPassage", () => {
     expect(detectPassage(asr, index)).toMatchObject({ surah: 112, fromAyah: 1, toAyah: 3 });
   });
 
+  it("ignores a stray hit far from the recited run", () => {
+    const far: VerseText[] = [
+      ...verses.slice(0, 5),
+      ...Array.from({ length: 10 }, (_, i) => ({ verseKey: `1:${i + 6}`, arabic: `كلمة${i} اخرى${i} هنا${i}` })),
+      { verseKey: "1:16", arabic: "مَٰلِكِ يَوْمِ ٱلدِّينِ" },
+    ];
+    // "مالك يوم الدين" also hits the far-off copy in 1:16.
+    const asr = "الحمد لله رب العالمين الرحمن الرحيم مالك يوم الدين".split(" ");
+    expect(detectPassage(asr, buildPassageIndex(far))).toMatchObject({ surah: 1, fromAyah: 2, toAyah: 4 });
+  });
+
   it("returns null when nothing matches", () => {
     expect(detectPassage(["hello", "world", "again"], index)).toBeNull();
     expect(detectPassage([], index)).toBeNull();
