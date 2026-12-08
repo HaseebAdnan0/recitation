@@ -10,6 +10,7 @@ import {
   getSurah,
 } from "@/lib/quran/api";
 import { buildTimeline, canTrim, trimTimings } from "@/lib/render/timing";
+import { buildScreens } from "@/lib/render/screens";
 import { passageOf, reviewPassage } from "@/lib/quran/waqf";
 import { useSurahWords } from "@/hooks/useSurahWords";
 import { PassageWarnings } from "@/components/passage/PassageWarnings";
@@ -107,28 +108,39 @@ export function StudioView() {
   );
   const trimmable = canTrim(selectedTimings, trim);
 
-  const timeline = useMemo(
-    () => buildTimeline(trimmable ? trimTimings(selectedTimings, trim) : selectedTimings),
-    [selectedTimings, trim, trimmable],
-  );
-
   const ayahByNumber = useMemo(
     () => new Map((surahWords ?? []).map((a) => [a.number, a])),
     [surahWords],
   );
 
-  const displayVerses = useMemo<DisplayVerse[]>(() => {
-    const lastIndex = timeline.entries.length - 1;
-    return timeline.entries.map((e, index) => ({
-      number: e.number,
-      arabic: ayahText(
-        ayahByNumber.get(e.number),
-        trimmable && index === 0 ? startWord : null,
-        trimmable && index === lastIndex ? endWord : null,
-      ),
-      translation: translationMap?.get(e.number),
-    }));
-  }, [timeline, ayahByNumber, translationMap, trimmable, startWord, endWord]);
+  // One screen per ayah, except long ayahs, which are split across several.
+  const screens = useMemo(() => {
+    const timings = [...(trimmable ? trimTimings(selectedTimings, trim) : selectedTimings)].sort(
+      (a, b) => a.number - b.number,
+    );
+    const lastIndex = timings.length - 1;
+    return buildScreens(
+      timings.map((timing, index) => {
+        const fromWord = trimmable && index === 0 ? startWord : null;
+        const toWord = trimmable && index === lastIndex ? endWord : null;
+        const ayah = ayahByNumber.get(timing.number);
+        return {
+          timing,
+          words: ayah?.words,
+          arabic: ayahText(ayah, fromWord, toWord),
+          translation: translationMap?.get(timing.number),
+          fromWord,
+          toWord,
+        };
+      }),
+    );
+  }, [selectedTimings, trim, trimmable, startWord, endWord, ayahByNumber, translationMap]);
+
+  const timeline = useMemo(() => buildTimeline(screens), [screens]);
+  const displayVerses = useMemo<DisplayVerse[]>(
+    () => screens.map(({ number, arabic, translation }) => ({ number, arabic, translation })),
+    [screens],
+  );
 
   const passage = useMemo(() => passageOf(selectedAyahs, trim), [selectedAyahs, trim]);
   const review = useMemo(
