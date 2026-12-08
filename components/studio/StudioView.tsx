@@ -7,10 +7,12 @@ import { useStudio } from "@/lib/store";
 import {
   getChapterAudio,
   getChapterTranslation,
-  getChapterVerses,
   getSurah,
 } from "@/lib/quran/api";
-import { buildTimeline } from "@/lib/render/timing";
+import { buildTimeline, canTrim, trimTimings } from "@/lib/render/timing";
+import { passageOf, reviewPassage } from "@/lib/quran/waqf";
+import { useSurahWords } from "@/hooks/useSurahWords";
+import { PassageWarnings } from "@/components/passage/PassageWarnings";
 import { proxied } from "@/lib/proxy-hosts";
 import { Button } from "@/components/ui/Button";
 import { Spinner } from "@/components/ui/Modal";
@@ -18,7 +20,17 @@ import { StudioPreview, type DisplayVerse } from "@/components/studio/StudioPrev
 import { ControlPanel } from "@/components/studio/ControlPanel";
 import { ExportModal } from "@/components/studio/ExportModal";
 import type { ExportInput } from "@/lib/render/exporter";
-import type { VerseTiming } from "@/lib/types";
+import type { Ayah, PassageRange, VerseTiming } from "@/lib/types";
+
+/** The ayah's text, cut to words `from..to` when the passage is trimmed there. */
+function ayahText(ayah: Ayah | undefined, from: number | null, to: number | null): string {
+  if (!ayah) return "";
+  if ((from === null && to === null) || !ayah.words?.length) return ayah.arabic;
+  return ayah.words
+    .filter((w) => w.position >= (from ?? 1) && w.position <= (to ?? Infinity))
+    .map((w) => w.textUthmani)
+    .join(" ");
+}
 
 export function StudioView() {
   const router = useRouter();
@@ -28,11 +40,14 @@ export function StudioView() {
   const customAudio = useStudio((s) => s.customAudio);
   const customTimings = useStudio((s) => s.customTimings);
   const title = useStudio((s) => s.title);
+  const startWord = useStudio((s) => s.startWord);
+  const endWord = useStudio((s) => s.endWord);
+  const setPassage = useStudio((s) => s.setPassage);
 
   const isCustom = !!customAudio;
   const surah = surahNumber ? getSurah(surahNumber) : undefined;
 
-  const [arabicMap, setArabicMap] = useState<Map<number, string> | null>(null);
+  const surahWords = useSurahWords(surahNumber);
   const [translationMap, setTranslationMap] = useState<Map<number, string> | null>(null);
   const [audio, setAudio] = useState<{ audioUrl: string; timings: VerseTiming[] } | null>(null);
   const [audioErr, setAudioErr] = useState<string | null>(null);
@@ -44,22 +59,6 @@ export function StudioView() {
   useEffect(() => {
     if (!surahNumber) router.replace("/");
   }, [surahNumber, router]);
-
-  // Arabic text (once per surah).
-  useEffect(() => {
-    if (!surahNumber) return;
-    let alive = true;
-    setArabicMap(null);
-    getChapterVerses(surahNumber, { translationId: 0 })
-      .then((verses) => {
-        if (!alive) return;
-        setArabicMap(new Map(verses.map((v) => [v.number, v.arabic])));
-      })
-      .catch(() => alive && setArabicMap(new Map()));
-    return () => {
-      alive = false;
-    };
-  }, [surahNumber]);
 
   // Translation (per surah + translation id).
   useEffect(() => {
@@ -101,18 +100,47 @@ export function StudioView() {
 
   const selectedSet = useMemo(() => new Set(selectedAyahs), [selectedAyahs]);
 
-  const timeline = useMemo(() => {
-    const timings = (audio?.timings ?? []).filter((t) => selectedSet.has(t.number));
-    return buildTimeline(timings);
-  }, [audio, selectedSet]);
+  const trim = useMemo(() => ({ startWord, endWord }), [startWord, endWord]);
+  const selectedTimings = useMemo(
+    () => (audio?.timings ?? []).filter((t) => selectedSet.has(t.number)),
+    [audio, selectedSet],
+  );
+  const trimmable = canTrim(selectedTimings, trim);
+
+  const timeline = useMemo(
+    () => buildTimeline(trimmable ? trimTimings(selectedTimings, trim) : selectedTimings),
+    [selectedTimings, trim, trimmable],
+  );
+
+  const ayahByNumber = useMemo(
+    () => new Map((surahWords ?? []).map((a) => [a.number, a])),
+    [surahWords],
+  );
 
   const displayVerses = useMemo<DisplayVerse[]>(() => {
-    return timeline.entries.map((e) => ({
+    const lastIndex = timeline.entries.length - 1;
+    return timeline.entries.map((e, index) => ({
       number: e.number,
-      arabic: arabicMap?.get(e.number) ?? "",
+      arabic: ayahText(
+        ayahByNumber.get(e.number),
+        trimmable && index === 0 ? startWord : null,
+        trimmable && index === lastIndex ? endWord : null,
+      ),
       translation: translationMap?.get(e.number),
     }));
-  }, [timeline, arabicMap, translationMap]);
+  }, [timeline, ayahByNumber, translationMap, trimmable, startWord, endWord]);
+
+  const passage = useMemo(() => passageOf(selectedAyahs, trim), [selectedAyahs, trim]);
+  const review = useMemo(
+    () => (passage && surahWords?.length ? reviewPassage(surahWords, passage) : null),
+    [passage, surahWords],
+  );
+  const timedAyahs = useMemo(
+    () => new Set((audio?.timings ?? []).map((t) => t.number)),
+    [audio],
+  );
+  const hasTimingsFor = (range: PassageRange) =>
+    timedAyahs.has(range.fromAyah) && timedAyahs.has(range.toAyah);
 
   if (!surah) {
     return (
@@ -122,7 +150,8 @@ export function StudioView() {
     );
   }
 
-  const loading = !arabicMap || !audio;
+  const loading = !surahWords || !audio;
+  const trimmed = startWord !== null || endWord !== null;
   const ready = displayVerses.length > 0 && timeline.durationMs > 0;
 
   function handleGenerate() {
@@ -182,7 +211,23 @@ export function StudioView() {
               isCustom={isCustom}
             />
           </div>
-          <div className="shrink-0 border-t border-border p-4">
+          <div className="shrink-0 space-y-3 border-t border-border p-4">
+            <PassageWarnings
+              review={review}
+              passage={passage}
+              onApply={setPassage}
+              canApply={hasTimingsFor}
+            />
+            {trimmed && !trimmable && (
+              <p className="text-xs text-faint">
+                This audio has no word timings, so the whole first and last ayah will play.
+              </p>
+            )}
+            {trimmed && trimmable && config.showTranslation && (
+              <p className="text-xs text-faint">
+                Partial ayahs show the translation of the whole ayah.
+              </p>
+            )}
             <Button
               variant="primary"
               size="lg"

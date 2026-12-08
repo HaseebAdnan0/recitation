@@ -69,3 +69,45 @@ export function activeIndexAt(timeline: Timeline, audioMs: number): number {
 export function sceneToAudioMs(timeline: Timeline, sceneMs: number): number {
   return timeline.audioStartMs + sceneMs;
 }
+
+function segmentFor(timing: VerseTiming, word: number) {
+  return timing.words?.find(([position]) => position === word);
+}
+
+/**
+ * Shorten the passage's first and last ayah to the trimmed words, using the
+ * per-word segments. An edge ayah without segments for that word stays whole,
+ * and the result never extends outside the ayah's own span.
+ */
+export function trimTimings(
+  timings: VerseTiming[],
+  trim: { startWord?: number | null; endWord?: number | null },
+): VerseTiming[] {
+  if (timings.length === 0) return timings;
+  const sorted = [...timings].sort((a, b) => a.number - b.number);
+  const lastIndex = sorted.length - 1;
+  return sorted.map((timing, index) => {
+    let { startMs, endMs } = timing;
+    if (index === 0 && trim.startWord && trim.startWord > 1) {
+      const segment = segmentFor(timing, trim.startWord);
+      if (segment) startMs = Math.min(Math.max(segment[1], timing.startMs), timing.endMs);
+    }
+    if (index === lastIndex && trim.endWord) {
+      const segment = segmentFor(timing, trim.endWord);
+      if (segment) endMs = Math.max(Math.min(segment[2], timing.endMs), startMs + 1);
+    }
+    return { ...timing, startMs, endMs };
+  });
+}
+
+/** True when every trimmed edge has a word segment to cut at. */
+export function canTrim(
+  timings: VerseTiming[],
+  trim: { startWord?: number | null; endWord?: number | null },
+): boolean {
+  if (timings.length === 0) return false;
+  const sorted = [...timings].sort((a, b) => a.number - b.number);
+  const startOk = !trim.startWord || trim.startWord <= 1 || !!segmentFor(sorted[0], trim.startWord);
+  const endOk = !trim.endWord || !!segmentFor(sorted[sorted.length - 1], trim.endWord);
+  return startOk && endOk;
+}
