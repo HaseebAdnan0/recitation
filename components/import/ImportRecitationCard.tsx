@@ -138,14 +138,8 @@ export function ImportRecitationCard() {
   const k = ayahNumbers.length;
 
   const surahWords = useSurahWords(open ? surahNumber : null);
-  const passage = useMemo(
-    () => ({ fromAyah: clampedFrom, toAyah: clampedTo }),
-    [clampedFrom, clampedTo],
-  );
-  const passageReview = useMemo(
-    () => (surahWords?.length ? reviewPassage(surahWords, passage) : null),
-    [surahWords, passage],
-  );
+  const passage = { fromAyah: clampedFrom, toAyah: clampedTo };
+  const passageReview = surahWords?.length ? reviewPassage(surahWords, passage) : null;
 
   const reviewAyahs: ReviewAyah[] = useMemo(
     () =>
