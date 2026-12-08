@@ -114,6 +114,10 @@ export function normalizeArabic(input: string): string {
     .replace(/ء/g, "")
     // remove anything that's not Arabic letters
     .replace(/[^ء-ي]/g, "")
+    // Uthmani spells long ā with a dagger alif (ٱلْعَٰلَمِينَ) where ASR writes a
+    // full alif (العالمين), and the reverse (ٱلرَّحْمَٰنِ vs الرحمن), so medial
+    // alifs are dropped on both sides to compare the consonant skeleton.
+    .replace(/(?<=.)ا/g, "")
     .trim();
 }
 

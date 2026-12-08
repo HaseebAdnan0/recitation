@@ -139,6 +139,27 @@ describe("deriveVerseBoundaries", () => {
     }
   });
 
+  it("attaches per-word segments, filling a dropped word from its neighbours", () => {
+    const goldWords = buildGoldWords(ayahs);
+    const asrWords: AlignmentWord[] = goldWords
+      .map((g, i) => ({ text: g.text, startMs: i * 1000, endMs: i * 1000 + 800 }))
+      .filter((_, i) => i !== 1); // drop ayah 1, word 2
+
+    const verses = deriveVerseBoundaries({ ayahs, asrWords });
+    const first = verses[0].words!;
+    expect(first.map(([position]) => position)).toEqual([1, 2, 3, 4]);
+    expect(first[0]).toEqual([1, 0, 800]);
+    // The dropped word sits between its neighbours.
+    expect(first[1][1]).toBeGreaterThanOrEqual(800);
+    expect(first[1][2]).toBeLessThanOrEqual(2000);
+    for (const verse of verses) {
+      for (const [, startMs, endMs] of verse.words!) {
+        expect(startMs).toBeGreaterThanOrEqual(verse.startMs);
+        expect(endMs).toBeLessThanOrEqual(verse.endMs + 1);
+      }
+    }
+  });
+
   it("returns an empty array for no ayahs", () => {
     expect(deriveVerseBoundaries({ ayahs: [], asrWords: [] })).toEqual([]);
   });

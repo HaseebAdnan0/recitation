@@ -13,7 +13,7 @@
 //      the resulting VerseTimings monotonic and non-overlapping.
 // ─────────────────────────────────────────────────────────────────────────
 
-import type { AlignmentWord, VerseTiming } from "@/lib/types";
+import type { AlignmentWord, VerseTiming, WordSegment } from "@/lib/types";
 import { normalizeArabic, tokenizeArabic } from "@/lib/utils";
 
 /** A normalised known-ayah word tagged with the ayah it belongs to. */
@@ -22,6 +22,8 @@ export interface GoldWord {
   text: string;
   /** Ayah number (within surah) this token belongs to. */
   ayah: number;
+  /** 1-based word position within its ayah. */
+  position: number;
 }
 
 /**
@@ -33,9 +35,9 @@ export function buildGoldWords(
 ): GoldWord[] {
   const out: GoldWord[] = [];
   for (const a of ayahs) {
-    for (const text of tokenizeArabic(a.arabic)) {
-      out.push({ text, ayah: a.number });
-    }
+    tokenizeArabic(a.arabic).forEach((text, index) => {
+      out.push({ text, ayah: a.number, position: index + 1 });
+    });
   }
   return out;
 }
@@ -295,5 +297,57 @@ export function deriveVerseBoundaries(input: {
     cursor = end;
   }
 
-  return verses;
+  return attachWordSegments(verses, gold, (goldIndex) => {
+    const asrIndex = matchByGold.get(goldIndex);
+    return asrIndex === null || asrIndex === undefined ? undefined : asrWords[asrIndex];
+  });
+}
+
+/**
+ * Give every ayah per-word segments from the matched ASR words. Unmatched
+ * words share the gap between their matched neighbours (or the ayah edges)
+ * evenly, and every segment stays inside its ayah's final span.
+ */
+export function attachWordSegments(
+  verses: VerseTiming[],
+  gold: GoldWord[],
+  matchedWord: (goldIndex: number) => AlignmentWord | undefined,
+): VerseTiming[] {
+  return verses.map((verse) => {
+    const tokens = gold
+      .map((g, goldIndex) => ({ g, goldIndex }))
+      .filter(({ g }) => g.ayah === verse.number);
+    if (tokens.length === 0) return verse;
+
+    const clampToVerse = (ms: number) => Math.min(Math.max(ms, verse.startMs), verse.endMs);
+    const spans: Array<{ startMs: number; endMs: number } | null> = tokens.map(({ goldIndex }) => {
+      const word = matchedWord(goldIndex);
+      return word ? { startMs: clampToVerse(word.startMs), endMs: clampToVerse(word.endMs) } : null;
+    });
+
+    for (let i = 0; i < spans.length; ) {
+      if (spans[i]) {
+        i++;
+        continue;
+      }
+      let j = i;
+      while (j < spans.length && !spans[j]) j++;
+      const left = i > 0 ? spans[i - 1]!.endMs : verse.startMs;
+      const right = Math.max(left, j < spans.length ? spans[j]!.startMs : verse.endMs);
+      const step = (right - left) / (j - i);
+      for (let k = i; k < j; k++) {
+        spans[k] = { startMs: left + step * (k - i), endMs: left + step * (k - i + 1) };
+      }
+      i = j;
+    }
+
+    let previousStart = verse.startMs;
+    const words: WordSegment[] = tokens.map(({ g }, index) => {
+      const startMs = Math.max(spans[index]!.startMs, previousStart);
+      const endMs = Math.max(spans[index]!.endMs, startMs + 1);
+      previousStart = startMs;
+      return [g.position, Math.round(startMs), Math.round(endMs)];
+    });
+    return { ...verse, words };
+  });
 }
