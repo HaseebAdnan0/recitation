@@ -29,6 +29,7 @@ import {
   loadBackgroundImage,
   createBackgroundVideo,
   createAudioElement,
+  syncedVideoTime,
 } from "@/lib/render/media";
 import { transcodeToMp4 } from "@/lib/render/ffmpeg";
 import {
@@ -196,6 +197,13 @@ async function exportVideoRealtime(
     audio.currentTime = startSec;
   } catch {
     /* seeking may settle asynchronously below */
+  }
+  // A synced background starts at the matching moment and plays alongside the
+  // realtime capture instead of looping.
+  const syncStartSec = background ? syncedVideoTime(background, startSec) : null;
+  if (bgVideo && syncStartSec !== null) {
+    bgVideo.loop = false;
+    bgVideo.currentTime = syncStartSec;
   }
 
   const AudioCtor =

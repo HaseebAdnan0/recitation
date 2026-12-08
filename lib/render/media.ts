@@ -23,6 +23,24 @@ export function resolveBackgroundUrl(bg: BackgroundAsset): string {
   return bg.url;
 }
 
+/** Local files behind object URLs, so large videos are read in place, never copied. */
+const localMedia = new Map<string, Blob>();
+
+/** Remember the file behind an object URL this app minted. */
+export function registerLocalMedia(url: string, file: Blob): void {
+  localMedia.set(url, file);
+}
+
+/** The file behind an object URL, if this app minted it. */
+export function localMediaFor(url: string): Blob | undefined {
+  return localMedia.get(url);
+}
+
+/** Where a synced background video should be at recitation-audio time `audioSec`. */
+export function syncedVideoTime(background: BackgroundAsset, audioSec: number): number | null {
+  return background.syncOffsetSec === undefined ? null : background.syncOffsetSec + audioSec;
+}
+
 /**
  * Load an image background. `crossOrigin = "anonymous"` is required so the
  * decoded pixels can be drawn to a canvas that is later captured/exported.

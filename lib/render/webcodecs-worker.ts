@@ -57,6 +57,15 @@ function fetchText(idx: number): Promise<ImageBitmap> {
   });
 }
 
+// Synced background frames follow the same one-in-flight pattern as text.
+let pendingFrameResolve: ((bitmap: ImageBitmap | null) => void) | null = null;
+function fetchFrame(frame: number): Promise<ImageBitmap | null> {
+  return new Promise((resolve) => {
+    pendingFrameResolve = resolve;
+    post({ type: "needFrame", frame });
+  });
+}
+
 /** Resolve once the encoder dequeues a frame — an event, so it isn't throttled. */
 function whenDequeued(encoder: VideoEncoder | AudioEncoder): Promise<void> {
   return new Promise((resolve) => {
@@ -133,6 +142,8 @@ async function run(init: WorkerInitMessage): Promise<void> {
   const staticBmp = background.kind === "static" ? background.bitmap : null;
   const bgFrames = background.kind === "frames" ? background.frames : null;
   const bgFps = background.kind === "frames" ? background.fps : 0;
+  const streamed = background.kind === "stream";
+  let streamFrame: ImageBitmap | null = null;
 
   let curTextIdx = -1;
   let curTextBmp: ImageBitmap | null = null;
@@ -160,11 +171,24 @@ async function run(init: WorkerInitMessage): Promise<void> {
         curTextIdx = idx;
       }
 
-      const bgKey = bgFrames ? Math.floor(sceneSec * bgFps) % bgFrames.length : 0;
+      if (streamed) {
+        const next = await fetchFrame(f);
+        if (next) {
+          streamFrame?.close();
+          streamFrame = next;
+        }
+      }
+      const bgKey = streamed ? f : bgFrames ? Math.floor(sceneSec * bgFps) % bgFrames.length : 0;
 
       if (bgKey !== lastBgKey || idx !== lastTextIdx) {
         if (staticBmp) {
           c2d.drawImage(staticBmp, 0, 0);
+        } else if (streamFrame) {
+          drawBackground(c2d, width, height, {
+            background: streamFrame,
+            backgroundSize: { width: streamFrame.width, height: streamFrame.height },
+            overlayOpacity,
+          });
         } else if (bgFrames) {
           const frame = bgFrames[bgKey];
           drawBackground(c2d, width, height, {
@@ -258,6 +282,7 @@ async function run(init: WorkerInitMessage): Promise<void> {
       /* ignore */
     }
     curTextBmp?.close();
+    streamFrame?.close();
     if (bgFrames) {
       for (const b of bgFrames) {
         try {
@@ -277,6 +302,10 @@ ctx.addEventListener("message", (e: MessageEvent) => {
     void run(msg).catch((err) => {
       post({ type: "error", message: err instanceof Error ? err.message : String(err) });
     });
+  } else if (msg.type === "frame") {
+    const resolve = pendingFrameResolve;
+    pendingFrameResolve = null;
+    resolve?.(msg.bitmap);
   } else if (msg.type === "text") {
     const resolve = pendingTextResolve;
     pendingTextResolve = null;

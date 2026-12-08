@@ -36,7 +36,9 @@ export interface WorkerAudioPayload {
  */
 export type WorkerBackground =
   | { kind: "static"; bitmap: ImageBitmap }
-  | { kind: "frames"; frames: ImageBitmap[]; fps: number };
+  | { kind: "frames"; frames: ImageBitmap[]; fps: number }
+  /** A synced video: one frame per output frame, requested via `needFrame`. */
+  | { kind: "stream" };
 
 export interface WorkerInitMessage {
   type: "init";
@@ -61,7 +63,14 @@ export interface WorkerTextMessage {
   bitmap: ImageBitmap;
 }
 
-export type HostToWorker = WorkerInitMessage | WorkerTextMessage;
+/** Main → worker: the synced background frame for output frame `frame` (null = keep the last). */
+export interface WorkerFrameMessage {
+  type: "frame";
+  frame: number;
+  bitmap: ImageBitmap | null;
+}
+
+export type HostToWorker = WorkerInitMessage | WorkerTextMessage | WorkerFrameMessage;
 
 export interface WorkerProgressMessage {
   type: "progress";
@@ -73,6 +82,12 @@ export interface WorkerProgressMessage {
 export interface WorkerNeedTextMessage {
   type: "needText";
   idx: number;
+}
+
+/** Worker → main: please decode + transfer the synced background for `frame`. */
+export interface WorkerNeedFrameMessage {
+  type: "needFrame";
+  frame: number;
 }
 
 /** Worker → main: finished MP4 (the ArrayBuffer is transferred). */
@@ -95,5 +110,6 @@ export interface WorkerErrorMessage {
 export type WorkerToHost =
   | WorkerProgressMessage
   | WorkerNeedTextMessage
+  | WorkerNeedFrameMessage
   | WorkerDoneMessage
   | WorkerErrorMessage;

@@ -51,3 +51,17 @@ export class WebCodecsUnsupportedError extends Error {
     this.name = "WebCodecsUnsupportedError";
   }
 }
+
+/** Fit (w,h) within a max longest-edge, preserving aspect ratio (never upscales). */
+export function fitWithin(
+  w: number,
+  h: number,
+  maxEdge: number,
+): { width: number; height: number } {
+  const longest = Math.max(w, h);
+  if (longest <= maxEdge || longest === 0) {
+    return { width: Math.round(w), height: Math.round(h) };
+  }
+  const k = maxEdge / longest;
+  return { width: Math.max(1, Math.round(w * k)), height: Math.max(1, Math.round(h * k)) };
+}

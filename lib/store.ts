@@ -71,6 +71,11 @@ interface StudioState {
   reset: () => void;
 }
 
+/** A synced video belongs to the recording it was cut from, so it goes when the audio does. */
+function withoutSyncedVideo(background: BackgroundAsset | null): BackgroundAsset | null {
+  return background?.syncOffsetSec === undefined ? background : null;
+}
+
 /**
  * Word trims belong to a specific first/last ayah, so they survive a selection
  * change only while that edge ayah stays the same.
@@ -110,6 +115,10 @@ export const useStudio = create<StudioState>((set) => ({
         customAudio: null,
         customTimings: null,
         title: undefined,
+        config: {
+          ...s.config,
+          background: withoutSyncedVideo(s.config.background),
+        },
       };
     }),
 
@@ -169,7 +178,10 @@ export const useStudio = create<StudioState>((set) => ({
       customAudio: audio,
       customTimings: timings,
       title,
-      config: { ...s.config },
+      config: {
+        ...s.config,
+        background: withoutSyncedVideo(s.config.background),
+      },
     })),
 
   reset: () =>

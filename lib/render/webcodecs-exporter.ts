@@ -26,13 +26,16 @@ import {
   resolveBackgroundUrl,
   loadBackgroundImage,
   createBackgroundVideo,
+  syncedVideoTime,
 } from "@/lib/render/media";
 import {
   ExportAbortError,
   WebCodecsUnsupportedError,
+  fitWithin,
   type ExportInput,
   type ExportOptions,
 } from "@/lib/render/export-shared";
+import { openSyncedFrames, type SyncedFrames } from "@/lib/render/synced-frames";
 import type {
   WorkerAudioPayload,
   WorkerBackground,
@@ -207,19 +210,6 @@ function seekVideo(video: HTMLVideoElement, timeSec: number): Promise<void> {
   });
 }
 
-/** Fit (w,h) within a max longest-edge, preserving aspect ratio (never upscales). */
-function fitWithin(
-  w: number,
-  h: number,
-  maxEdge: number,
-): { width: number; height: number } {
-  const longest = Math.max(w, h);
-  if (longest <= maxEdge || longest === 0) {
-    return { width: Math.round(w), height: Math.round(h) };
-  }
-  const k = maxEdge / longest;
-  return { width: Math.max(1, Math.round(w * k)), height: Math.max(1, Math.round(h * k)) };
-}
 
 /** Decode an audio URL to an AudioBuffer (whole file). */
 async function decodeAudio(
@@ -429,7 +419,9 @@ export async function exportVideoWebCodecs(
   let bgCache: ImageBitmap[] | null = null;
   const bgCacheFps = FPS;
   const bgDuration = bgVideo?.duration || 0;
-  if (bgVideo && bgDuration > 0) {
+  // A synced background is as long as the clip, so it is seeked, never cached.
+  const syncStartSec = background ? syncedVideoTime(background, timeline.audioStartMs / 1000) : null;
+  if (bgVideo && bgDuration > 0 && syncStartSec === null) {
     const cacheSize = fitWithin(
       bgVideo.videoWidth || width,
       bgVideo.videoHeight || height,
@@ -485,7 +477,10 @@ export async function exportVideoWebCodecs(
         });
       } else if (bgVideo && bgDuration > 0) {
         if (f - lastSeekFrame >= seekStep) {
-          await seekVideo(bgVideo, sceneSec % bgDuration);
+          await seekVideo(
+            bgVideo,
+            syncStartSec !== null ? Math.min(bgDuration, syncStartSec + sceneSec) : sceneSec % bgDuration,
+          );
           lastSeekFrame = f;
         }
         drawBackground(ctx, width, height, {
@@ -665,6 +660,8 @@ export async function exportVideoWebCodecsWorker(
   let framesBitmaps: ImageBitmap[] | null = null;
   let framesFps = 0;
   let bgVideo: HTMLVideoElement | null = null;
+  let syncedFrames: SyncedFrames | null = null;
+  const totalFrames = Math.max(1, Math.round((Math.max(1, timeline.durationMs) / 1000) * FPS));
   // Flag flips true the instant the bitmaps are transferred to the worker; until
   // then a thrown error (e.g. abort) must close them to avoid leaking GPU memory.
   let transferred = false;
@@ -685,7 +682,17 @@ export async function exportVideoWebCodecsWorker(
       return { cacheSize, count };
     };
 
-    if (background && background.type === "video") {
+    const syncStartSec = background ? syncedVideoTime(background, timeline.audioStartMs / 1000) : null;
+    if (background?.type === "video" && syncStartSec !== null) {
+      // Synced to the recitation: stream one frame per output frame on demand.
+      syncedFrames = await openSyncedFrames(resolveBackgroundUrl(background), {
+        startSec: syncStartSec,
+        fps: FPS,
+        frameCount: totalFrames,
+        maxEdge: BG_CACHE_MAX_EDGE,
+        signal,
+      });
+    } else if (background && background.type === "video") {
       const url = resolveBackgroundUrl(background);
       try {
         // ── Fast path: decode the loop in presentation order with a real
@@ -882,7 +889,6 @@ export async function exportVideoWebCodecsWorker(
       return textCanvas.transferToImageBitmap();
     };
 
-    const totalFrames = Math.max(1, Math.round((Math.max(1, timeline.durationMs) / 1000) * FPS));
     onProgress({ stage: "preparing", progress: 1 });
 
     // ── Spawn + drive the encode worker ─────────────────────────────────────
@@ -936,6 +942,23 @@ export async function exportVideoWebCodecsWorker(
               worker.postMessage({ type: "text", idx: msg.idx, bitmap: bmp }, [bmp]);
               break;
             }
+            case "needFrame": {
+              const frames = syncedFrames;
+              void (async () => {
+                let bitmap: ImageBitmap | null = null;
+                try {
+                  bitmap = frames ? await frames.next() : null;
+                } catch (err) {
+                  // Never deadlock the worker: it keeps the last frame on null.
+                  console.warn("[export] Synced background frame failed", err);
+                }
+                worker.postMessage(
+                  { type: "frame", frame: msg.frame, bitmap },
+                  bitmap ? [bitmap] : [],
+                );
+              })();
+              break;
+            }
             case "done":
               if (settled) return;
               settled = true;
@@ -970,7 +993,9 @@ export async function exportVideoWebCodecsWorker(
 
         const bg: WorkerBackground = staticBitmap
           ? { kind: "static", bitmap: staticBitmap }
-          : { kind: "frames", frames: framesBitmaps!, fps: framesFps };
+          : syncedFrames
+            ? { kind: "stream" }
+            : { kind: "frames", frames: framesBitmaps!, fps: framesFps };
 
         const initMsg: WorkerInitMessage = {
           type: "init",
@@ -1017,5 +1042,6 @@ export async function exportVideoWebCodecsWorker(
     throw err;
   } finally {
     bgVideo?.removeAttribute("src");
+    syncedFrames?.dispose();
   }
 }

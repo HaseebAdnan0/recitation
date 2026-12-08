@@ -8,6 +8,7 @@ import {
   createBackgroundVideo,
   loadBackgroundImage,
   resolveBackgroundUrl,
+  syncedVideoTime,
 } from "@/lib/render/media";
 import { ASPECT_CSS, ASPECT_DIMENSIONS, clamp } from "@/lib/utils";
 import type { BackgroundAsset } from "@/lib/types";
@@ -17,6 +18,9 @@ export interface DisplayVerse {
   arabic: string;
   translation?: string;
 }
+
+/** A synced background drifting further than this from the audio is re-seeked. */
+const SYNC_TOLERANCE_SEC = 0.25;
 
 type Drawable =
   | { el: HTMLImageElement | HTMLVideoElement; size: { width: number; height: number } }
@@ -63,6 +67,25 @@ export function StudioPreview({
     });
   }, []);
 
+  /**
+   * Keep a synced background video at the frame matching `audioSec`, playing
+   * or paused with the audio. `onSettled` repaints once a seek lands.
+   */
+  const syncBackground = useCallback((audioSec: number, playing: boolean, onSettled?: () => void) => {
+    const drawable = drawableRef.current;
+    const bg = configRef.current.background;
+    if (!drawable || !(drawable.el instanceof HTMLVideoElement) || !bg) return;
+    const target = syncedVideoTime(bg, audioSec);
+    if (target === null) return;
+    const video = drawable.el;
+    if (Math.abs(video.currentTime - target) > SYNC_TOLERANCE_SEC) {
+      if (onSettled) video.addEventListener("seeked", onSettled, { once: true });
+      video.currentTime = target;
+    }
+    if (playing && video.paused) void video.play().catch(() => {});
+    if (!playing && !video.paused) video.pause();
+  }, []);
+
   // Load background whenever the selection changes.
   useEffect(() => {
     let cancelled = false;
@@ -105,7 +128,13 @@ export function StudioPreview({
             el,
             size: { width: el.videoWidth, height: el.videoHeight },
           };
-          el.play().catch(() => {});
+          if (bg.syncOffsetSec === undefined) {
+            el.play().catch(() => {});
+          } else {
+            el.loop = false;
+            const audioSec = audioRef.current?.currentTime ?? timeline.audioStartMs / 1000;
+            syncBackground(audioSec, false, () => paint(activeIndex));
+          }
         } else {
           const el = await loadBackgroundImage(url);
           if (cancelled) return;
@@ -167,10 +196,11 @@ export function StudioPreview({
       return;
     }
     const idx = activeIndexAt(timeline, audioMs);
+    syncBackground(a.currentTime, true);
     setActiveIndex(idx);
     paint(idx);
     rafRef.current = requestAnimationFrame(() => loopRef.current());
-  }, [timeline, paint]);
+  }, [timeline, paint, syncBackground]);
 
   // Keep loopRef pointing at the latest loop for self-scheduling rAF frames.
   useEffect(() => {
@@ -202,9 +232,10 @@ export function StudioPreview({
   const pause = useCallback(() => {
     const a = audioRef.current;
     a?.pause();
+    if (a) syncBackground(a.currentTime, false);
     setPlaying(false);
     cancelAnimationFrame(rafRef.current);
-  }, []);
+  }, [syncBackground]);
 
   const goTo = useCallback(
     (index: number) => {
@@ -213,11 +244,12 @@ export function StudioPreview({
       pause();
       if (a && timeline.entries[idx]) {
         a.currentTime = timeline.entries[idx].startMs / 1000;
+        syncBackground(a.currentTime, false, () => paint(idx));
       }
       setActiveIndex(idx);
       paint(idx);
     },
-    [timeline, pause, paint],
+    [timeline, pause, paint, syncBackground],
   );
 
   useEffect(() => () => cancelAnimationFrame(rafRef.current), []);
