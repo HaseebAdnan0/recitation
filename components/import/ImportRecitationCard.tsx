@@ -14,6 +14,9 @@ import { Button } from "@/components/ui/Button";
 import { Eyebrow, Toggle } from "@/components/ui/controls";
 import { Modal, Spinner } from "@/components/ui/Modal";
 import { MarkingReview } from "@/components/import/MarkingReview";
+import { PassageWarnings } from "@/components/passage/PassageWarnings";
+import { useSurahWords } from "@/hooks/useSurahWords";
+import { reviewPassage } from "@/lib/quran/waqf";
 import { useSession } from "@/components/auth/SessionProvider";
 
 type PublishStatus = "idle" | "uploading" | "saving" | "done" | "error";
@@ -133,6 +136,16 @@ export function ImportRecitationCard() {
   const clampedTo = clamp(to, clampedFrom, versesCount);
   const ayahNumbers = range(clampedFrom, clampedTo);
   const k = ayahNumbers.length;
+
+  const surahWords = useSurahWords(open ? surahNumber : null);
+  const passage = useMemo(
+    () => ({ fromAyah: clampedFrom, toAyah: clampedTo }),
+    [clampedFrom, clampedTo],
+  );
+  const passageReview = useMemo(
+    () => (surahWords?.length ? reviewPassage(surahWords, passage) : null),
+    [surahWords, passage],
+  );
 
   const reviewAyahs: ReviewAyah[] = useMemo(
     () =>
@@ -539,6 +552,9 @@ export function ImportRecitationCard() {
                   />
                 </div>
               </div>
+
+              {/* The audio is fixed, so these are heads-ups, not one-click fixes. */}
+              <PassageWarnings review={passageReview} passage={passage} />
 
               <div className="flex items-center justify-between gap-3">
                 <Button variant="ghost" onClick={() => setStep("intro")}>

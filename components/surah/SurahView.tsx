@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { Ayah } from "@/lib/types";
@@ -11,11 +11,14 @@ import {
   getChapterTranslation,
 } from "@/lib/quran/api";
 import { cn } from "@/lib/utils";
+import { passageOf, reviewPassage } from "@/lib/quran/waqf";
 import { Button } from "@/components/ui/Button";
 import { Eyebrow } from "@/components/ui/controls";
 import { Spinner } from "@/components/ui/Modal";
 import { TranslationPicker } from "@/components/studio/TranslationPicker";
 import { AyahRow } from "@/components/surah/AyahRow";
+import { PassageWarnings } from "@/components/passage/PassageWarnings";
+import { WordTrimmer } from "@/components/passage/WordTrimmer";
 
 function placeLabel(place: "makkah" | "madinah"): string {
   return place === "makkah" ? "Meccan" : "Medinan";
@@ -32,6 +35,10 @@ export function SurahView({ surahNumber }: { surahNumber: number }) {
   const setSelectedAyahs = useStudio((s) => s.setSelectedAyahs);
   const clearSelection = useStudio((s) => s.clearSelection);
   const setTranslationId = useStudio((s) => s.setTranslationId);
+  const startWord = useStudio((s) => s.startWord);
+  const endWord = useStudio((s) => s.endWord);
+  const setTrim = useStudio((s) => s.setTrim);
+  const setPassage = useStudio((s) => s.setPassage);
 
   const [ayahs, setAyahs] = useState<Ayah[]>([]);
   const [loading, setLoading] = useState(true);
@@ -48,7 +55,7 @@ export function SurahView({ surahNumber }: { surahNumber: number }) {
     let cancelled = false;
     setLoading(true);
     setError(null);
-    getChapterVerses(surahNumber, { translationId })
+    getChapterVerses(surahNumber, { translationId, words: true })
       .then((verses) => {
         if (!cancelled) setAyahs(verses);
       })
@@ -79,6 +86,15 @@ export function SurahView({ surahNumber }: { surahNumber: number }) {
       })
       .finally(() => setTranslationLoading(false));
   }
+
+  const passage = useMemo(
+    () => passageOf(selectedAyahs, { startWord, endWord }),
+    [selectedAyahs, startWord, endWord],
+  );
+  const review = useMemo(
+    () => (passage && ayahs.length ? reviewPassage(ayahs, passage) : null),
+    [ayahs, passage],
+  );
 
   const total = ayahs.length;
   const selectedCount = selectedAyahs.length;
@@ -169,6 +185,12 @@ export function SurahView({ surahNumber }: { surahNumber: number }) {
           </div>
           {translationLoading && <Spinner className="text-faint" />}
         </div>
+        <PassageWarnings
+          review={review}
+          passage={passage}
+          onApply={setPassage}
+          className="mt-3"
+        />
       </div>
 
       {/* Content */}
@@ -192,12 +214,31 @@ export function SurahView({ surahNumber }: { surahNumber: number }) {
         ) : (
           <div className="space-y-4">
             {ayahs.map((a) => (
-              <AyahRow
-                key={a.number}
-                ayah={a}
-                selected={selectedAyahs.includes(a.number)}
-                onToggle={() => toggleAyah(a.number)}
-              />
+              <Fragment key={a.number}>
+                <AyahRow
+                  ayah={a}
+                  selected={selectedAyahs.includes(a.number)}
+                  onToggle={() => toggleAyah(a.number)}
+                />
+                {passage?.fromAyah === a.number && (
+                  <WordTrimmer
+                    ayah={a}
+                    edge="start"
+                    value={startWord}
+                    onChange={(word) => setTrim({ startWord: word })}
+                    stops={ayahs}
+                  />
+                )}
+                {passage?.toAyah === a.number && (
+                  <WordTrimmer
+                    ayah={a}
+                    edge="end"
+                    value={endWord}
+                    onChange={(word) => setTrim({ endWord: word })}
+                    stops={ayahs}
+                  />
+                )}
+              </Fragment>
             ))}
           </div>
         )}

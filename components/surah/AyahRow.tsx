@@ -57,6 +57,12 @@ export function AyahRow({
             {ayah.arabic}
           </p>
         </div>
+        {ayah.words?.at(-1)?.stopMark === "la" && (
+          <p className="mt-2 pl-10 text-xs text-faint">
+            <span className="arabic text-sm text-gold">لا</span> Ends with a لا sign: its meaning
+            runs on, so avoid ending a clip here.
+          </p>
+        )}
         {ayah.translation && (
           <p className="mt-3 pl-10 text-sm leading-relaxed text-muted">
             {ayah.translation}
