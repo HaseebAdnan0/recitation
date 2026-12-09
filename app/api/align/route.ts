@@ -2,14 +2,16 @@
 // POST /api/align — auto-timestamp a custom recitation.
 //
 // Accepts multipart/form-data:
-//   audio:      File   (the uploaded recitation)
+//   audio:      File   (the recitation, or one entry per piece of it)
+//   offsetMs:   number (one per audio piece: where it starts in the recording)
 //   surah:      number (1‑114), or omitted to detect it from the speech
 //   from:       number (first ayah; required with `surah`)
 //   to:         number (last ayah; required with `surah`)
 //   durationMs: number (client-measured audio duration; used for the mock path)
 //
-// With ASSEMBLYAI_API_KEY set → transcribe Arabic, then sequence-align the ASR
-// words to the known ayah words to derive per-ayah and per-word boundaries.
+// With OPENROUTER_API_KEY (Cohere Transcribe 2 Nano) or ASSEMBLYAI_API_KEY set →
+// transcribe Arabic, then sequence-align the ASR words to the known ayah words
+// to derive per-ayah and per-word boundaries.
 // Without `surah`, the passage is first detected from the transcript.
 // Without a key → MOCK: evenly space the ayahs across `durationMs` (detection
 // is impossible, so `surah` is then required).
@@ -23,7 +25,7 @@ import type {
   VerseTiming,
 } from "@/lib/types";
 import { getAllVerses, getChapterVerses } from "@/lib/quran/api";
-import { transcribeArabic } from "@/lib/align/assemblyai";
+import { transcribePieces, type AudioPiece } from "@/lib/align/transcribe";
 import { deriveVerseBoundaries } from "@/lib/align/sequence-align";
 import {
   anchorsIn,
@@ -109,18 +111,24 @@ export async function POST(req: NextRequest) {
     return badRequest("Expected multipart/form-data");
   }
 
-  const audio = form.get("audio");
+  const audio = form.getAll("audio");
+  const offsets = form.getAll("offsetMs").map(Number);
   const surahField = form.get("surah");
   const detect = surahField === null || surahField === "";
   const surah = Number(surahField);
   const from = Number(form.get("from"));
   const to = Number(form.get("to"));
   const durationMs = Number(form.get("durationMs"));
-  const apiKey = process.env.ASSEMBLYAI_API_KEY;
+  const keys = { openRouter: process.env.OPENROUTER_API_KEY, assemblyAi: process.env.ASSEMBLYAI_API_KEY };
+  const canTranscribe = Boolean(keys.openRouter || keys.assemblyAi);
 
-  if (!(audio instanceof File)) return badRequest("Add an audio file.");
-  if (detect && !apiKey) {
-    return badRequest("Detecting the surah needs automatic transcription. Set ASSEMBLYAI_API_KEY on the server, or choose the surah yourself.");
+  if (audio.length === 0 || !audio.every((piece) => piece instanceof File)) return badRequest("Add an audio file.");
+  if (audio.length > 1 && (offsets.length !== audio.length || !offsets.every((o) => Number.isFinite(o) && o >= 0))) {
+    return badRequest("Each audio piece needs its start time.");
+  }
+  const pieces: AudioPiece[] = audio.map((piece, i) => ({ audio: piece as File, offsetMs: offsets[i] ?? 0 }));
+  if (detect && !canTranscribe) {
+    return badRequest("Detecting the surah needs automatic transcription. Set OPENROUTER_API_KEY on the server, or choose the surah yourself.");
   }
   if (!detect) {
     if (!Number.isFinite(surah) || surah < 1 || surah > 114) {
@@ -131,10 +139,10 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // ── AssemblyAI path. ──
-  if (apiKey) {
+  // ── Transcription path. ──
+  if (canTranscribe) {
     try {
-      const asrWords = await transcribeArabic(await audio.arrayBuffer(), apiKey);
+      const { words: asrWords, provider } = await transcribePieces(pieces, keys);
       const warnings: string[] = [];
 
       let passages: RecitedPassage[];
@@ -171,7 +179,7 @@ export async function POST(req: NextRequest) {
         verses: primary.verses,
         passage: { surah: primary.surah, fromAyah: primary.fromAyah, toAyah: primary.toAyah },
         passages,
-        provider: "assemblyai",
+        provider,
         raw: asrWords,
         // Chunks can repeat the same notice.
         warnings: warnings.length ? [...new Set(warnings)] : undefined,

@@ -197,7 +197,7 @@ export interface AlignmentResult {
    * the first.
    */
   passages?: RecitedPassage[];
-  provider: "assemblyai" | "mock";
+  provider: "openrouter" | "assemblyai" | "mock";
   /** Raw ASR words (debugging / manual adjustment). */
   raw?: AlignmentWord[];
   /** Low-confidence / fallback notices to surface to the user. */
