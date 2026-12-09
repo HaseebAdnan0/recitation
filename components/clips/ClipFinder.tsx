@@ -5,18 +5,27 @@ import { useRouter } from "next/navigation";
 import type { AlignmentResult, BackgroundAsset, RecitedPassage, SurahMeta } from "@/lib/types";
 import type { FeatureTrack } from "@/lib/clips/features";
 import { findClips, type Clip, type ClipLength } from "@/lib/clips/score";
+import { spanAllowed, type RangeMode, type TimeRange } from "@/lib/clips/ranges";
 import { analyseRecitation, cutClipAudio, downloadRecitation, extractSpeechAudio, videoPoster } from "@/lib/clips/media";
 import { proxied } from "@/lib/proxy-hosts";
 import { registerLocalMedia } from "@/lib/render/media";
 import { clipTimings } from "@/lib/render/timing";
-import { DEFAULT_RECITER_ID, getChapterAudio, getReciters, getSurah, getSurahs } from "@/lib/quran/api";
+import {
+  DEFAULT_RECITER_ID,
+  getChapterAudio,
+  getChapterTranslation,
+  getReciters,
+  getSurah,
+  getSurahs,
+} from "@/lib/quran/api";
 import { useStudio } from "@/lib/store";
 import { useManySurahWords } from "@/hooks/useSurahWords";
 import { clamp, cn, range } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
 import { Eyebrow, Segmented } from "@/components/ui/controls";
 import { Spinner } from "@/components/ui/Modal";
-import { ClipCard } from "@/components/clips/ClipCard";
+import { ClipCard, type TranslatedAyah } from "@/components/clips/ClipCard";
+import { RangePicker } from "@/components/clips/RangePicker";
 import { ClipLengthPicker, DEFAULT_CLIP_LENGTH } from "@/components/clips/ClipLengthPicker";
 
 type Source = "upload" | "reciter";
@@ -83,6 +92,7 @@ export function ClipFinder() {
   const router = useRouter();
   const setCustomProject = useStudio((s) => s.setCustomProject);
   const setBackground = useStudio((s) => s.setBackground);
+  const translationId = useStudio((s) => s.config.translationId);
   const surahs = getSurahs();
   const reciters = getReciters();
 
@@ -99,7 +109,12 @@ export function ClipFinder() {
   const [progress, setProgress] = useState(NO_PROGRESS);
   const [error, setError] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
-  const [playing, setPlaying] = useState<number | null>(null);
+  const [rangeMode, setRangeMode] = useState<RangeMode>("all");
+  const [ranges, setRanges] = useState<TimeRange[]>([]);
+  /** The clip last played or sought, by its suggestion key, and where in it. */
+  const [active, setActive] = useState<{ key: string; positionMs: number } | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [translations, setTranslations] = useState<Map<number, Map<number, string>>>(new Map());
   const [opening, setOpening] = useState<number | null>(null);
   const [adjusted, setAdjusted] = useState<Record<string, ClipSpan>>({});
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -107,6 +122,7 @@ export function ClipFinder() {
   // from then on the Studio owns the object URL, so it must not be revoked here.
   const handedOffRef = useRef(false);
   const stopAtRef = useRef(0);
+  const startAtRef = useRef(0);
 
   useEffect(() => {
     return () => {
@@ -126,9 +142,36 @@ export function ClipFinder() {
       track: analysis.track,
       length,
       count: CLIP_COUNT,
+      allowed: (span) => spanAllowed(span, rangeMode, ranges),
     });
-  }, [analysis, surahWords, length]);
+  }, [analysis, surahWords, length, rangeMode, ranges]);
   const clips = suggestions.map((clip) => ({ ...clip, ...adjusted[clipKey(clip)] }));
+
+  const passageSurahs = [...new Set(analysis?.passages.map((p) => p.surah) ?? [])].join(",");
+  useEffect(() => {
+    if (!passageSurahs) return;
+    let cancelled = false;
+    const surahNumbers = passageSurahs.split(",").map(Number);
+    Promise.all(surahNumbers.map((n) => getChapterTranslation(n, translationId)))
+      .then((maps) => {
+        if (!cancelled) setTranslations(new Map(surahNumbers.map((n, i) => [n, maps[i]])));
+      })
+      .catch(() => {
+        if (!cancelled) setTranslations(new Map());
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [passageSurahs, translationId]);
+
+  function clipTranslation(clip: Clip): TranslatedAyah[] | null {
+    const bySurah = translations.get(clip.surah);
+    if (!bySurah) return null;
+    return range(clip.passage.fromAyah, clip.passage.toAyah).map((number) => ({
+      number,
+      text: bySurah.get(number) ?? "",
+    }));
+  }
 
   /** Transcription reports no progress, so it shows half-full and pulsing while it runs. */
   const transcribing = progress.extract >= 1 && progress.transcribe < 1;
@@ -246,29 +289,50 @@ export function ClipFinder() {
 
   function stopPreview() {
     audioRef.current?.pause();
-    setPlaying(null);
+    setPlaying(false);
   }
 
-  function preview(index: number, clip: Clip) {
+  function positionIn(key: string): number {
+    return active?.key === key ? active.positionMs : 0;
+  }
+
+  function togglePlay(key: string, clip: Clip) {
     const audio = audioRef.current;
     if (!audio) return;
-    if (playing === index) {
+    if (playing && active?.key === key) {
       stopPreview();
       return;
     }
+    const durationMs = clip.endMs - clip.startMs;
+    const resumeAt = positionIn(key);
+    const positionMs = resumeAt >= durationMs ? 0 : resumeAt;
+    startAtRef.current = clip.startMs;
     stopAtRef.current = clip.endMs / 1000;
-    audio.currentTime = clip.startMs / 1000;
-    void audio.play().then(() => setPlaying(index)).catch(() => setPlaying(null));
+    audio.currentTime = (clip.startMs + positionMs) / 1000;
+    setActive({ key, positionMs });
+    void audio.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
   }
 
-  // Checked every frame: `timeupdate` fires too rarely to stop at an exact time.
+  function seek(key: string, clip: Clip, positionMs: number) {
+    const audio = audioRef.current;
+    if (playing && active?.key !== key) stopPreview();
+    setActive({ key, positionMs });
+    if (audio && playing && active?.key === key) audio.currentTime = (clip.startMs + positionMs) / 1000;
+  }
+
+  // Checked every frame: `timeupdate` fires too rarely to stop at an exact time
+  // or move the seek slider smoothly.
   useEffect(() => {
-    if (playing === null) return;
+    if (!playing) return;
     let frame = 0;
     const check = () => {
       const audio = audioRef.current;
-      if (audio && audio.currentTime >= stopAtRef.current) audio.pause();
-      else frame = requestAnimationFrame(check);
+      if (!audio) return;
+      const reachedEnd = audio.currentTime >= stopAtRef.current;
+      if (reachedEnd) audio.pause();
+      const positionMs = Math.min(audio.currentTime, stopAtRef.current) * 1000 - startAtRef.current;
+      setActive((current) => (current ? { ...current, positionMs } : current));
+      if (!reachedEnd) frame = requestAnimationFrame(check);
     };
     frame = requestAnimationFrame(check);
     return () => cancelAnimationFrame(frame);
@@ -414,6 +478,13 @@ export function ClipFinder() {
 
         <ClipLengthPicker value={length} onChange={setLength} />
 
+        <RangePicker
+          mode={rangeMode}
+          ranges={ranges}
+          onModeChange={setRangeMode}
+          onRangesChange={setRanges}
+        />
+
         <div className="flex items-center justify-end gap-3">
           {error && <p className="mr-auto text-sm text-red-300">{error}</p>}
           {missing && <p className="text-xs text-muted">{missing}</p>}
@@ -477,27 +548,33 @@ export function ClipFinder() {
               No clip of this length starts and ends at a sound stopping point. Try another length.
             </p>
           ) : (
-            <div className="grid gap-4 md:grid-cols-2">
-              {clips.map((clip, index) => (
-                <ClipCard
-                  key={clipKey(suggestions[index])}
-                  rank={index + 1}
-                  clip={clip}
-                  surah={getSurah(clip.surah)!}
-                  playing={playing === index}
-                  opening={opening === index}
-                  onAdjust={(span) => adjustClip(suggestions[index], span)}
-                  onPreview={() => preview(index, clip)}
-                  onOpen={() => openInStudio(index, clip)}
-                />
-              ))}
+            <div className="grid items-start gap-4 md:grid-cols-2">
+              {clips.map((clip, index) => {
+                const key = clipKey(suggestions[index]);
+                return (
+                  <ClipCard
+                    key={key}
+                    rank={index + 1}
+                    clip={clip}
+                    surah={getSurah(clip.surah)!}
+                    playing={playing && active?.key === key}
+                    positionMs={positionIn(key)}
+                    opening={opening === index}
+                    translation={clipTranslation(clip)}
+                    onAdjust={(span) => adjustClip(suggestions[index], span)}
+                    onPlay={() => togglePlay(key, clip)}
+                    onSeek={(positionMs) => seek(key, clip, positionMs)}
+                    onOpen={() => openInStudio(index, clip)}
+                  />
+                );
+              })}
             </div>
           )}
         </section>
       )}
 
       {fileUrl && (
-        <audio ref={audioRef} src={fileUrl} onPause={() => setPlaying(null)} hidden />
+        <audio ref={audioRef} src={fileUrl} onPause={() => setPlaying(false)} hidden />
       )}
     </div>
   );
