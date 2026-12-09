@@ -7,13 +7,18 @@
 
 import type { BackgroundAsset, StudioConfig } from "@/lib/types";
 import type { Timeline } from "@/lib/render/timing";
+import type { CompiledTimeline } from "@/lib/render/audio-fades";
 
 export interface ExportInput {
   config: StudioConfig;
   audioUrl: string;
+  /** Map of sourceId -> playable URL when exporting multi-source/compiled timelines. */
+  audioUrls?: Record<string, string>;
   background: BackgroundAsset | null;
   verses: { arabic: string; translation?: string }[];
   timeline: Timeline;
+  /** Multi-slice compiled timeline with audio fades (when present, drives audio & sync). */
+  compiledTimeline?: CompiledTimeline;
   fileName?: string;
 }
 

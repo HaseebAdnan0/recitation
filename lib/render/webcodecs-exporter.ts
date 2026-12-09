@@ -23,6 +23,12 @@ import { resolveExportDimensions } from "@/lib/utils";
 import { drawBackground, drawTextLayer, ensureFontsReady } from "@/lib/render/draw";
 import { activeIndexAt } from "@/lib/render/timing";
 import {
+  assembleTimelinePcm,
+  sourcePositionAtSceneMs,
+  type PlanarPcm,
+  type SourcePcm,
+} from "@/lib/render/audio-fades";
+import {
   resolveBackgroundUrl,
   loadBackgroundImage,
   createBackgroundVideo,
@@ -234,6 +240,48 @@ async function decodeAudio(
 }
 
 /**
+ * Decode every audio source referenced by `input` and assemble the final
+ * planar PCM (handling multi-clip cuts, silence padding, and fade-in/fade-out).
+ */
+export async function prepareExportPcm(
+  input: ExportInput,
+  signal: AbortSignal | undefined,
+): Promise<PlanarPcm> {
+  const { compiledTimeline, audioUrl, audioUrls, timeline } = input;
+  if (compiledTimeline && compiledTimeline.slices.length > 0) {
+    const neededIds = [...new Set(compiledTimeline.slices.map((s) => s.sourceId))];
+    const decoded = new Map<string, SourcePcm>();
+    let targetSampleRate = 48_000;
+    let targetChannels = 1;
+    for (const id of neededIds) {
+      if (signal?.aborted) throw new ExportAbortError();
+      const url = audioUrls?.[id] ?? audioUrl;
+      const buf = await decodeAudio(url, signal);
+      if (decoded.size === 0) targetSampleRate = buf.sampleRate;
+      targetChannels = Math.max(targetChannels, Math.min(2, buf.numberOfChannels));
+      const chans: Float32Array[] = [];
+      for (let c = 0; c < Math.min(2, buf.numberOfChannels); c++) {
+        chans.push(buf.getChannelData(c));
+      }
+      decoded.set(id, { sampleRate: buf.sampleRate, channelData: chans });
+    }
+    return assembleTimelinePcm(compiledTimeline, decoded, targetSampleRate, targetChannels);
+  }
+
+  const audioBuffer = await decodeAudio(audioUrl, signal);
+  const sampleRate = audioBuffer.sampleRate;
+  const numChannels = Math.min(2, audioBuffer.numberOfChannels);
+  const startSample = Math.max(0, Math.floor((timeline.audioStartMs / 1000) * sampleRate));
+  const endSample = Math.min(audioBuffer.length, Math.ceil((timeline.audioEndMs / 1000) * sampleRate));
+  const totalFrames = Math.max(0, endSample - startSample);
+  const channelData: Float32Array[] = [];
+  for (let c = 0; c < numChannels; c++) {
+    channelData.push(new Float32Array(audioBuffer.getChannelData(c).subarray(startSample, endSample)));
+  }
+  return { sampleRate, numChannels, channelData, totalFrames };
+}
+
+/**
  * Render + encode the whole export deterministically and resolve with an MP4
  * Blob. Throws `WebCodecsUnsupportedError` (during setup, before any heavy
  * work) when the browser can't encode H.264/AAC; throws `ExportAbortError`
@@ -243,7 +291,8 @@ export async function exportVideoWebCodecs(
   input: ExportInput,
   opts: ExportOptions,
 ): Promise<Blob> {
-  const { config, audioUrl, background, verses, timeline } = input;
+  const { config, background, verses, compiledTimeline } = input;
+  const timeline = compiledTimeline ?? input.timeline;
   const { onProgress, signal } = opts;
 
   const throwIfAborted = () => {
@@ -306,21 +355,14 @@ export async function exportVideoWebCodecs(
   throwIfAborted();
   onProgress({ stage: "preparing", progress: 0.4 });
 
-  // Decode + slice audio for the selected span.
-  const audioBuffer = await decodeAudio(audioUrl, signal);
+  // Decode + assemble audio for the selected span (including combined clips & fades).
+  const pcm = await prepareExportPcm(input, signal);
   throwIfAborted();
   onProgress({ stage: "preparing", progress: 0.8 });
 
-  const sampleRate = audioBuffer.sampleRate;
-  const numChannels = Math.min(2, audioBuffer.numberOfChannels);
-  const audioStartSec = timeline.audioStartMs / 1000;
-  const audioEndSec = timeline.audioEndMs / 1000;
-  const startSample = Math.max(0, Math.floor(audioStartSec * sampleRate));
-  const endSample = Math.min(
-    audioBuffer.length,
-    Math.ceil(audioEndSec * sampleRate),
-  );
-  const totalAudioFrames = Math.max(0, endSample - startSample);
+  const sampleRate = pcm.sampleRate;
+  const numChannels = pcm.numChannels;
+  const totalAudioFrames = pcm.totalFrames;
 
   // Probe AAC support (now that we know the real sample rate) before the
   // expensive video render, so a fallback doesn't waste a long render.
@@ -478,10 +520,17 @@ export async function exportVideoWebCodecs(
         });
       } else if (bgVideo && bgDuration > 0) {
         if (f - lastSeekFrame >= seekStep) {
-          await seekVideo(
-            bgVideo,
-            syncStartSec !== null ? Math.min(bgDuration, syncStartSec + sceneSec) : sceneSec % bgDuration,
-          );
+          let targetSec = sceneSec % bgDuration;
+          if (syncStartSec !== null && background) {
+            if (compiledTimeline) {
+              const pos = sourcePositionAtSceneMs(compiledTimeline, sceneSec * 1000);
+              const synced = pos ? syncedVideoTime(background, pos.sourceMs / 1000) : null;
+              targetSec = Math.min(bgDuration, synced ?? syncStartSec + sceneSec);
+            } else {
+              targetSec = Math.min(bgDuration, syncStartSec + sceneSec);
+            }
+          }
+          await seekVideo(bgVideo, targetSec);
           lastSeekFrame = f;
         }
         drawBackground(ctx, width, height, {
@@ -535,10 +584,7 @@ export async function exportVideoWebCodecs(
 
       // Feed planar f32 in ~0.1s blocks with monotonically increasing timestamps.
       const blockSize = Math.max(1024, Math.round(sampleRate / 10));
-      const channelData: Float32Array[] = [];
-      for (let c = 0; c < numChannels; c++) {
-        channelData.push(audioBuffer.getChannelData(c));
-      }
+      const channelData = pcm.channelData;
 
       let processed = 0;
       while (processed < totalAudioFrames) {
@@ -548,9 +594,7 @@ export async function exportVideoWebCodecs(
         const blockFrames = Math.min(blockSize, totalAudioFrames - processed);
         const planar = new Float32Array(blockFrames * numChannels);
         for (let c = 0; c < numChannels; c++) {
-          const src = channelData[c];
-          const base = startSample + processed;
-          planar.set(src.subarray(base, base + blockFrames), c * blockFrames);
+          planar.set(channelData[c].subarray(processed, processed + blockFrames), c * blockFrames);
         }
         const timestamp = Math.round((processed / sampleRate) * 1_000_000);
         const audioData = new AudioData({
@@ -627,7 +671,8 @@ export async function exportVideoWebCodecsWorker(
   input: ExportInput,
   opts: ExportOptions,
 ): Promise<Blob> {
-  const { config, audioUrl, background, verses, timeline } = input;
+  const { config, background, verses, compiledTimeline } = input;
+  const timeline = compiledTimeline ?? input.timeline;
   const { onProgress, signal } = opts;
 
   const throwIfAborted = () => {
@@ -686,11 +731,18 @@ export async function exportVideoWebCodecsWorker(
     const syncStartSec = background ? syncedVideoTime(background, timeline.audioStartMs / 1000) : null;
     if (background?.type === "video" && syncStartSec !== null) {
       // Synced to the recitation: stream one frame per output frame on demand.
+      const timestampAtFrame = compiledTimeline
+        ? (frameIdx: number) => {
+            const pos = sourcePositionAtSceneMs(compiledTimeline, (frameIdx / FPS) * 1000);
+            return pos ? (syncedVideoTime(background, pos.sourceMs / 1000) ?? 0) : 0;
+          }
+        : undefined;
       syncedFrames = await openSyncedFrames(resolveBackgroundUrl(background), {
         startSec: syncStartSec,
         fps: FPS,
         frameCount: totalFrames,
         maxEdge: BG_CACHE_MAX_EDGE,
+        timestampAtFrame,
         signal,
       });
     } else if (background && background.type === "video") {
@@ -836,17 +888,12 @@ export async function exportVideoWebCodecsWorker(
     throwIfAborted();
     onProgress({ stage: "preparing", progress: 0.6 });
 
-    // ── Audio decode + slice + AAC probe ────────────────────────────────────
-    const audioBuffer = await decodeAudio(audioUrl, signal);
+    // ── Audio decode + assemble + AAC probe ─────────────────────────────────
+    const pcm = await prepareExportPcm(input, signal);
     throwIfAborted();
-    const sampleRate = audioBuffer.sampleRate;
-    const numChannels = Math.min(2, audioBuffer.numberOfChannels);
-    const startSample = Math.max(0, Math.floor((timeline.audioStartMs / 1000) * sampleRate));
-    const endSample = Math.min(
-      audioBuffer.length,
-      Math.ceil((timeline.audioEndMs / 1000) * sampleRate),
-    );
-    const totalAudioFrames = Math.max(0, endSample - startSample);
+    const sampleRate = pcm.sampleRate;
+    const numChannels = pcm.numChannels;
+    const totalAudioFrames = pcm.totalFrames;
 
     let audioPayload: WorkerAudioPayload | null = null;
     if (totalAudioFrames > 0) {
@@ -864,14 +911,12 @@ export async function exportVideoWebCodecsWorker(
       }
       if (!aacOk) throw new WebCodecsUnsupportedError("No supported AAC encoder configuration");
 
-      const channelData: Float32Array[] = [];
-      for (let c = 0; c < numChannels; c++) {
-        // Copy the slice into its own buffer so it can be transferred.
-        channelData.push(
-          new Float32Array(audioBuffer.getChannelData(c).subarray(startSample, endSample)),
-        );
-      }
-      audioPayload = { sampleRate, numChannels, channelData, totalAudioFrames };
+      audioPayload = {
+        sampleRate,
+        numChannels,
+        channelData: pcm.channelData,
+        totalAudioFrames,
+      };
     }
     onProgress({ stage: "preparing", progress: 0.85 });
 

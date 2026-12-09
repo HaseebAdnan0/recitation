@@ -27,6 +27,11 @@ export interface Screen {
   endMs: number;
   arabic: string;
   translation?: string;
+  /** Optional segment metadata carried through for multi-clip timelines. */
+  surah?: number;
+  sourceId?: string;
+  segmentId?: string;
+  clipId?: string;
 }
 
 interface ScreenSource {
@@ -38,6 +43,10 @@ interface ScreenSource {
   /** Word range actually recited (trimmed passages). */
   fromWord?: number | null;
   toWord?: number | null;
+  surah?: number;
+  sourceId?: string;
+  segmentId?: string;
+  clipId?: string;
 }
 
 /** Stops that make a good place to change screens; لا never does. */
@@ -117,6 +126,12 @@ function wordSpanMs(
 
 function screensForAyah(source: ScreenSource): Screen[] {
   const { timing } = source;
+  const meta = {
+    ...(source.surah !== undefined ? { surah: source.surah } : {}),
+    ...(source.sourceId !== undefined ? { sourceId: source.sourceId } : {}),
+    ...(source.segmentId !== undefined ? { segmentId: source.segmentId } : {}),
+    ...(source.clipId !== undefined ? { clipId: source.clipId } : {}),
+  };
   const whole: Screen = {
     verseKey: timing.verseKey,
     number: timing.number,
@@ -124,6 +139,7 @@ function screensForAyah(source: ScreenSource): Screen[] {
     endMs: timing.endMs,
     arabic: source.arabic,
     translation: source.translation,
+    ...meta,
   };
   if (!source.words?.length) return [whole];
 
@@ -151,6 +167,7 @@ function screensForAyah(source: ScreenSource): Screen[] {
         .map((w) => w.textUthmani)
         .join(" "),
       translation: translations[i],
+      ...meta,
     };
   });
   // Screens tile the ayah's span with no gaps, so nothing flickers between them.
@@ -160,9 +177,17 @@ function screensForAyah(source: ScreenSource): Screen[] {
   return screens.map((s) => ({ ...s, startMs: Math.round(s.startMs), endMs: Math.round(s.endMs) }));
 }
 
-/** All screens for a passage, in recitation order. */
-export function buildScreens(sources: ScreenSource[]): Screen[] {
-  return [...sources]
-    .sort((a, b) => a.timing.startMs - b.timing.startMs)
-    .flatMap(screensForAyah);
+/**
+ * All screens for a passage. By default sorts by `startMs`; pass
+ * `preserveOrder: true` for editable/multi-clip timelines where the user
+ * controls segment ordering explicitly.
+ */
+export function buildScreens(
+  sources: ScreenSource[],
+  options?: { preserveOrder?: boolean },
+): Screen[] {
+  const ordered = options?.preserveOrder
+    ? sources
+    : [...sources].sort((a, b) => a.timing.startMs - b.timing.startMs);
+  return ordered.flatMap(screensForAyah);
 }

@@ -20,7 +20,15 @@ export interface SyncedFrames {
  */
 export async function openSyncedFrames(
   url: string,
-  options: { startSec: number; fps: number; frameCount: number; maxEdge: number; signal?: AbortSignal },
+  options: {
+    startSec: number;
+    fps: number;
+    frameCount: number;
+    maxEdge: number;
+    /** Optional per-frame source timestamp (seconds), for multi-clip timelines. */
+    timestampAtFrame?: (frameIndex: number) => number;
+    signal?: AbortSignal;
+  },
 ): Promise<SyncedFrames> {
   const { Input, ALL_FORMATS, BlobSource, CanvasSink } = await import("mediabunny");
   const blob = localMediaFor(url) ?? (await (await fetch(url, { signal: options.signal })).blob());
@@ -34,7 +42,9 @@ export async function openSyncedFrames(
   const sink = new CanvasSink(track, { width: size.width, height: size.height, fit: "fill" });
 
   function* timestamps() {
-    for (let i = 0; i < options.frameCount; i++) yield options.startSec + i / options.fps;
+    for (let i = 0; i < options.frameCount; i++) {
+      yield options.timestampAtFrame ? options.timestampAtFrame(i) : options.startSec + i / options.fps;
+    }
   }
   const frames = sink.canvasesAtTimestamps(timestamps());
 

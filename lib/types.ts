@@ -106,6 +106,74 @@ export type ExportResolution = "720p" | "1080p" | "1440p";
 
 export type TranslationFont = "sans" | "cinzel";
 
+/** Fade settings for one end (in or out) of the audio timeline. */
+export interface AudioFade {
+  /** Total fade length in ms (0 = no fade). */
+  durationMs: number;
+  /**
+   * How much of `durationMs` overlaps the recited audio (0..durationMs).
+   * The remainder (`durationMs - overlapMs`) sits in the audio before the
+   * recitation starts (fade-in) or after it ends (fade-out), padded with
+   * silence if that falls outside the recording.
+   */
+  overlapMs: number;
+}
+
+export interface AudioFadeConfig {
+  fadeIn: AudioFade;
+  fadeOut: AudioFade;
+}
+
+export type ArchiveMosque = "makkah" | "madinah";
+
+export interface ArchiveRecitationRef {
+  mosque: ArchiveMosque;
+  year: number;
+}
+
+/** One uncut audio/video recording loaded into the Studio. */
+export interface StudioSource {
+  id: string;
+  kind: "reciter" | "custom" | "archive";
+  /** Playable URL (local blob URL or CORS-clean proxied URL). */
+  url: string;
+  name: string;
+  reciterId?: number;
+  archiveCredit?: {
+    label: string;
+    url: string;
+    mosque: ArchiveMosque;
+    year: number;
+  };
+  /** Full source recording duration in ms, once metadata loads. */
+  durationMs?: number;
+  /** All known/detected ayah timings in the full original recording. */
+  availableTimings: VerseTiming[];
+}
+
+/**
+ * One editable ayah segment on the Studio timeline.
+ * Duplicate verse keys (repeats) and mixed sources (combined clips) are supported.
+ */
+export interface TimelineSegment {
+  id: string;
+  sourceId: string;
+  verseKey: string;
+  surah: number;
+  ayah: number;
+  /** Absolute start time inside `sourceId` (ms). */
+  startMs: number;
+  /** Absolute end time inside `sourceId` (ms). */
+  endMs: number;
+  /** Optional 1-based word trim inside this ayah. */
+  startWord?: number | null;
+  endWord?: number | null;
+  /** Optional per-word timings (absolute ms in `sourceId`). */
+  words?: WordSegment[];
+  /** Optional clip group ID so combined clips remain visually grouped and separated at cuts. */
+  clipId?: string;
+}
+
 export interface BackgroundAsset {
   id: string;
   source: "pexels" | "upload";
@@ -131,6 +199,8 @@ export interface BackgroundAsset {
 
 export interface StudioConfig {
   reciterId: number;
+  /** When set, streams Haramain Taraweeh for this mosque and Hijri year instead of a Quran.com reciter. */
+  archiveRecitation: ArchiveRecitationRef | null;
   aspectRatio: AspectRatio;
   /** Output resolution tier (applied on top of the aspect ratio at export). */
   resolution: ExportResolution;
@@ -145,6 +215,8 @@ export interface StudioConfig {
   /** Dark overlay opacity, 0‑1. */
   overlayOpacity: number;
   background: BackgroundAsset | null;
+  /** Audio fade-in and fade-out with adjustable pre-speech / overlap split. */
+  fades: AudioFadeConfig;
 }
 
 /** Where the recitation audio comes from. */

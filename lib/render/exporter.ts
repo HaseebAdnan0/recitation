@@ -37,7 +37,9 @@ import {
   exportVideoWebCodecsWorker,
   isWebCodecsExportSupported,
   isWorkerWebCodecsSupported,
+  prepareExportPcm,
 } from "@/lib/render/webcodecs-exporter";
+import { sourcePositionAtSceneMs } from "@/lib/render/audio-fades";
 import {
   CANVAS_UNAVAILABLE_MESSAGE,
   ExportAbortError,
@@ -140,7 +142,8 @@ async function exportVideoRealtime(
   input: ExportInput,
   opts: ExportOptions,
 ): Promise<Blob> {
-  const { config, audioUrl, background, verses, timeline } = input;
+  const { config, audioUrl, background, verses, compiledTimeline } = input;
+  const timeline = compiledTimeline ?? input.timeline;
   const { onProgress, signal } = opts;
 
   if (signal?.aborted) throw new ExportAbortError();
@@ -189,33 +192,54 @@ async function exportVideoRealtime(
   }
   onProgress({ stage: "preparing", progress: 0.5 });
 
-  // Audio element + WebAudio graph (audio captured into the stream only).
-  const audio = createAudioElement(audioUrl);
-  await waitForAudioReady(audio, signal);
-
-  const startSec = timeline.audioStartMs / 1000;
-  try {
-    audio.currentTime = startSec;
-  } catch {
-    /* seeking may settle asynchronously below */
-  }
-  // A synced background starts at the matching moment and plays alongside the
-  // realtime capture instead of looping.
-  const syncStartSec = background ? syncedVideoTime(background, startSec) : null;
-  if (bgVideo && syncStartSec !== null) {
-    bgVideo.loop = false;
-    bgVideo.currentTime = syncStartSec;
-  }
-
   const AudioCtor =
     window.AudioContext ||
     (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AudioCtor) throw new Error("This browser does not support Web Audio. Export in another browser.");
   const audioCtx = new AudioCtor();
-  const sourceNode = audioCtx.createMediaElementSource(audio);
   const destNode = audioCtx.createMediaStreamDestination();
-  // Route audio ONLY to the recording stream (do not connect to speakers).
-  sourceNode.connect(destNode);
+
+  // When a compiled multi-clip/faded timeline is provided, play the assembled
+  // AudioBuffer directly into the MediaStreamDestination so cuts + fades are exact.
+  let audio: HTMLAudioElement | null = null;
+  let bufferSource: AudioBufferSourceNode | null = null;
+  const startSec = timeline.audioStartMs / 1000;
+
+  if (compiledTimeline) {
+    const pcm = await prepareExportPcm(input, signal);
+    if (pcm.totalFrames > 0) {
+      const audioBuf = audioCtx.createBuffer(pcm.numChannels, pcm.totalFrames, pcm.sampleRate);
+      for (let c = 0; c < pcm.numChannels; c++) {
+        const ch = new Float32Array(pcm.channelData[c].length);
+        ch.set(pcm.channelData[c]);
+        audioBuf.copyToChannel(ch, c);
+      }
+      bufferSource = audioCtx.createBufferSource();
+      bufferSource.buffer = audioBuf;
+      bufferSource.connect(destNode);
+    }
+  } else {
+    audio = createAudioElement(audioUrl);
+    await waitForAudioReady(audio, signal);
+    try {
+      audio.currentTime = startSec;
+    } catch {
+      /* seeking may settle asynchronously below */
+    }
+    const sourceNode = audioCtx.createMediaElementSource(audio);
+    sourceNode.connect(destNode);
+  }
+
+  // A synced background starts at the matching moment and plays alongside the
+  // realtime capture instead of looping.
+  const firstPos = compiledTimeline ? sourcePositionAtSceneMs(compiledTimeline, 0) : null;
+  const syncStartSec = background
+    ? syncedVideoTime(background, firstPos ? firstPos.sourceMs / 1000 : startSec)
+    : null;
+  if (bgVideo && syncStartSec !== null) {
+    bgVideo.loop = false;
+    bgVideo.currentTime = syncStartSec;
+  }
 
   onProgress({ stage: "preparing", progress: 0.8 });
 
@@ -261,11 +285,18 @@ async function exportVideoRealtime(
       signal?.removeEventListener("abort", onAbort);
     };
 
+    let playbackStartCtxTime = 0;
+
     const finish = () => {
       stopped = true;
       cancelAnimationFrame(rafId);
-      audio.pause();
-      audio.removeEventListener("ended", onEnded);
+      audio?.pause();
+      audio?.removeEventListener("ended", onEnded);
+      try {
+        bufferSource?.stop();
+      } catch {
+        /* ignore */
+      }
       cleanupAbort();
       mixedStream.getTracks().forEach((t) => t.stop());
       bgVideo?.pause();
@@ -316,12 +347,16 @@ async function exportVideoRealtime(
       onProgress({ stage: "rendering", progress: 1 });
       stop();
     };
-    audio.addEventListener("ended", onEnded);
+    audio?.addEventListener("ended", onEnded);
+    if (bufferSource) bufferSource.onended = onEnded;
 
     const tick = () => {
       if (stopped) return;
-      const audioMs = audio.currentTime * 1000;
-      if (audioMs >= endMs || audio.ended) {
+      const audioMs = compiledTimeline
+        ? Math.max(0, (audioCtx.currentTime - playbackStartCtxTime) * 1000)
+        : (audio?.currentTime ?? 0) * 1000;
+      const ended = compiledTimeline ? audioMs >= endMs : audioMs >= endMs || Boolean(audio?.ended);
+      if (ended) {
         // Draw the final verse one last time, then stop.
         const lastIdx = activeIndexAt(timeline, endMs);
         const last = verses[lastIdx];
@@ -364,19 +399,24 @@ async function exportVideoRealtime(
       try {
         if (bgVideo) void bgVideo.play().catch(() => {});
         recorder.start();
-        const playPromise = audio.play();
-        if (playPromise) void playPromise.catch((err) => {
-          finish();
-          try {
-            if (recorder.state !== "inactive") recorder.stop();
-          } catch {
-            /* ignore */
-          }
-          settled = true;
-          reject(err instanceof Error ? err : new Error("The recitation audio stopped playing during export. Export the video again."));
-          return;
-        });
         if (audioCtx.state === "suspended") void audioCtx.resume().catch(() => {});
+        if (bufferSource) {
+          playbackStartCtxTime = audioCtx.currentTime;
+          bufferSource.start();
+        } else if (audio) {
+          const playPromise = audio.play();
+          if (playPromise) void playPromise.catch((err) => {
+            finish();
+            try {
+              if (recorder.state !== "inactive") recorder.stop();
+            } catch {
+              /* ignore */
+            }
+            settled = true;
+            reject(err instanceof Error ? err : new Error("The recitation audio stopped playing during export. Export the video again."));
+            return;
+          });
+        }
         rafId = requestAnimationFrame(tick);
       } catch (err) {
         finish();
