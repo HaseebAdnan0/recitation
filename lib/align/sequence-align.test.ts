@@ -101,6 +101,25 @@ describe("deriveVerseBoundaries", () => {
     { number: 3, verseKey: "1:3", arabic: "ٱلرَّحْمَٰنِ ٱلرَّحِيمِ" },
   ];
 
+  it("starts an ayah at its first word, not the pause the ASR stretched that word over", () => {
+    const goldWords = buildGoldWords(ayahs);
+    // Every word takes its letters' usual time, except ayah 2's first word, which the
+    // ASR stretched over a 3 s pause before the reciter actually said it.
+    let clock = 0;
+    const asrWords: AlignmentWord[] = goldWords.map((g, i) => {
+      const spokenMs = g.text.length * 100;
+      const stretched = i === 4;
+      const startMs = clock;
+      const endMs = startMs + (stretched ? 3000 : spokenMs);
+      clock = endMs + (stretched ? 3000 : 0);
+      return { text: g.text, startMs, endMs, confidence: 0.9 };
+    });
+    const pauseEndMs = asrWords[5].startMs;
+    const verses = deriveVerseBoundaries({ ayahs, asrWords });
+    expect(verses[1].startMs).toBeGreaterThan(pauseEndMs - 1500);
+    expect(verses[1].startMs).toBeLessThan(pauseEndMs);
+  });
+
   it("produces monotonic, non-overlapping per-ayah boundaries for a 3-ayah example", () => {
     // Build a clean ASR stream from the known words with synthetic timing.
     const goldWords = buildGoldWords(ayahs);

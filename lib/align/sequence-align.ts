@@ -56,6 +56,10 @@ const MIN_FUZZY_LENGTH = 3;
 const MAX_FUZZY_EDITS = 1;
 /** A gap this long inside an ayah's matched words may mean it matched a repeat. */
 const MAX_PAUSE_IN_AYAH_MS = 8000;
+/** A word this many times longer than its letters need has absorbed a pause. */
+const LONG_WORD_FACTOR = 3;
+/** Room left before the next word for a moved word, as a multiple of its usual length. */
+const SPOKEN_WORD_SLACK = 1.25;
 
 function editDistance(a: string, b: string): number {
   let previous = Array.from({ length: b.length + 1 }, (_, j) => j);
@@ -238,6 +242,7 @@ export function deriveVerseBoundaries(input: {
     });
   }
 
+  const msPerLetter = medianMsPerLetter(asrWords);
   for (let gi = 0; gi < gold.length; gi++) {
     const ayahNum = gold[gi].ayah;
     const asrIndex = matchByGold.get(gi);
@@ -246,8 +251,9 @@ export function deriveVerseBoundaries(input: {
     if (!word) continue;
     const raw = byAyah.get(ayahNum);
     if (!raw) continue;
-    if (raw.startMs === null || word.startMs < raw.startMs) {
-      raw.startMs = word.startMs;
+    const startMs = spokenStartMs(asrWords, asrIndex, msPerLetter);
+    if (raw.startMs === null || startMs < raw.startMs) {
+      raw.startMs = startMs;
     }
     if (raw.endMs === null || word.endMs > raw.endMs) {
       raw.endMs = word.endMs;
@@ -402,6 +408,27 @@ function missedEdgeWords(
     result.set(ayah, { leading, trailing: matched.length - 1 - matched.lastIndexOf(true) });
   }
   return result;
+}
+
+function medianMsPerLetter(words: AlignmentWord[]): number {
+  const rates = words
+    .map((w) => (w.endMs - w.startMs) / Math.max(1, normalizeArabic(w.text).length))
+    .sort((a, b) => a - b);
+  return rates.length ? rates[Math.floor(rates.length / 2)] : 0;
+}
+
+/**
+ * When the reciter pauses before an ayah, the ASR stretches the ayah's first
+ * word back over the pause (up to its 3 s cap), so the ayah would start in the
+ * silence or the previous recitation. A word far longer than its letters need
+ * is moved up against the word after it.
+ */
+function spokenStartMs(asrWords: AlignmentWord[], index: number, msPerLetter: number): number {
+  const word = asrWords[index];
+  const expectedMs = normalizeArabic(word.text).length * msPerLetter;
+  if (expectedMs <= 0 || word.endMs - word.startMs <= LONG_WORD_FACTOR * expectedMs) return word.startMs;
+  const anchorMs = asrWords[index + 1]?.startMs ?? word.endMs;
+  return Math.max(word.startMs, Math.round(anchorMs - expectedMs * SPOKEN_WORD_SLACK));
 }
 
 function medianWordMs(words: AlignmentWord[]): number {
