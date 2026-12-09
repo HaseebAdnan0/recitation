@@ -2,13 +2,14 @@
 // Browser-side media work for the clip finder, on mediabunny (WebCodecs).
 // Everything streams from the File, so hour-long videos are never fully
 // decoded into memory.
-//   - `extractSpeechAudio`  small mono audio track to send for transcription
+//   - `extractSpeechPieces` small mono audio pieces to send for transcription
 //   - `analyseRecitation`   loudness + pitch features for clip scoring
 //   - `downloadRecitation`  a reciter's recording already on the platform
 //   - `cutClipAudio`        one clip's audio as WAV, for the Studio
 // ─────────────────────────────────────────────────────────────────────────
 
 import { FeatureExtractor, type FeatureTrack } from "@/lib/clips/features";
+import { pieceSpans } from "@/lib/align/pieces";
 
 /** Width of the still used as the clip background's thumbnail. */
 const POSTER_WIDTH = 320;
@@ -41,6 +42,7 @@ async function convert(
   file: Blob,
   format: "ogg" | "wav",
   audio: { sampleRate?: number; bitrate?: number },
+  span: { startMs: number; endMs: number },
   onProgress?: Progress,
 ): Promise<Blob> {
   const mb = await import("mediabunny");
@@ -58,6 +60,7 @@ async function convert(
       codec: format === "ogg" ? "opus" : "pcm-s16",
       ...audio,
     },
+    trim: { start: span.startMs / 1000, end: span.endMs / 1000 },
   });
   if (!conversion.isValid) throw new Error("This file has no readable audio track. Choose another file.");
   const report = throttled(onProgress);
@@ -86,14 +89,32 @@ export async function downloadRecitation(url: string, name: string, onProgress?:
   return new File(parts, name, { type });
 }
 
-/** A compact mono audio track from any audio or video file. */
-export async function extractSpeechAudio(file: Blob, onProgress?: Progress): Promise<File> {
+export interface SpeechPiece {
+  audio: File;
+  /** Where the piece starts in the recording. */
+  offsetMs: number;
+}
+
+/**
+ * Compact mono audio from any audio or video file, cut into overlapping
+ * pieces of `PIECE_MS` so each transcription request stays small and fast.
+ */
+export async function extractSpeechPieces(file: Blob, onProgress?: Progress): Promise<SpeechPiece[]> {
   const { canEncodeAudio } = await import("mediabunny");
-  const blob = (await canEncodeAudio("opus"))
-    ? await convert(file, "ogg", { bitrate: SPEECH_BITRATE }, onProgress)
-    : await convert(file, "wav", { sampleRate: FALLBACK_WAV_RATE }, onProgress);
-  const extension = blob.type === "audio/ogg" ? "ogg" : "wav";
-  return new File([blob], `recitation.${extension}`, { type: blob.type });
+  const input = await openInput(file);
+  const durationMs = (await input.computeDuration().finally(() => input.dispose())) * 1000;
+  const opus = await canEncodeAudio("opus");
+  const spans = pieceSpans(durationMs);
+  const pieces: SpeechPiece[] = [];
+  for (const [i, span] of spans.entries()) {
+    const report = onProgress && ((fraction: number) => onProgress((i + fraction) / spans.length));
+    const blob = opus
+      ? await convert(file, "ogg", { bitrate: SPEECH_BITRATE }, span, report)
+      : await convert(file, "wav", { sampleRate: FALLBACK_WAV_RATE }, span, report);
+    const extension = blob.type === "audio/ogg" ? "ogg" : "wav";
+    pieces.push({ audio: new File([blob], `recitation-${i + 1}.${extension}`, { type: blob.type }), offsetMs: span.startMs });
+  }
+  return pieces;
 }
 
 /** Loudness and pitch features for the whole recording, plus its length. */

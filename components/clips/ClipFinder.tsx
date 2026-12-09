@@ -6,7 +6,7 @@ import type { AlignmentResult, BackgroundAsset, RecitedPassage, SurahMeta } from
 import type { FeatureTrack } from "@/lib/clips/features";
 import { findClips, type Clip, type ClipLength } from "@/lib/clips/score";
 import { spanAllowed, type RangeMode, type TimeRange } from "@/lib/clips/ranges";
-import { analyseRecitation, cutClipAudio, downloadRecitation, extractSpeechAudio, videoPoster } from "@/lib/clips/media";
+import { analyseRecitation, cutClipAudio, downloadRecitation, extractSpeechPieces, videoPoster, type SpeechPiece } from "@/lib/clips/media";
 import { proxied } from "@/lib/proxy-hosts";
 import { registerLocalMedia } from "@/lib/render/media";
 import { clipTimings } from "@/lib/render/timing";
@@ -64,9 +64,12 @@ interface Analysis {
   unavailable?: string;
 }
 
-async function requestAlignment(audio: File, manual: { surah: number; from: number; to: number } | null) {
+async function requestAlignment(pieces: SpeechPiece[], manual: { surah: number; from: number; to: number } | null) {
   const body = new FormData();
-  body.set("audio", audio);
+  for (const piece of pieces) {
+    body.append("audio", piece.audio);
+    body.append("offsetMs", String(piece.offsetMs));
+  }
   if (manual) {
     body.set("surah", String(manual.surah));
     body.set("from", String(manual.from));
@@ -227,10 +230,10 @@ export function ClipFinder() {
   /** Match an uploaded recording to its ayahs, and listen to it. */
   async function analyseUpload(upload: File): Promise<Analysis> {
     const manual = chosenSurah ? { surah: chosenSurah.number, from, to } : null;
-    const alignment = extractSpeechAudio(upload, (p) => setProgress((s) => ({ ...s, extract: p }))).then(
-      (speech) => {
+    const alignment = extractSpeechPieces(upload, (p) => setProgress((s) => ({ ...s, extract: p }))).then(
+      (pieces) => {
         setProgress((s) => ({ ...s, extract: 1 }));
-        return requestAlignment(speech, manual);
+        return requestAlignment(pieces, manual);
       },
     );
     const features = analyseRecitation(upload, (p) => setProgress((s) => ({ ...s, analyse: p })));

@@ -19,6 +19,7 @@ import { useSurahWords } from "@/hooks/useSurahWords";
 import { reviewPassage } from "@/lib/quran/waqf";
 import { useSession } from "@/components/auth/SessionProvider";
 import { BRAND_NAME } from "@/lib/brand";
+import { extractSpeechPieces } from "@/lib/clips/media";
 
 type PublishStatus = "idle" | "uploading" | "saving" | "done" | "error";
 
@@ -276,7 +277,10 @@ export function ImportRecitationCard() {
       setDurationMs(detectedMs);
 
       const body = new FormData();
-      body.set("audio", file);
+      for (const piece of await extractSpeechPieces(file)) {
+        body.append("audio", piece.audio);
+        body.append("offsetMs", String(piece.offsetMs));
+      }
       body.set("surah", String(surahNumber));
       body.set("from", String(clampedFrom));
       body.set("to", String(clampedTo));
