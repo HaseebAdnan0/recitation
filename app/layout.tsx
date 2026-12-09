@@ -17,13 +17,13 @@ const geist = Geist({
 // origin (e.g. https://ayahtv.com); falls back to localhost for dev.
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
-const title = `${BRAND_NAME} — Quran recitation videos`;
+const title = `${BRAND_NAME}: Quran recitation videos`;
 const description =
-  "Browse the Qur'an, pick a reciter or import your own recitation, and generate beautiful translated recitation videos.";
+  "Pick a surah and a reciter, or upload your own recitation, and export a video with the Arabic text and translation of each ayah.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: { default: title, template: `%s — ${BRAND_NAME}` },
+  title: { default: title, template: `%s | ${BRAND_NAME}` },
   description,
   openGraph: {
     title,

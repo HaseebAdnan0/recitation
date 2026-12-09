@@ -34,10 +34,13 @@ export function Slider({
   return (
     <div className="space-y-2">
       {label && (
-        <Eyebrow>
+        <Eyebrow className="flex justify-between">
           {label}
           {suffix !== undefined && (
-            <span className="text-muted"> — {value}{suffix}</span>
+            <span className="tabular-nums text-faint">
+              {value}
+              {suffix}
+            </span>
           )}
         </Eyebrow>
       )}
