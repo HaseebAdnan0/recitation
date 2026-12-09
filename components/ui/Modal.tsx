@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef } from "react";
+import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 
 export function Modal({
@@ -82,7 +83,9 @@ export function Modal({
 
   if (!open) return null;
 
-  return (
+  // Portal to <body>: an ancestor with backdrop-filter or transform (the site
+  // header) becomes the containing block for `fixed`, pinning the modal inside it.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div
         className="absolute inset-0 bg-black/70 backdrop-blur-sm"
@@ -117,7 +120,8 @@ export function Modal({
         )}
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
