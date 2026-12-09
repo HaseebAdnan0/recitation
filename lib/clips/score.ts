@@ -48,8 +48,6 @@ export interface Clip {
   passage: PassageRange;
   /** 0..1, relative to the other candidates in this recording. */
   score: number;
-  /** Measures this clip stands out on, strongest first. */
-  highlights: Measure[];
   start: CutVerdict;
   end: CutVerdict;
 }
@@ -63,8 +61,6 @@ const WEIGHTS: Record<Measure, number> = {
 };
 /** Score taken off for each clip edge that is allowed but not ideal. */
 const SOFT_EDGE_PENALTY = 0.08;
-/** A measure counts as a highlight when it beats this share of candidates. */
-const HIGHLIGHT_PERCENTILE = 0.75;
 /** Candidates measured per recording; hours of audio would otherwise yield tens of thousands. */
 const MAX_CANDIDATES = 1500;
 /** Two clips may share at most this fraction of the shorter one. */
@@ -74,14 +70,6 @@ const SUSTAIN_MIN_SEC = 0.6;
 const SUSTAIN_MAX_SEMITONES = 0.6;
 /** Pitch jumps larger than this are octave errors or new notes, not wobble. */
 const QUAVER_MAX_STEP = 1.5;
-
-export const MEASURE_LABEL: Record<Measure, string> = {
-  swell: "Rising intensity",
-  range: "Wide melodic range",
-  sustain: "Long sustained notes",
-  flow: "Unbroken flow",
-  quaver: "Emotional quaver",
-};
 
 /** Every gap between timed words, in recitation order, with its verdict. */
 export function buildCuts(verses: VerseTiming[], stops: AyahStops[]): Cut[] {
@@ -292,14 +280,18 @@ export function findClips(input: {
   track: FeatureTrack;
   length: ClipLength;
   count: number;
+  /** Parts of the recording clips may come from; all of it when omitted. */
+  allowed?: (span: { startMs: number; endMs: number }) => boolean;
 }): Clip[] {
-  const spans = input.passages.flatMap((passage, source) =>
-    enumerate(
-      { surah: passage.surah, source },
-      buildCuts(passage.verses, passage.stops),
-      input.length,
-    ),
-  );
+  const spans = input.passages
+    .flatMap((passage, source) =>
+      enumerate(
+        { surah: passage.surah, source },
+        buildCuts(passage.verses, passage.stops),
+        input.length,
+      ),
+    )
+    .filter((span) => input.allowed?.(span) ?? true);
   const candidates = thin(spans).map((span) => ({
     ...span,
     measures: measureWindow(input.track, span.startMs, span.endMs),
@@ -316,15 +308,12 @@ export function findClips(input: {
     const penalty =
       SOFT_EDGE_PENALTY *
       softEdges(candidate.startCut.verdict.severity, candidate.endCut.verdict.severity);
-    const highlights = (Object.keys(WEIGHTS) as Measure[])
-      .filter((measure) => rank[measure] >= HIGHLIGHT_PERCENTILE)
-      .sort((a, b) => rank[b] - rank[a]);
-    return { candidate, score: Math.max(0, weighted - penalty), highlights };
+    return { candidate, score: Math.max(0, weighted - penalty) };
   });
   scored.sort((a, b) => b.score - a.score);
 
   const picked: Clip[] = [];
-  for (const { candidate, score, highlights } of scored) {
+  for (const { candidate, score } of scored) {
     if (picked.length >= input.count) break;
     if (picked.some((clip) => overlapShare(clip, candidate) > MAX_OVERLAP)) continue;
     const stops = input.passages[candidate.source].stops;
@@ -335,7 +324,6 @@ export function findClips(input: {
       endMs: candidate.endMs,
       passage: toPassage(candidate, stops),
       score,
-      highlights,
       start: candidate.startCut.verdict,
       end: candidate.endCut.verdict,
     });
