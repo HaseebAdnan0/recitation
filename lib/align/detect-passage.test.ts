@@ -75,6 +75,15 @@ describe("findRecitedRuns", () => {
     expect(findRecitedRuns(spoken(words("hello world again and again")), index)).toEqual([]);
     expect(findRecitedRuns([], index)).toEqual([]);
   });
+
+  it("splits a large rewind within the same surah into two runs", () => {
+    const asr = words(`${FATIHAH} ${FATIHAH}`);
+    const runs = findRecitedRuns(spoken(asr), index);
+    expect(runs).toHaveLength(2);
+    expect(runs[0]).toMatchObject({ surah: 1, fromAyah: 2, toAyah: 6 });
+    expect(runs[1]).toMatchObject({ surah: 1, fromAyah: 2, toAyah: 6 });
+    expect(runs[1].wordStart).toBeGreaterThan(runs[0].wordEnd);
+  });
 });
 
 describe("findRecitedRuns with ayahs repeated in another surah", () => {

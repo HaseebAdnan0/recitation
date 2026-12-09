@@ -131,22 +131,32 @@ async function alignRun(
 }
 
 /**
- * Timings for ayahs chosen by hand. Ayah numbers repeat across surahs, so the
- * ayahs are numbered by position while they are timed as one sequence.
+ * Timings for ayahs chosen by hand. Ayah numbers repeat across surahs (and when
+ * the reciter repeats an ayah), so each ayah is numbered by its position while
+ * timed as one sequence, then mapped back to its original segment.
  */
 function timeSegments(
   segments: AyahSegment[],
   texts: AyahText[][],
   timeAyahs: (ayahs: AyahText[]) => VerseTiming[],
 ): RecitedPassage[] {
-  const timings = timeAyahs(texts.flat().map((ayah, i) => ({ ...ayah, number: i + 1 }))).map((t) => ({
-    ...t,
-    number: parseVerseKey(t.verseKey).ayah,
-  }));
-  let taken = 0;
+  const segmentOfPos = new Map<number, number>();
+  const flat: AyahText[] = [];
+  texts.forEach((group, segIdx) => {
+    for (const ayah of group) {
+      const pos = flat.length + 1;
+      segmentOfPos.set(pos, segIdx);
+      flat.push({ ...ayah, number: pos });
+    }
+  });
+  const bySegment: VerseTiming[][] = segments.map(() => []);
+  for (const t of timeAyahs(flat)) {
+    const segIdx = segmentOfPos.get(t.number) ?? 0;
+    bySegment[segIdx].push({ ...t, number: parseVerseKey(t.verseKey).ayah });
+  }
   return segments.map((segment, i) => ({
     ...segment,
-    verses: timings.slice(taken, (taken += texts[i].length)),
+    verses: bySegment[i],
   }));
 }
 

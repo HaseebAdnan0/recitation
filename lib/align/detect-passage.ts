@@ -29,6 +29,10 @@ const NGRAM = 3;
 const MAX_HITS_PER_NGRAM = 12;
 /** Matched ayahs further apart than this start a separate run. */
 const MAX_AYAH_GAP = 3;
+/** Rewinding at least this many ayahs in the same surah splits into a new run. */
+const REWIND_SPLIT_AYAHS = 4;
+/** Consecutive phrases agreeing on an earlier ayah before splitting a rewind. */
+const REWIND_AGREEMENT = 2;
 /** Of the next this-many located phrases... */
 const SWITCH_WINDOW = 4;
 /** ...at least this many must agree before the recording switches surah. */
@@ -257,6 +261,19 @@ function separateRuns(runs: RecitedRun[], words: AlignmentWord[]): void {
   }
 }
 
+/** True when a phrase jumps far backwards in the same surah and the next phrases confirm it. */
+function rewindConfirmed(
+  phrases: LocatedPhrase[],
+  from: number,
+  surah: number,
+  highestAyah: number,
+): boolean {
+  const ahead = phrases.slice(from, from + SWITCH_WINDOW).filter((p) => p.surah === surah);
+  if (ahead.length < REWIND_AGREEMENT) return false;
+  const rewound = ahead.filter((p) => Math.max(...p.ayahs) <= highestAyah - REWIND_SPLIT_AYAHS);
+  return rewound.length >= REWIND_AGREEMENT;
+}
+
 /**
  * Split a recording into the surah runs it recites, in order. Returns an
  * empty list when too little of it matches the Qur'an to say.
@@ -268,14 +285,28 @@ export function findRecitedRuns(words: AlignmentWord[], index: PassageIndex): Re
   );
   const groups: LocatedPhrase[][] = [];
   let current: LocatedPhrase[] = [];
+  let highestAyah = 0;
   phrases.forEach((phrase, i) => {
     const runSurah = current[0]?.surah;
     if (runSurah !== undefined && phrase.surah !== runSurah) {
       if (!switchConfirmed(phrases, i, phrase.surah)) return;
       groups.push(current);
       current = [];
+      highestAyah = 0;
+    } else if (
+      runSurah !== undefined &&
+      current.length >= MIN_RUN_PHRASES &&
+      Math.max(...phrase.ayahs) <= highestAyah - REWIND_SPLIT_AYAHS &&
+      rewindConfirmed(phrases, i, runSurah, highestAyah)
+    ) {
+      groups.push(current);
+      current = [];
+      highestAyah = 0;
     }
     current.push(phrase);
+    if (Math.max(...phrase.ayahs) - Math.min(...phrase.ayahs) <= 1) {
+      highestAyah = Math.max(highestAyah, Math.max(...phrase.ayahs));
+    }
   });
   if (current.length) groups.push(current);
 

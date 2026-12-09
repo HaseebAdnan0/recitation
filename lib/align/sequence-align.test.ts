@@ -287,5 +287,65 @@ describe("deriveVerseBoundaries", () => {
       const [first] = deriveVerseBoundaries({ ayahs: repeatAyahs, asrWords });
       expect(first.endMs).toBe(15000);
     });
+
+    it("captures a full repeated ayah as two chronological timings", () => {
+      const threeAyahs = [
+        { number: 1, verseKey: "9:1", arabic: "سمع بصر علم نور" },
+        { number: 2, verseKey: "9:2", arabic: "صبر شكر ذكر فكر" },
+        { number: 3, verseKey: "9:3", arabic: "هدى رحمة بركة" },
+      ];
+      const asrWords = heard(
+        [
+          "سمع", "بصر", "علم", "نور",
+          "صبر", "شكر", "ذكر", "فكر",
+          "صبر", "شكر", "ذكر", "فكر",
+          "هدى", "رحمه", "بركه",
+        ],
+        0,
+      );
+      const verses = deriveVerseBoundaries({ ayahs: threeAyahs, asrWords });
+      expect(verses.map((v) => v.verseKey)).toEqual(["9:1", "9:2", "9:2", "9:3"]);
+      expect(verses[0]).toMatchObject({ startMs: 0, endMs: 4000 });
+      expect(verses[1]).toMatchObject({ startMs: 4000, endMs: 8000 });
+      expect(verses[2]).toMatchObject({ startMs: 8000, endMs: 12000 });
+      expect(verses[3]).toMatchObject({ startMs: 12000, endMs: 15000 });
+      // Each rendition carries its own per-word timings inside its span.
+      expect(verses[1].words?.[0]).toEqual([1, 4000, 5000]);
+      expect(verses[2].words?.[0]).toEqual([1, 8000, 9000]);
+    });
+
+    it("captures an imam reciting 3 ayahs and rewinding back 3 ayahs", () => {
+      const fourAyahs = [
+        { number: 1, verseKey: "3:102", arabic: "كتب قرأ فهم درس" },
+        { number: 2, verseKey: "3:103", arabic: "سمع بصر علم نور" },
+        { number: 3, verseKey: "3:104", arabic: "صبر شكر ذكر فكر" },
+        { number: 4, verseKey: "3:105", arabic: "هدى رحمة بركة خير" },
+      ];
+      const asrWords = heard(
+        [
+          "كتب", "قرا", "فهم", "درس",
+          "سمع", "بصر", "علم", "نور",
+          "صبر", "شكر", "ذكر", "فكر",
+          // Imam rewinds back 3 ayahs to 3:102 and continues through 3:105
+          "كتب", "قرا", "فهم", "درس",
+          "سمع", "بصر", "علم", "نور",
+          "صبر", "شكر", "ذكر", "فكر",
+          "هدى", "رحمه", "بركه", "خير",
+        ],
+        0,
+      );
+      const verses = deriveVerseBoundaries({ ayahs: fourAyahs, asrWords });
+      expect(verses.map((v) => v.verseKey)).toEqual([
+        "3:102", "3:103", "3:104",
+        "3:102", "3:103", "3:104",
+        "3:105",
+      ]);
+      for (let i = 1; i < verses.length; i++) {
+        expect(verses[i].startMs).toBeGreaterThanOrEqual(verses[i - 1].endMs);
+      }
+      expect(verses[2].endMs).toBe(12000);
+      expect(verses[3].startMs).toBe(12000);
+      expect(verses[6].endMs).toBe(28000);
+    });
   });
 });

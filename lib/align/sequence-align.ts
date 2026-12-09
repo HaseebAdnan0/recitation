@@ -47,6 +47,13 @@ const MATCH = 2;
 const NEAR_MATCH = 1;
 const MISMATCH = -1;
 const GAP = -1;
+/**
+ * Penalty to jump from the end of an ayah back to the start of the same or an
+ * earlier ayah. Large enough that partial repeats inside one ayah stay inside
+ * that ayah, small enough that repeating a full ayah (2+ words) or rewinding
+ * several ayahs wins over skipping the repeated ASR words.
+ */
+const REPEAT_JUMP_PENALTY = -5;
 
 /** Conjunctions the ASR often fuses onto, or drops from, the next word. */
 const CONJUNCTIONS = ["و", "ف"];
@@ -171,11 +178,274 @@ export function alignSequences(
   return result;
 }
 
+interface AlignedStep {
+  goldIndex: number;
+  asrIndex: number | null;
+  /** True when the aligner jumped back from an ayah end to restart an ayah. */
+  isRepeatStart?: boolean;
+}
+
+interface AyahOccurrence {
+  ayah: number;
+  verseKey: string;
+  /** Gold words belonging to this ayah. */
+  goldWords: GoldWord[];
+  /** For each local word index (0..goldWords.length - 1), matched ASR index or null. */
+  matchByWord: Map<number, number | null>;
+}
+
+/**
+ * Repeat-aware sequence alignment: like Needleman–Wunsch, plus a transition
+ * from any ayah's end back to the start of the same or an earlier ayah.
+ * Captures both single-ayah repeats (A1, A2, A2, A3) and multi-ayah rewinds
+ * (A1, A2, A3, A1, A2, A3, A4) in chronological recording order.
+ */
+export function alignSequenceWithRepeats(
+  asr: string[],
+  gold: GoldWord[],
+): AlignedStep[] {
+  const n = gold.length;
+  const m = asr.length;
+  if (n === 0) return [];
+  if (m === 0) {
+    return gold.map((_, goldIndex) => ({ goldIndex, asrIndex: null }));
+  }
+
+  // Locate each ayah's [start, end] span in `gold`.
+  const ayahSpans: Array<{ ayah: number; start: number; end: number }> = [];
+  for (let i = 0; i < n; i++) {
+    const last = ayahSpans[ayahSpans.length - 1];
+    if (last && last.ayah === gold[i].ayah) {
+      last.end = i;
+    } else {
+      ayahSpans.push({ ayah: gold[i].ayah, start: i, end: i });
+    }
+  }
+  const startToSpan = new Map<number, number>();
+  ayahSpans.forEach((span, idx) => startToSpan.set(span.start, idx));
+
+  const cols = n + 1;
+  // Flat typed arrays keep memory tiny and GC-free.
+  const score = new Int32Array((m + 1) * cols);
+  // 0 = diag, 1 = up (gold gap), 2 = left (asr gap), 3 = repeat jump
+  const move = new Uint8Array((m + 1) * cols);
+  const jumpFrom = new Int32Array((m + 1) * cols);
+
+  for (let i = 1; i <= n; i++) {
+    score[i] = i * GAP;
+    move[i] = 1;
+  }
+  for (let j = 1; j <= m; j++) {
+    score[j * cols] = j * GAP;
+    move[j * cols] = 2;
+  }
+
+  for (let j = 1; j <= m; j++) {
+    const row = j * cols;
+    const prevRow = (j - 1) * cols;
+    const asrTok = asr[j - 1];
+
+    // Precompute suffix maximum of previous-row scores at ayah ends so repeat
+    // jumps run in O(1) per ayah start instead of O(K).
+    const spanCount = ayahSpans.length;
+    const suffixBestScore = new Int32Array(spanCount);
+    const suffixBestEnd = new Int32Array(spanCount);
+    for (let s = spanCount - 1; s >= 0; s--) {
+      const endPos = ayahSpans[s].end + 1;
+      const val = score[prevRow + endPos];
+      if (s === spanCount - 1 || val >= suffixBestScore[s + 1]) {
+        suffixBestScore[s] = val;
+        suffixBestEnd[s] = endPos;
+      } else {
+        suffixBestScore[s] = suffixBestScore[s + 1];
+        suffixBestEnd[s] = suffixBestEnd[s + 1];
+      }
+    }
+
+    for (let i = 1; i <= n; i++) {
+      const tokScore = tokenScore(asrTok, gold[i - 1].text);
+      let best = score[prevRow + (i - 1)] + tokScore;
+      let bestMove = 0;
+      let bestJump = 0;
+
+      const up = score[row + (i - 1)] + GAP;
+      if (up > best) {
+        best = up;
+        bestMove = 1;
+      }
+      const left = score[prevRow + i] + GAP;
+      if (left > best) {
+        best = left;
+        bestMove = 2;
+      }
+
+      // Repeat jump: only into the first token of an ayah, from the end of the
+      // same or any later ayah in the previous ASR column.
+      const spanIdx = startToSpan.get(i - 1);
+      if (spanIdx !== undefined) {
+        const jumpScore = suffixBestScore[spanIdx] + REPEAT_JUMP_PENALTY + tokScore;
+        if (jumpScore > best) {
+          best = jumpScore;
+          bestMove = 3;
+          bestJump = suffixBestEnd[spanIdx];
+        }
+      }
+
+      score[row + i] = best;
+      move[row + i] = bestMove;
+      jumpFrom[row + i] = bestJump;
+    }
+  }
+
+  // Backtrack from (m, n).
+  const result: AlignedStep[] = [];
+  let j = m;
+  let i = n;
+  while (j > 0 || i > 0) {
+    const idx = j * cols + i;
+    const mv = move[idx];
+    if (mv === 3 && j > 0 && i > 0) {
+      const matched = tokenScore(asr[j - 1], gold[i - 1].text) > 0;
+      result.push({ goldIndex: i - 1, asrIndex: matched ? j - 1 : null, isRepeatStart: true });
+      i = jumpFrom[idx];
+      j--;
+    } else if (mv === 0 && j > 0 && i > 0) {
+      const matched = tokenScore(asr[j - 1], gold[i - 1].text) > 0;
+      result.push({ goldIndex: i - 1, asrIndex: matched ? j - 1 : null });
+      i--;
+      j--;
+    } else if (i > 0 && (j === 0 || mv === 1)) {
+      result.push({ goldIndex: i - 1, asrIndex: null });
+      i--;
+    } else {
+      j--;
+    }
+  }
+
+  result.reverse();
+  return result;
+}
+
+/**
+ * Group chronological aligned steps into per-ayah occurrences, splitting
+ * whenever the aligner moves to a different ayah or starts a repeated rendition.
+ */
+function buildOccurrences(
+  ayahs: { number: number; verseKey: string; arabic: string }[],
+  gold: GoldWord[],
+  steps: AlignedStep[],
+): AyahOccurrence[] {
+  const verseKeyByAyah = new Map(ayahs.map((a) => [a.number, a.verseKey]));
+  const wordsByAyah = new Map<number, GoldWord[]>();
+  for (const g of gold) {
+    const list = wordsByAyah.get(g.ayah) ?? [];
+    list.push(g);
+    wordsByAyah.set(g.ayah, list);
+  }
+
+  const occurrences: AyahOccurrence[] = [];
+  let current: AyahOccurrence | null = null;
+  let prevPosition = 0;
+
+  for (const step of steps) {
+    const g = gold[step.goldIndex];
+    const startsNew =
+      !current ||
+      current.ayah !== g.ayah ||
+      step.isRepeatStart ||
+      g.position <= prevPosition;
+    if (startsNew) {
+      const goldWords = wordsByAyah.get(g.ayah) ?? [];
+      current = {
+        ayah: g.ayah,
+        verseKey: verseKeyByAyah.get(g.ayah) ?? String(g.ayah),
+        goldWords,
+        matchByWord: new Map(),
+      };
+      occurrences.push(current);
+    }
+    const wordIdx = g.position - 1;
+    if (!current!.matchByWord.has(wordIdx) || step.asrIndex !== null) {
+      current!.matchByWord.set(wordIdx, step.asrIndex);
+    }
+    prevPosition = g.position;
+  }
+
+  // When consecutive occurrences are the same ayah and the earlier one only
+  // matched a partial opening (the reciter restarted partway through an ayah
+  // before finishing it), merge them into one occurrence instead of splitting.
+  const merged: AyahOccurrence[] = [];
+  for (const occ of occurrences) {
+    const prev = merged[merged.length - 1];
+    if (prev && prev.ayah === occ.ayah && !isCompleteRendition(prev)) {
+      for (const [wi, asrIdx] of occ.matchByWord) {
+        if (asrIdx !== null) {
+          const existing = prev.matchByWord.get(wi);
+          // Keep the earliest start for opening words, latest end for closing words.
+          if (existing === null || existing === undefined || wi > 0) {
+            prev.matchByWord.set(wi, asrIdx);
+          }
+        }
+      }
+      continue;
+    }
+    merged.push(occ);
+  }
+
+  // Drop spurious duplicate occurrences that matched fewer than 2 words (for
+  // multi-word ayahs), while always preserving at least one occurrence per ayah.
+  const countByAyah = new Map<number, number>();
+  for (const occ of merged) {
+    countByAyah.set(occ.ayah, (countByAyah.get(occ.ayah) ?? 0) + 1);
+  }
+  const kept: AyahOccurrence[] = [];
+  const remainingByAyah = new Map(countByAyah);
+  for (const occ of merged) {
+    const totalCount = countByAyah.get(occ.ayah) ?? 1;
+    if (totalCount === 1) {
+      kept.push(occ);
+      continue;
+    }
+    const matched = matchedWordCount(occ);
+    const minNeeded = Math.min(2, occ.goldWords.length);
+    const remaining = remainingByAyah.get(occ.ayah) ?? 1;
+    if (matched >= minNeeded || remaining <= 1) {
+      kept.push(occ);
+    } else {
+      remainingByAyah.set(occ.ayah, remaining - 1);
+    }
+  }
+  return kept;
+}
+
+function matchedWordCount(occ: AyahOccurrence): number {
+  let count = 0;
+  for (const v of occ.matchByWord.values()) {
+    if (v !== null) count++;
+  }
+  return count;
+}
+
+/** True when an occurrence covers enough of the ayah (including past its midpoint) to stand as a full rendition. */
+function isCompleteRendition(occ: AyahOccurrence): boolean {
+  const total = occ.goldWords.length;
+  if (total <= 2) return matchedWordCount(occ) >= total;
+  let matched = 0;
+  let lastMatched = -1;
+  for (let wi = 0; wi < total; wi++) {
+    if (occ.matchByWord.get(wi) != null) {
+      matched++;
+      lastMatched = wi;
+    }
+  }
+  return matched / total >= 0.6 && lastMatched >= Math.floor(total / 2);
+}
+
 /**
  * Derive per-ayah [startMs, endMs] from an alignment of ASR words to the known
- * ayah words. Robust to unmatched boundary words: missing starts snap to the
- * previous ayah's end (or are interpolated), and the whole sequence is forced
- * monotonic + non-overlapping.
+ * ayah words. Robust to unmatched boundary words and repeated ayahs/passages:
+ * repeated renditions become separate chronological VerseTiming entries, and
+ * the whole sequence is forced monotonic + non-overlapping.
  */
 export function deriveVerseBoundaries(input: {
   ayahs: { number: number; verseKey: string; arabic: string }[];
@@ -191,28 +461,20 @@ export function deriveVerseBoundaries(input: {
   if (ayahs.length === 0) return [];
 
   const gold = buildGoldWords(ayahs);
-  const goldTokens = gold.map((g) => g.text);
   const asrTokens = asrWords.map((w) => normalizeArabic(w.text));
 
-  const alignment = alignSequences(asrTokens, goldTokens);
-
-  // For each gold index, the matched ASR index (or null).
-  const matchByGold = new Map<number, number | null>();
-  for (const { goldIndex, asrIndex } of alignment) {
-    matchByGold.set(goldIndex, asrIndex);
-  }
-  dropMatchesFromOtherRenditions(gold, matchByGold, asrWords);
+  const steps = alignSequenceWithRepeats(asrTokens, gold);
+  const occurrences = buildOccurrences(ayahs, gold, steps);
+  dropMatchesFromOtherRenditions(occurrences, asrWords);
 
   // Overall span anchors (fall back to the ASR extent, then to 0).
   const asrStart = asrWords.length ? asrWords[0].startMs : 0;
   const asrEnd = asrWords.length ? asrWords[asrWords.length - 1].endMs : 0;
 
   // ── Degenerate case: a non-empty transcript whose words match NO gold word. ──
-  // Every raw start/end would stay null, and the fill/monotonic passes would
-  // collapse the result (ayah 1 spans the whole clip, the rest become 1ms
-  // slivers). Detect "zero matched golds" and instead evenly space the ayahs
-  // across the ASR extent — the same formula as the mock/even path.
-  const anyMatched = Array.from(matchByGold.values()).some((v) => v !== null);
+  const anyMatched = occurrences.some((occ) =>
+    Array.from(occ.matchByWord.values()).some((v) => v !== null),
+  );
   if (asrWords.length > 0 && !anyMatched) {
     warnings?.push("The speech did not line up with the ayah text, so the timings are estimates. Review them.");
     const span = asrEnd - asrStart;
@@ -225,50 +487,33 @@ export function deriveVerseBoundaries(input: {
     }));
   }
 
-  // Collect first/last matched ASR times per ayah.
   interface Raw {
     number: number;
     verseKey: string;
     startMs: number | null;
     endMs: number | null;
   }
-  const byAyah = new Map<number, Raw>();
-  for (const a of ayahs) {
-    byAyah.set(a.number, {
-      number: a.number,
-      verseKey: a.verseKey,
-      startMs: null,
-      endMs: null,
-    });
-  }
-
   const msPerLetter = medianMsPerLetter(asrWords);
-  for (let gi = 0; gi < gold.length; gi++) {
-    const ayahNum = gold[gi].ayah;
-    const asrIndex = matchByGold.get(gi);
-    if (asrIndex === null || asrIndex === undefined) continue;
-    const word = asrWords[asrIndex];
-    if (!word) continue;
-    const raw = byAyah.get(ayahNum);
-    if (!raw) continue;
-    const startMs = spokenStartMs(asrWords, asrIndex, msPerLetter);
-    if (raw.startMs === null || startMs < raw.startMs) {
-      raw.startMs = startMs;
+  const raws: Raw[] = occurrences.map((occ) => {
+    let startMs: number | null = null;
+    let endMs: number | null = null;
+    for (let wi = 0; wi < occ.goldWords.length; wi++) {
+      const asrIndex = occ.matchByWord.get(wi);
+      if (asrIndex === null || asrIndex === undefined) continue;
+      const word = asrWords[asrIndex];
+      if (!word) continue;
+      const spokenStart = spokenStartMs(asrWords, asrIndex, msPerLetter);
+      if (startMs === null || spokenStart < startMs) startMs = spokenStart;
+      if (endMs === null || word.endMs > endMs) endMs = word.endMs;
     }
-    if (raw.endMs === null || word.endMs > raw.endMs) {
-      raw.endMs = word.endMs;
-    }
-  }
+    return { number: occ.ayah, verseKey: occ.verseKey, startMs, endMs };
+  });
 
-  // Ordered raw timings (in ayah order as supplied).
-  const raws: Raw[] = ayahs.map((a) => byAyah.get(a.number)!);
-  stretchOverMissedEdgeWords(raws, gold, matchByGold, asrWords);
+  stretchOverMissedEdgeWords(raws, occurrences, asrWords);
 
   // ── Fill missing starts/ends by interpolation between known anchors. ──
-  // First pass: establish a start for every ayah.
   for (let i = 0; i < raws.length; i++) {
     if (raws[i].startMs !== null) continue;
-    // Find previous known end/start to snap to.
     let prevAnchor: number | null = null;
     for (let k = i - 1; k >= 0; k--) {
       if (raws[k].endMs !== null) {
@@ -280,7 +525,6 @@ export function deriveVerseBoundaries(input: {
         break;
       }
     }
-    // Find next known start to interpolate toward.
     let nextAnchor: number | null = null;
     let nextDist = 0;
     for (let k = i + 1; k < raws.length; k++) {
@@ -297,14 +541,12 @@ export function deriveVerseBoundaries(input: {
     const lo = prevAnchor ?? asrStart;
     const hi = nextAnchor ?? asrEnd;
     if (nextAnchor !== null && nextDist > 0 && hi > lo) {
-      // Interpolate the gap evenly across the unknown ayahs before nextAnchor.
       raws[i].startMs = Math.round(lo + (hi - lo) * (1 / (nextDist + 1)));
     } else {
       raws[i].startMs = lo;
     }
   }
 
-  // Second pass: establish an end for every ayah (default = next ayah's start).
   for (let i = 0; i < raws.length; i++) {
     if (raws[i].endMs !== null) continue;
     let nextStart: number | null = null;
@@ -324,7 +566,6 @@ export function deriveVerseBoundaries(input: {
     const r = raws[i];
     const start = Math.max(r.startMs!, cursor);
     let end = Math.max(r.endMs!, start + 1);
-    // Don't let this ayah swallow the next one's start if we know it.
     const nextStart =
       i + 1 < raws.length && raws[i + 1].startMs !== null
         ? raws[i + 1].startMs!
@@ -341,73 +582,57 @@ export function deriveVerseBoundaries(input: {
     cursor = end;
   }
 
-  return attachWordSegments(verses, gold, (goldIndex) => {
-    const asrIndex = matchByGold.get(goldIndex);
-    return asrIndex === null || asrIndex === undefined ? undefined : asrWords[asrIndex];
-  });
+  return attachOccurrenceWordSegments(verses, occurrences, asrWords);
 }
 
 /**
- * Keep each ayah's matches within one rendition. A long stretch between two
- * of its matched words, filled mostly with other ayahs' words, means part of
- * it matched a repeat of the passage: split there and unmatch every cluster
- * but the largest. A stretch of the ayah's own words is the reciter repeating
- * part of it, and stays inside it.
+ * Keep each ayah occurrence's matches within one rendition. A long stretch
+ * between two matched words, filled mostly with other ayahs' words, means part
+ * of it leaked into another passage: split there and keep the largest cluster.
+ * A stretch of the ayah's own words is the reciter repeating part of it, and
+ * stays inside it.
  */
 function dropMatchesFromOtherRenditions(
-  gold: GoldWord[],
-  matchByGold: Map<number, number | null>,
+  occurrences: AyahOccurrence[],
   asrWords: AlignmentWord[],
 ): void {
   const asrTokens = asrWords.map((w) => normalizeArabic(w.text));
-  const ayahTokens = new Map<number, string[]>();
-  for (const g of gold) ayahTokens.set(g.ayah, [...(ayahTokens.get(g.ayah) ?? []), g.text]);
-  const isOwnWord = (ayah: number, token: string) =>
-    ayahTokens.get(ayah)!.some((own) => tokenScore(token, own) > 0);
 
-  const clustersByAyah = new Map<number, number[][]>();
-  gold.forEach((g, goldIndex) => {
-    const asrIndex = matchByGold.get(goldIndex);
-    if (asrIndex == null) return;
-    const clusters = clustersByAyah.get(g.ayah) ?? [];
-    const current = clusters[clusters.length - 1];
-    if (!current) {
-      clustersByAyah.set(g.ayah, [[goldIndex]]);
-      return;
+  for (const occ of occurrences) {
+    const ownTexts = occ.goldWords.map((g) => g.text);
+    const isOwnWord = (token: string) => ownTexts.some((own) => tokenScore(token, own) > 0);
+    const clusters: number[][] = [];
+
+    for (let wi = 0; wi < occ.goldWords.length; wi++) {
+      const asrIndex = occ.matchByWord.get(wi);
+      if (asrIndex == null) continue;
+      const current = clusters[clusters.length - 1];
+      if (!current) {
+        clusters.push([wi]);
+        continue;
+      }
+      const previousAsr = occ.matchByWord.get(current[current.length - 1])!;
+      const pause = asrWords[asrIndex].startMs - asrWords[previousAsr].endMs;
+      const between = asrTokens.slice(previousAsr + 1, asrIndex);
+      const foreign = between.filter((token) => !isOwnWord(token)).length;
+      if (pause > MAX_PAUSE_IN_AYAH_MS && foreign * 2 > between.length) clusters.push([wi]);
+      else current.push(wi);
     }
-    const previousAsr = matchByGold.get(current[current.length - 1])!;
-    const pause = asrWords[asrIndex].startMs - asrWords[previousAsr].endMs;
-    const between = asrTokens.slice(previousAsr + 1, asrIndex);
-    const foreign = between.filter((token) => !isOwnWord(g.ayah, token)).length;
-    if (pause > MAX_PAUSE_IN_AYAH_MS && foreign * 2 > between.length) clusters.push([goldIndex]);
-    else current.push(goldIndex);
-  });
-  for (const clusters of clustersByAyah.values()) {
+
     if (clusters.length < 2) continue;
     const kept = clusters.reduce((best, c) => (c.length > best.length ? c : best));
     for (const cluster of clusters) {
-      if (cluster !== kept) cluster.forEach((goldIndex) => matchByGold.set(goldIndex, null));
+      if (cluster !== kept) cluster.forEach((wi) => occ.matchByWord.set(wi, null));
     }
   }
 }
 
-/** Unmatched words at the start and end of each ayah, keyed by ayah number. */
-function missedEdgeWords(
-  gold: GoldWord[],
-  matchByGold: Map<number, number | null>,
-): Map<number, { leading: number; trailing: number }> {
-  const byAyah = new Map<number, boolean[]>();
-  gold.forEach((g, goldIndex) => {
-    const matched = matchByGold.get(goldIndex) != null;
-    byAyah.set(g.ayah, [...(byAyah.get(g.ayah) ?? []), matched]);
-  });
-  const result = new Map<number, { leading: number; trailing: number }>();
-  for (const [ayah, matched] of byAyah) {
-    const leading = matched.indexOf(true);
-    if (leading === -1) continue;
-    result.set(ayah, { leading, trailing: matched.length - 1 - matched.lastIndexOf(true) });
-  }
-  return result;
+/** Unmatched words at the start and end of one occurrence. */
+function missedEdgeWordsFor(occ: AyahOccurrence): { leading: number; trailing: number } | null {
+  const matched = occ.goldWords.map((_, wi) => occ.matchByWord.get(wi) != null);
+  const leading = matched.indexOf(true);
+  if (leading === -1) return null;
+  return { leading, trailing: matched.length - 1 - matched.lastIndexOf(true) };
 }
 
 function medianMsPerLetter(words: AlignmentWord[]): number {
@@ -443,15 +668,13 @@ function medianWordMs(words: AlignmentWord[]): number {
  */
 function stretchOverMissedEdgeWords(
   raws: Array<{ number: number; startMs: number | null; endMs: number | null }>,
-  gold: GoldWord[],
-  matchByGold: Map<number, number | null>,
+  occurrences: AyahOccurrence[],
   asrWords: AlignmentWord[],
 ): void {
-  const missed = missedEdgeWords(gold, matchByGold);
   const wordMs = medianWordMs(asrWords);
   const original = raws.map((r) => ({ startMs: r.startMs, endMs: r.endMs }));
   raws.forEach((raw, i) => {
-    const edges = missed.get(raw.number);
+    const edges = missedEdgeWordsFor(occurrences[i]);
     if (!edges || raw.startMs === null || raw.endMs === null) return;
     const previousEnd = original[i - 1]?.endMs ?? null;
     const nextStart = original[i + 1]?.startMs ?? null;
@@ -466,6 +689,58 @@ function stretchOverMissedEdgeWords(
   });
 }
 
+function attachOccurrenceWordSegments(
+  verses: VerseTiming[],
+  occurrences: AyahOccurrence[],
+  asrWords: AlignmentWord[],
+): VerseTiming[] {
+  return verses.map((verse, idx) => {
+    const occ = occurrences[idx];
+    if (!occ || occ.goldWords.length === 0) return verse;
+    return attachWordsForOne(verse, occ.goldWords, (wi) => {
+      const asrIndex = occ.matchByWord.get(wi);
+      return asrIndex === null || asrIndex === undefined ? undefined : asrWords[asrIndex];
+    });
+  });
+}
+
+function attachWordsForOne(
+  verse: VerseTiming,
+  tokens: GoldWord[],
+  matchedWord: (wordIndex: number) => AlignmentWord | undefined,
+): VerseTiming {
+  const clampToVerse = (ms: number) => Math.min(Math.max(ms, verse.startMs), verse.endMs);
+  const spans: Array<{ startMs: number; endMs: number } | null> = tokens.map((_, wi) => {
+    const word = matchedWord(wi);
+    return word ? { startMs: clampToVerse(word.startMs), endMs: clampToVerse(word.endMs) } : null;
+  });
+
+  for (let i = 0; i < spans.length; ) {
+    if (spans[i]) {
+      i++;
+      continue;
+    }
+    let j = i;
+    while (j < spans.length && !spans[j]) j++;
+    const left = i > 0 ? spans[i - 1]!.endMs : verse.startMs;
+    const right = Math.max(left, j < spans.length ? spans[j]!.startMs : verse.endMs);
+    const step = (right - left) / (j - i);
+    for (let k = i; k < j; k++) {
+      spans[k] = { startMs: left + step * (k - i), endMs: left + step * (k - i + 1) };
+    }
+    i = j;
+  }
+
+  let previousStart = verse.startMs;
+  const words: WordSegment[] = tokens.map((g, index) => {
+    const startMs = Math.max(spans[index]!.startMs, previousStart);
+    const endMs = Math.max(spans[index]!.endMs, startMs + 1);
+    previousStart = startMs;
+    return [g.position, Math.round(startMs), Math.round(endMs)];
+  });
+  return { ...verse, words };
+}
+
 /**
  * Give every ayah per-word segments from the matched ASR words. Unmatched
  * words share the gap between their matched neighbours (or the ayah edges)
@@ -477,40 +752,14 @@ export function attachWordSegments(
   matchedWord: (goldIndex: number) => AlignmentWord | undefined,
 ): VerseTiming[] {
   return verses.map((verse) => {
-    const tokens = gold
+    const indexed = gold
       .map((g, goldIndex) => ({ g, goldIndex }))
       .filter(({ g }) => g.ayah === verse.number);
-    if (tokens.length === 0) return verse;
-
-    const clampToVerse = (ms: number) => Math.min(Math.max(ms, verse.startMs), verse.endMs);
-    const spans: Array<{ startMs: number; endMs: number } | null> = tokens.map(({ goldIndex }) => {
-      const word = matchedWord(goldIndex);
-      return word ? { startMs: clampToVerse(word.startMs), endMs: clampToVerse(word.endMs) } : null;
-    });
-
-    for (let i = 0; i < spans.length; ) {
-      if (spans[i]) {
-        i++;
-        continue;
-      }
-      let j = i;
-      while (j < spans.length && !spans[j]) j++;
-      const left = i > 0 ? spans[i - 1]!.endMs : verse.startMs;
-      const right = Math.max(left, j < spans.length ? spans[j]!.startMs : verse.endMs);
-      const step = (right - left) / (j - i);
-      for (let k = i; k < j; k++) {
-        spans[k] = { startMs: left + step * (k - i), endMs: left + step * (k - i + 1) };
-      }
-      i = j;
-    }
-
-    let previousStart = verse.startMs;
-    const words: WordSegment[] = tokens.map(({ g }, index) => {
-      const startMs = Math.max(spans[index]!.startMs, previousStart);
-      const endMs = Math.max(spans[index]!.endMs, startMs + 1);
-      previousStart = startMs;
-      return [g.position, Math.round(startMs), Math.round(endMs)];
-    });
-    return { ...verse, words };
+    if (indexed.length === 0) return verse;
+    return attachWordsForOne(
+      verse,
+      indexed.map(({ g }) => g),
+      (wi) => matchedWord(indexed[wi].goldIndex),
+    );
   });
 }

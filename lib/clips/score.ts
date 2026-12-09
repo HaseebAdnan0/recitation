@@ -74,7 +74,7 @@ const QUAVER_MAX_STEP = 1.5;
 /** Every gap between timed words, in recitation order, with its verdict. */
 export function buildCuts(verses: VerseTiming[], stops: AyahStops[]): Cut[] {
   const words = [...verses]
-    .sort((a, b) => a.number - b.number)
+    .sort((a, b) => a.startMs - b.startMs)
     .flatMap((verse) =>
       (verse.words ?? []).map(([position, startMs, endMs]) => ({
         ayah: verse.number,
