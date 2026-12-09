@@ -3,6 +3,9 @@
 import type { Ayah } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
+const ARABIC_DIGITS = new Intl.NumberFormat("ar-EG", { useGrouping: false });
+const RUNS_ON_NOTE = "Ends with a لا sign. The meaning runs on, so end clips elsewhere.";
+
 /** A single selectable ayah row: checkbox, number badge, Arabic, translation. */
 export function AyahRow({
   ayah,
@@ -13,6 +16,8 @@ export function AyahRow({
   selected: boolean;
   onToggle: () => void;
 }) {
+  const runsOn = ayah.words?.at(-1)?.stopMark === "la";
+
   return (
     <button
       type="button"
@@ -55,14 +60,17 @@ export function AyahRow({
           </span>
           <p className="arabic flex-1 text-right text-2xl leading-[2.1] text-fg sm:text-3xl">
             {ayah.arabic}
+            {/* A no-break space keeps the end marker on the line of the last word. */}
+            {" "}
+            <span
+              title={runsOn ? RUNS_ON_NOTE : undefined}
+              aria-label={runsOn ? `End of ayah ${ayah.number}. ${RUNS_ON_NOTE}` : `End of ayah ${ayah.number}`}
+              className={cn("whitespace-nowrap", runsOn ? "text-gold" : "text-faint")}
+            >
+              ﴿{ARABIC_DIGITS.format(ayah.number)}﴾
+            </span>
           </p>
         </div>
-        {ayah.words?.at(-1)?.stopMark === "la" && (
-          <p className="mt-2 pl-10 text-xs text-faint">
-            <span className="arabic text-sm text-gold">لا</span> Ends with a لا sign: its meaning
-            runs on, so avoid ending a clip here.
-          </p>
-        )}
         {ayah.translation && (
           <p className="mt-3 pl-10 text-sm leading-relaxed text-muted">
             {ayah.translation}
