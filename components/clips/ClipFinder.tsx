@@ -320,22 +320,39 @@ export function ClipFinder() {
     if (audio && playing && active?.key === key) audio.currentTime = (clip.startMs + positionMs) / 1000;
   }
 
-  // Checked every frame: `timeupdate` fires too rarely to stop at an exact time
-  // or move the seek slider smoothly.
+  // Checked every frame so playback stops on the clip's last word and the slider moves
+  // smoothly. Browsers pause animation frames in hidden tabs, so a timer and
+  // `timeupdate` also stop playback there.
   useEffect(() => {
-    if (!playing) return;
+    const audio = audioRef.current;
+    if (!playing || !audio) return;
     let frame = 0;
+    let timer = 0;
     const check = () => {
-      const audio = audioRef.current;
-      if (!audio) return;
       const reachedEnd = audio.currentTime >= stopAtRef.current;
       if (reachedEnd) audio.pause();
       const positionMs = Math.min(audio.currentTime, stopAtRef.current) * 1000 - startAtRef.current;
       setActive((current) => (current ? { ...current, positionMs } : current));
-      if (!reachedEnd) frame = requestAnimationFrame(check);
+      return reachedEnd;
     };
-    frame = requestAnimationFrame(check);
-    return () => cancelAnimationFrame(frame);
+    const onFrame = () => {
+      if (!check()) frame = requestAnimationFrame(onFrame);
+    };
+    const scheduleStop = () => {
+      window.clearTimeout(timer);
+      const remainingMs = ((stopAtRef.current - audio.currentTime) * 1000) / (audio.playbackRate || 1);
+      timer = window.setTimeout(check, Math.max(0, remainingMs));
+    };
+    frame = requestAnimationFrame(onFrame);
+    scheduleStop();
+    audio.addEventListener("timeupdate", check);
+    audio.addEventListener("seeked", scheduleStop);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+      audio.removeEventListener("timeupdate", check);
+      audio.removeEventListener("seeked", scheduleStop);
+    };
   }, [playing]);
 
   /** The uploaded video itself, playing in step with the clip, or null for audio files. */
