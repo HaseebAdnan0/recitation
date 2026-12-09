@@ -149,19 +149,19 @@ export function SurahView({ surahNumber }: { surahNumber: number }) {
         <div className="flex flex-wrap items-center gap-3">
           <Button
             variant={allSelected ? "emerald" : "secondary"}
-            size="sm"
+            size="md"
             onClick={handleSelectAll}
             disabled={loading || total === 0}
           >
             {allSelected ? "Clear all" : "Select all"}
           </Button>
-          <span className="text-xs text-muted">
+          <span className="text-sm text-muted">
             <span className="text-fg">{selectedCount}</span> {ayahCountLabel(selectedCount)} selected
           </span>
           <div className="ml-auto flex items-center gap-3">
             <div className="hidden items-center gap-2 sm:flex">
               <Eyebrow>Translation</Eyebrow>
-              <div className="w-56">
+              <div className="w-80">
                 <TranslationPicker
                   value={translationId}
                   onChange={handleTranslationChange}
@@ -171,7 +171,7 @@ export function SurahView({ surahNumber }: { surahNumber: number }) {
             </div>
             <Button
               variant="gold"
-              size="sm"
+              size="md"
               onClick={openStudio}
               disabled={selectedCount === 0}
             >

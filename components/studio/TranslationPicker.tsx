@@ -85,7 +85,7 @@ export function TranslationPicker({
       </button>
 
       {open && (
-        <div className="absolute z-30 mt-2 max-h-80 w-full overflow-hidden rounded-xl border border-border bg-bg-soft shadow-2xl">
+        <div className="absolute right-0 z-30 mt-2 max-h-80 w-full min-w-80 overflow-hidden rounded-xl border border-border bg-bg-soft shadow-2xl">
           <div className="border-b border-border p-2">
             <input
               autoFocus

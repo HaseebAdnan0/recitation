@@ -13,12 +13,12 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 
 const VARIANTS: Record<Variant, string> = {
   primary:
-    "bg-white text-black hover:bg-white/90 disabled:bg-white/40 disabled:text-black/50",
+    "bg-white text-black hover:bg-white/90 disabled:bg-surface-2 disabled:text-muted disabled:ring-1 disabled:ring-inset disabled:ring-border",
   secondary:
     "bg-surface-2 text-fg border border-border hover:border-border-strong hover:bg-white/5",
   ghost: "text-muted hover:text-fg hover:bg-white/5",
-  gold: "bg-gold/90 text-black hover:bg-gold disabled:bg-gold/30 disabled:text-black/40",
-  emerald: "bg-emerald text-black hover:bg-emerald/90 disabled:bg-emerald/30",
+  gold: "bg-gold text-black hover:bg-gold/90 disabled:bg-surface-2 disabled:text-muted disabled:ring-1 disabled:ring-inset disabled:ring-border",
+  emerald: "bg-emerald text-black hover:bg-emerald/90 disabled:bg-surface-2 disabled:text-muted disabled:ring-1 disabled:ring-inset disabled:ring-border",
   danger: "bg-red-500/90 text-white hover:bg-red-500",
 };
 
