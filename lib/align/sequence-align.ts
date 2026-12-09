@@ -210,7 +210,7 @@ export function deriveVerseBoundaries(input: {
   // across the ASR extent — the same formula as the mock/even path.
   const anyMatched = Array.from(matchByGold.values()).some((v) => v !== null);
   if (asrWords.length > 0 && !anyMatched) {
-    warnings?.push("Could not align speech to text — timings estimated");
+    warnings?.push("The speech did not line up with the ayah text, so the timings are estimates. Review them.");
     const span = asrEnd - asrStart;
     const share = span / ayahs.length;
     return ayahs.map((a, i) => ({

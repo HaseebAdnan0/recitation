@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import { BRAND_NAME } from "@/lib/brand";
 import { ClipFinder } from "@/components/clips/ClipFinder";
 
 export const metadata: Metadata = {
   title: "Clip finder",
   description:
-    "Upload a long recitation and get its most moving passages as ready-to-edit clips that start and end at sound stopping points.",
+    "Find complete passages in a long recitation. Each clip starts and ends at a proper stopping point and opens in the Studio.",
 };
 
 export default function ClipsPage() {
@@ -13,9 +14,9 @@ export default function ClipsPage() {
       <header className="space-y-2">
         <h1 className="font-display text-3xl text-fg">Clip finder</h1>
         <p className="max-w-2xl text-sm text-muted">
-          Upload a long recitation, or choose a reciter. We match it to the ayahs, listen for rising
-          intensity, wide melody, long sustained notes and unbroken flow, and suggest the strongest
-          passages as clips you can open straight in the Studio.
+          Upload a long recitation or choose a reciter. {BRAND_NAME} matches the audio to the ayahs and finds
+          complete passages, each a full thought from one proper stopping point to the next. Open any
+          passage in the Studio to make a video.
         </p>
       </header>
       <div className="mt-8">

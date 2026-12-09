@@ -52,12 +52,12 @@ export function SignInDialog({
       });
       if (!res.ok) {
         const data = (await res.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(data?.error ?? "Could not send the sign-in link.");
+        throw new Error(data?.error ?? "Sending the sign-in link failed. Try again.");
       }
       setStatus("sent");
     } catch (err) {
       setStatus("error");
-      setError(err instanceof Error ? err.message : "Something went wrong.");
+      setError(err instanceof Error ? err.message : "Sending the sign-in link failed. Try again.");
     }
   }
 
@@ -87,8 +87,8 @@ export function SignInDialog({
         ) : (
           <form onSubmit={submit} className="space-y-4">
             <p className="text-sm text-muted">
-              Enter your email and we&apos;ll send a one-time sign-in link. No
-              password needed.
+              Enter your email to get a one-time sign-in link. No password
+              needed.
             </p>
             {error && (
               <div className="rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-300">
@@ -116,7 +116,7 @@ export function SignInDialog({
                     <Spinner className="h-4 w-4" /> Sending…
                   </>
                 ) : (
-                  "Send link"
+                  "Send sign-in link"
                 )}
               </Button>
             </div>

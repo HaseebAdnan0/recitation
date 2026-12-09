@@ -52,7 +52,7 @@ const STEP_LABEL: Record<Step, string> = {
   download: "Downloading the recitation",
   extract: "Extracting the audio",
   transcribe: "Transcribing and matching ayahs",
-  analyse: "Listening for intensity, melody and flow",
+  analyse: "Analysing the audio",
 };
 
 interface Analysis {
@@ -75,7 +75,7 @@ async function requestAlignment(audio: File, manual: { surah: number; from: numb
   const res = await fetch("/api/align", { method: "POST", body });
   if (!res.ok) {
     const data = (await res.json().catch(() => null)) as { error?: string } | null;
-    throw new Error(data?.error ?? `Transcription failed (${res.status})`);
+    throw new Error(data?.error ?? `Transcription failed (error ${res.status}). Try again.`);
   }
   return (await res.json()) as AlignmentResult;
 }
@@ -237,7 +237,7 @@ export function ClipFinder() {
     const [aligned, { track }] = await Promise.all([alignment, features]);
     const passages =
       aligned.passages ?? (aligned.passage ? [{ ...aligned.passage, verses: aligned.verses }] : []);
-    if (passages.length === 0) throw new Error("The recitation could not be matched to a surah.");
+    if (passages.length === 0) throw new Error("No surah matches this recitation. Choose the surah and ayahs yourself, then try again.");
     return {
       passages,
       track,
@@ -281,7 +281,7 @@ export function ClipFinder() {
         source === "reciter" ? await analyseReciter(chosenSurah!) : await analyseUpload(file!),
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Analysis failed.");
+      setError(err instanceof Error ? err.message : "Analysis failed. Try again.");
     } finally {
       setWorking(false);
     }
@@ -381,7 +381,7 @@ export function ClipFinder() {
         ayahs: range(firstAyah, lastAyah),
         audio: { kind: "custom", url: URL.createObjectURL(audioBlob), name: `${surah.nameSimple} clip` },
         timings,
-        title: `${surah.nameSimple} ${firstAyah}–${lastAyah}`,
+        title: `${surah.nameSimple} ${firstAyah} to ${lastAyah}`,
         startWord: firstAyah === fromAyah ? startWord : undefined,
         endWord: lastAyah === toAyah ? endWord : undefined,
       });
@@ -391,7 +391,7 @@ export function ClipFinder() {
       }
       router.push("/studio");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not prepare this clip.");
+      setError(err instanceof Error ? err.message : "Preparing this clip failed. Try again.");
       setOpening(null);
     }
   }
@@ -522,12 +522,13 @@ export function ClipFinder() {
           <header className="space-y-1">
             <h2 className="font-display text-2xl text-fg">
               {analysis.passages
-                .map((p) => `${getSurah(p.surah)?.nameSimple ?? `Surah ${p.surah}`} ${p.fromAyah}–${p.toAyah}`)
-                .join(" · ")}
+                .map((p) => `${getSurah(p.surah)?.nameSimple ?? `Surah ${p.surah}`} ${p.fromAyah} to ${p.toAyah}`)
+                .join(", ")}
             </h2>
             <p className="text-xs text-faint">
-              Clips start and end only where a stop is sound: ayah ends without a لا sign, or a pause sign
-              mid-ayah (flagged). A clip never runs from one passage into the next.
+              Each clip is a full thought. Clips start and end only at proper stopping points: the end of an
+              ayah without a لا sign, or a pause sign inside an ayah (noted on the clip). A clip never runs
+              from one passage into the next.
             </p>
           </header>
 
@@ -545,7 +546,7 @@ export function ClipFinder() {
             </div>
           ) : clips.length === 0 ? (
             <p className="text-sm text-muted">
-              No clip of this length starts and ends at a sound stopping point. Try another length.
+              No clip of this length starts and ends at a proper stopping point. Choose another length.
             </p>
           ) : (
             <div className="grid items-start gap-4 md:grid-cols-2">

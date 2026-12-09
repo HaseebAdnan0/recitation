@@ -18,6 +18,7 @@ import { PassageWarnings } from "@/components/passage/PassageWarnings";
 import { useSurahWords } from "@/hooks/useSurahWords";
 import { reviewPassage } from "@/lib/quran/waqf";
 import { useSession } from "@/components/auth/SessionProvider";
+import { BRAND_NAME } from "@/lib/brand";
 
 type PublishStatus = "idle" | "uploading" | "saving" | "done" | "error";
 
@@ -67,19 +68,19 @@ interface ReviewAyah {
 const INTRO_STEPS = [
   {
     title: "Upload your audio",
-    text: "Choose an mp3 or any audio file of your own recitation.",
+    text: "Choose an MP3 or other audio file of your own recitation.",
   },
   {
     title: "Pick the passage",
-    text: "Select the surah and the range of verses you recited.",
+    text: "Select the surah and the range of ayahs you recited.",
   },
   {
-    title: "Auto-detect timing",
-    text: "We transcribe the audio and align it to the verse text.",
+    title: "Detect timestamps",
+    text: `${BRAND_NAME} transcribes the audio and lines up each ayah with the recording.`,
   },
   {
-    title: "Review & generate",
-    text: "Fine-tune the detected boundaries, then build your video.",
+    title: "Review and build",
+    text: "Adjust the detected boundaries, then build your video.",
   },
 ];
 
@@ -225,7 +226,7 @@ export function ImportRecitationCard() {
     const f = e.dataTransfer.files?.[0];
     if (!f) return null;
     if (!isAudioFile(f)) {
-      setError("That file isn't audio. Drop an MP3, M4A, WAV or similar.");
+      setError("This file is not audio. Drop an MP3, M4A, WAV or other audio file.");
       return null;
     }
     return f;
@@ -263,7 +264,7 @@ export function ImportRecitationCard() {
 
   async function runAlignment() {
     if (!file) {
-      setError("Please choose an audio file first.");
+      setError("Choose an audio file first.");
       return;
     }
     setError(null);
@@ -290,7 +291,7 @@ export function ImportRecitationCard() {
         const data = (await res.json().catch(() => null)) as
           | { error?: string }
           | null;
-        throw new Error(data?.error ?? `Alignment failed (${res.status})`);
+        throw new Error(data?.error ?? `Timestamp detection failed (error ${res.status}). Try again.`);
       }
       const data = (await res.json()) as AlignmentResult;
       const textMap = new Map<number, string>();
@@ -300,7 +301,7 @@ export function ImportRecitationCard() {
       setWarnings(data.warnings ?? []);
       setStep("review");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Alignment failed.");
+      setError(err instanceof Error ? err.message : "Timestamp detection failed. Try again.");
       setStep("config");
     }
   }
@@ -313,7 +314,7 @@ export function ImportRecitationCard() {
     if (!file || verses.length === 0) return;
     const publishTitle =
       title.trim() ||
-      `${surah?.nameSimple ?? `Surah ${surahNumber}`} ${clampedFrom}-${clampedTo}`;
+      `${surah?.nameSimple ?? `Surah ${surahNumber}`} ${clampedFrom} to ${clampedTo}`;
     setPublishStatus("uploading");
     setPublishError(null);
     try {
@@ -327,7 +328,7 @@ export function ImportRecitationCard() {
       });
       if (!presignRes.ok) {
         const data = (await presignRes.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(data?.error ?? "Could not start the upload.");
+        throw new Error(data?.error ?? "The upload failed to start. Try again.");
       }
       const { uploadId, key, putUrl } = (await presignRes.json()) as {
         uploadId: string;
@@ -341,7 +342,7 @@ export function ImportRecitationCard() {
         headers: { "Content-Type": contentType },
         body: file,
       });
-      if (!putRes.ok) throw new Error("Upload failed. Check your connection and retry.");
+      if (!putRes.ok) throw new Error("Upload failed. Check your connection and try again.");
 
       // 3. Save the recitation metadata.
       setPublishStatus("saving");
@@ -363,12 +364,12 @@ export function ImportRecitationCard() {
       });
       if (!saveRes.ok) {
         const data = (await saveRes.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(data?.error ?? "Could not save the recitation.");
+        throw new Error(data?.error ?? "Saving the recitation failed. Try again.");
       }
       setPublishStatus("done");
     } catch (err) {
       setPublishStatus("error");
-      setPublishError(err instanceof Error ? err.message : "Publishing failed.");
+      setPublishError(err instanceof Error ? err.message : "Publishing failed. Try again.");
     }
   }
 
@@ -413,11 +414,11 @@ export function ImportRecitationCard() {
 
   const modalTitle =
     step === "review"
-      ? "Mark verses"
+      ? "Mark ayahs"
       : step === "aligning"
         ? "Detecting timestamps"
         : step === "config"
-          ? "Configuration"
+          ? "Choose the passage"
           : "Import my recitation";
 
   return (
@@ -453,7 +454,7 @@ export function ImportRecitationCard() {
         <span className="max-w-xs text-sm text-muted">
           {dragTarget === "card"
             ? "Drop to import this audio"
-            : "Upload or drop your own audio and sync the verses"}
+            : "Upload or drop your own audio and sync the ayahs"}
         </span>
       </button>
 
@@ -463,8 +464,8 @@ export function ImportRecitationCard() {
           {step === "intro" && (
             <div className="space-y-5">
               <p className="text-sm text-muted">
-                Bring your own recitation and we&apos;ll line it up with the
-                verses automatically.
+                Import your own recitation. {BRAND_NAME} lines up the audio with the
+                ayahs for you.
               </p>
               <ol className="space-y-3">
                 {INTRO_STEPS.map((s, i) => (
@@ -566,8 +567,7 @@ export function ImportRecitationCard() {
                 >
                   {surahs.map((s) => (
                     <option key={s.number} value={s.number}>
-                      {s.number}. {s.nameSimple} — {s.nameArabic} (
-                      {s.versesCount} verses)
+                      {`${s.number}. ${s.nameSimple} ${s.nameArabic} (${s.versesCount} ayahs)`}
                     </option>
                   ))}
                 </select>
@@ -620,7 +620,7 @@ export function ImportRecitationCard() {
                   onClick={runAlignment}
                   disabled={!file}
                 >
-                  Auto-detect timestamps ({k} {k === 1 ? "verse" : "verses"})
+                  Detect timestamps ({k} {k === 1 ? "ayah" : "ayahs"})
                 </Button>
               </div>
             </div>
@@ -632,10 +632,10 @@ export function ImportRecitationCard() {
               <Spinner className="h-8 w-8 text-emerald" />
               <div className="space-y-1">
                 <div className="text-sm font-medium text-fg">
-                  Detecting verse timestamps…
+                  Detecting ayah timestamps…
                 </div>
                 <div className="text-sm text-muted">
-                  Transcribing and aligning your recitation. This can take a
+                  Transcribing and aligning your recitation. This takes a
                   moment.
                 </div>
               </div>
@@ -666,7 +666,7 @@ export function ImportRecitationCard() {
               {/* ── Share to community ── */}
               <div className="space-y-3 rounded-2xl border border-border bg-surface-2 p-4">
                 <div className="flex items-center justify-between">
-                  <Eyebrow>Share to Community</Eyebrow>
+                  <Eyebrow>Publish to community</Eyebrow>
                   <span className="text-[11px] text-faint">Public</span>
                 </div>
 
@@ -684,19 +684,19 @@ export function ImportRecitationCard() {
                         router.push("/community");
                       }}
                     >
-                      View in Community
+                      Open community page
                     </Button>
                   </div>
                 ) : !user ? (
                   <p className="text-xs text-muted">
-                    Sign in (top right) to publish this recitation to the public
-                    Community page, where others can play, upvote, and remix it.
+                    Sign in (top right) to publish this recitation on the public
+                    community page. Others then play, upvote and remix your recitation.
                   </p>
                 ) : (
                   <div className="space-y-3">
                     <p className="text-xs text-muted">
-                      Publish this recitation publicly so others can play, upvote,
-                      and open it in the Studio.
+                      Publish this recitation publicly. Others then play, upvote
+                      and open your recitation in the Studio.
                     </p>
                     {publishError && (
                       <div className="rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-300">
@@ -733,7 +733,7 @@ export function ImportRecitationCard() {
                           <Spinner className="h-4 w-4" /> Saving…
                         </>
                       ) : (
-                        "Publish to Community"
+                        "Publish to community"
                       )}
                     </Button>
                   </div>

@@ -33,7 +33,7 @@ export function SearchBar({
         type="search"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="Search a surah by name, number, or Arabic…"
+        placeholder="Search by name, number or Arabic name"
         aria-label="Search surahs"
         className={cn(
           "h-12 w-full rounded-2xl border border-border bg-surface pl-11 pr-4 text-sm text-fg",

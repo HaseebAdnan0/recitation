@@ -57,12 +57,12 @@ export function ReportDialog({
       });
       if (!res.ok) {
         const data = (await res.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(data?.error ?? "Could not submit the report.");
+        throw new Error(data?.error ?? "Submitting the report failed. Try again.");
       }
       setStatus("done");
     } catch (err) {
       setStatus("error");
-      setError(err instanceof Error ? err.message : "Something went wrong.");
+      setError(err instanceof Error ? err.message : "Submitting the report failed. Try again.");
     }
   }
 
@@ -71,7 +71,7 @@ export function ReportDialog({
       <div className="space-y-4 p-5">
         {status === "done" ? (
           <div className="space-y-3 text-center">
-            <p className="text-sm text-fg">Thanks. A moderator will review it.</p>
+            <p className="text-sm text-fg">Report submitted. A moderator will review the recitation.</p>
             <div className="flex justify-center">
               <Button variant="ghost" onClick={handleClose}>
                 Done
@@ -116,7 +116,7 @@ export function ReportDialog({
                 onChange={(e) => setDetails(e.target.value)}
                 maxLength={REPORT_DETAILS_MAX}
                 rows={3}
-                placeholder="Anything that helps us review this."
+                placeholder="Add details for the moderator."
                 className="w-full resize-none rounded-xl border border-border bg-surface px-3 py-2.5 text-sm text-fg outline-none transition-colors placeholder:text-faint focus:border-border-strong"
               />
             </div>

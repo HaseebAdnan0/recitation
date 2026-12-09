@@ -6,11 +6,10 @@ export default function NotFound() {
       <div className="space-y-2">
         <p className="label-eyebrow text-gold">404</p>
         <h1 className="font-display text-3xl italic text-fg">
-          This page doesn&apos;t exist
+          Page not found
         </h1>
         <p className="mx-auto max-w-md text-sm text-muted">
-          The page you&apos;re looking for couldn&apos;t be found. It may have
-          moved, or the link was mistyped.
+          No page exists at this address. Check the link for typos.
         </p>
       </div>
       <Link

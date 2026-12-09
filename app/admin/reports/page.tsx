@@ -12,8 +12,8 @@ export default function AdminReportsPage() {
       <header className="space-y-2">
         <h1 className="font-display text-3xl text-fg">Moderation</h1>
         <p className="text-sm text-muted">
-          Open reports from the community. Delete a recitation to take it down, or
-          dismiss a report if it&apos;s fine.
+          Open reports from the community. Delete a recitation to take the
+          recitation down, or dismiss a report when the recitation is fine.
         </p>
       </header>
       <div className="mt-8">

@@ -44,8 +44,8 @@ export async function sendMagicLink(to: string, url: string): Promise<void> {
     "",
     url,
     "",
-    "This link expires in 15 minutes and can be used once.",
-    "If you didn't request it, you can ignore this email.",
+    "This link expires in 15 minutes and works once.",
+    "If you did not request this link, ignore this email.",
   ].join("\n");
 
   const html = `
@@ -60,8 +60,8 @@ export async function sendMagicLink(to: string, url: string): Promise<void> {
         </a>
       </p>
       <p style="font-size:12px;line-height:1.6;color:#64748b;margin:0">
-        This link expires in 15 minutes and can be used once. If you didn't
-        request it, ignore this email.
+        This link expires in 15 minutes and works once. If you did not
+        request this link, ignore this email.
       </p>
     </div>`;
 

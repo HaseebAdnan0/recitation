@@ -188,7 +188,7 @@ export function CommunityBrowser() {
   }
 
   async function remove(item: CommunityRecitation) {
-    if (!window.confirm(`Delete "${item.title}"? This cannot be undone.`)) return;
+    if (!window.confirm(`Delete "${item.title}"? You will not be able to undo this.`)) return;
     const prev = items;
     setItems((cur) => cur.filter((r) => r.id !== item.id));
     try {
@@ -250,8 +250,8 @@ export function CommunityBrowser() {
         </div>
       ) : items.length === 0 ? (
         <div className="rounded-2xl border border-border bg-surface px-4 py-12 text-center text-sm text-muted">
-          No recitations yet. Import your own and publish it to start the
-          community.
+          No recitations yet. Import your own recitation and publish to start
+          the community.
         </div>
       ) : (
         <>
@@ -326,7 +326,7 @@ function RecitationCard({
   const rangeLabel =
     item.ayahStart === item.ayahEnd
       ? `Ayah ${item.ayahStart}`
-      : `Ayah ${item.ayahStart}–${item.ayahEnd}`;
+      : `Ayahs ${item.ayahStart} to ${item.ayahEnd}`;
 
   return (
     <li className="flex flex-col gap-3 rounded-2xl border border-border bg-surface-2 p-4">
@@ -352,11 +352,11 @@ function RecitationCard({
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-medium text-fg">{item.title}</div>
           <div className="mt-0.5 truncate text-xs text-muted">
-            {surahLabel} · {rangeLabel}
-            {item.durationMs ? ` · ${formatDuration(item.durationMs)}` : ""}
+            {surahLabel}, {rangeLabel}
+            {item.durationMs ? `, ${formatDuration(item.durationMs)}` : ""}
           </div>
           <div className="mt-0.5 truncate text-xs text-faint">
-            {item.reciterName ? `${item.reciterName} · ` : ""}
+            {item.reciterName ? `${item.reciterName}, ` : ""}
             {item.isAnonymous ? "Anonymous" : item.authorName}
           </div>
         </div>

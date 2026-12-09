@@ -24,6 +24,10 @@ function placeLabel(place: "makkah" | "madinah"): string {
   return place === "makkah" ? "Meccan" : "Medinan";
 }
 
+function ayahCountLabel(count: number): string {
+  return count === 1 ? "ayah" : "ayahs";
+}
+
 export function SurahView({ surahNumber }: { surahNumber: number }) {
   const router = useRouter();
   const surah = getSurah(surahNumber);
@@ -60,7 +64,7 @@ export function SurahView({ surahNumber }: { surahNumber: number }) {
         if (!cancelled) setAyahs(verses);
       })
       .catch(() => {
-        if (!cancelled) setError("We couldn't load this surah. Please try again.");
+        if (!cancelled) setError("The surah failed to load. Check your connection and retry.");
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -133,10 +137,10 @@ export function SurahView({ surahNumber }: { surahNumber: number }) {
         <div className="arabic text-5xl text-gold sm:text-6xl">{surah.nameArabic}</div>
         <h1 className="mt-4 font-display text-3xl text-fg sm:text-4xl">
           {surah.nameSimple}
-          <span className="ml-2 text-muted">— {surah.nameEnglish}</span>
+          <span className="ml-2 text-muted">({surah.nameEnglish})</span>
         </h1>
         <p className="mt-3 text-xs text-faint">
-          {surah.versesCount} verses · {placeLabel(surah.revelationPlace)}
+          {surah.versesCount} ayahs, {placeLabel(surah.revelationPlace)}
         </p>
       </header>
 
@@ -152,7 +156,7 @@ export function SurahView({ surahNumber }: { surahNumber: number }) {
             {allSelected ? "Clear all" : "Select all"}
           </Button>
           <span className="text-xs text-muted">
-            <span className="text-fg">{selectedCount}</span> verses selected
+            <span className="text-fg">{selectedCount}</span> {ayahCountLabel(selectedCount)} selected
           </span>
           <div className="ml-auto flex items-center gap-3">
             <div className="hidden items-center gap-2 sm:flex">
@@ -171,7 +175,7 @@ export function SurahView({ surahNumber }: { surahNumber: number }) {
               onClick={openStudio}
               disabled={selectedCount === 0}
             >
-              Studio
+              Open studio
             </Button>
           </div>
         </div>
@@ -257,10 +261,11 @@ export function SurahView({ surahNumber }: { surahNumber: number }) {
             )}
           >
             <span className="text-sm text-fg">
-              <span className="font-medium text-emerald">{selectedCount}</span> verses
+              <span className="font-medium text-emerald">{selectedCount}</span>{" "}
+              {ayahCountLabel(selectedCount)}
             </span>
             <span className="flex items-center gap-1.5 rounded-full bg-gold px-4 py-1.5 text-sm font-medium text-black">
-              Open Studio
+              Open studio
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M5 12h14M13 6l6 6-6 6" />
               </svg>

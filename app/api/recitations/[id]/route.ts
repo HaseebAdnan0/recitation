@@ -13,13 +13,13 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   if (!isDbConfigured()) {
-    return NextResponse.json({ error: "Not available." }, { status: 503 });
+    return NextResponse.json({ error: "The community is not set up on this server." }, { status: 503 });
   }
   const { id } = await params;
   const user = await getSessionUser();
   const detail = await getRecitationDetail(id, user?.id);
   if (!detail) {
-    return NextResponse.json({ error: "Not found." }, { status: 404 });
+    return NextResponse.json({ error: "Recitation not found." }, { status: 404 });
   }
   return NextResponse.json({ recitation: detail });
 }
@@ -30,19 +30,19 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> },
 ) {
   if (!isDbConfigured()) {
-    return NextResponse.json({ error: "Not available." }, { status: 503 });
+    return NextResponse.json({ error: "The community is not set up on this server." }, { status: 503 });
   }
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Sign in." }, { status: 401 });
+    return NextResponse.json({ error: "Sign in to delete a recitation." }, { status: 401 });
   }
   const { id } = await params;
   const outcome = await deleteRecitation(id, user);
   if (outcome.status === "notfound") {
-    return NextResponse.json({ error: "Not found." }, { status: 404 });
+    return NextResponse.json({ error: "Recitation not found." }, { status: 404 });
   }
   if (outcome.status === "forbidden") {
-    return NextResponse.json({ error: "Not allowed." }, { status: 403 });
+    return NextResponse.json({ error: "You do not own this recitation." }, { status: 403 });
   }
   // Best-effort cleanup of the audio object; the row is already gone.
   if (isR2Configured()) {

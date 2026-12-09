@@ -28,7 +28,7 @@ export async function openSyncedFrames(
   const track = await media.getPrimaryVideoTrack();
   if (!track || !(await track.canDecode())) {
     media.dispose();
-    throw new Error("The background video cannot be decoded in this browser.");
+    throw new Error("This browser does not decode the background video format. Pick another background.");
   }
   const size = fitWithin(await track.getDisplayWidth(), await track.getDisplayHeight(), options.maxEdge);
   const sink = new CanvasSink(track, { width: size.width, height: size.height, fit: "fill" });

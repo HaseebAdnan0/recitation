@@ -13,7 +13,7 @@ export async function GET() {
   }
   const user = await getSessionUser();
   if (!user || user.role !== "admin") {
-    return NextResponse.json({ error: "Not allowed." }, { status: 403 });
+    return NextResponse.json({ error: "This page is for administrators." }, { status: 403 });
   }
   const reports = await listOpenReports();
   return NextResponse.json({ reports });

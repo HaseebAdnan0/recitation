@@ -19,16 +19,15 @@ export default function Error({
   return (
     <div className="flex min-h-[60vh] flex-col items-center justify-center gap-6 px-6 text-center">
       <div className="space-y-2">
-        <p className="label-eyebrow text-gold">Something broke</p>
+        <p className="label-eyebrow text-gold">Error</p>
         <h1 className="font-display text-3xl italic text-fg">
-          We hit an unexpected error
+          The page failed to load
         </h1>
         <p className="mx-auto max-w-md text-sm text-muted">
-          The page failed to render. You can try again — if it keeps happening,
-          reload the app.
+          Select Try again. If the error repeats, reload the browser tab.
         </p>
         {error.digest && (
-          <p className="text-xs text-faint">Reference: {error.digest}</p>
+          <p className="text-xs text-faint">Error ID: {error.digest}</p>
         )}
       </div>
       <button

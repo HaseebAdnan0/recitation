@@ -149,7 +149,7 @@ export function BackgroundPanel({
               />
               <button
                 type="submit"
-                aria-label="Search"
+                aria-label="Search backgrounds"
                 className="absolute right-2 top-1/2 -translate-y-1/2 text-muted transition-colors hover:text-fg"
               >
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -163,7 +163,7 @@ export function BackgroundPanel({
           {/* Disabled provider note */}
           {disabled ? (
             <div className="rounded-xl border border-border bg-surface px-3 py-3 text-xs text-faint">
-              Add PEXELS_API_KEY to enable stock background results.
+              Add PEXELS_API_KEY to show stock backgrounds.
             </div>
           ) : loading ? (
             <div className="flex items-center justify-center py-10 text-muted">
@@ -183,7 +183,7 @@ export function BackgroundPanel({
                       key={`${r.source}-${r.id}`}
                       type="button"
                       onClick={() => onChange(r)}
-                      title={r.author ? `by ${r.author}` : undefined}
+                      title={r.author ? `By ${r.author}` : undefined}
                       className={cn(
                         "group relative aspect-square overflow-hidden rounded-xl border bg-surface-2 transition-all",
                         selected
@@ -310,7 +310,7 @@ function ImportTab({
           <path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
         </svg>
         <span className="text-sm text-fg">Upload an image or video</span>
-        <span className="text-xs text-faint">PNG, JPG, MP4 — used as your background</span>
+        <span className="text-xs text-faint">PNG, JPG or MP4 file for the background</span>
         <input
           type="file"
           accept="image/*,video/*"
@@ -331,10 +331,10 @@ function ImportTab({
           </div>
           <div className="min-w-0 flex-1">
             <div className="truncate text-xs text-fg">{value.id.replace(/^upload-/, "")}</div>
-            <div className="text-[10px] uppercase tracking-wider text-faint">{value.type}</div>
+            <div className="text-[10px] text-faint">{value.type === "video" ? "Video" : "Photo"}</div>
           </div>
           <Button variant="ghost" size="sm" onClick={onClear}>
-            Remove
+            Remove background
           </Button>
         </div>
       )}

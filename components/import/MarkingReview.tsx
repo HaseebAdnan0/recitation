@@ -123,12 +123,12 @@ export function MarkingReview({
       <div className="rounded-xl border border-border bg-surface p-3">
         <audio ref={audioRef} src={audioUrl} controls className="w-full" />
         <div className="mt-2 text-xs text-faint">
-          Playhead — {formatTimestamp(currentMs)}
+          Playhead: {formatTimestamp(currentMs)}
         </div>
       </div>
 
       <div className="space-y-2">
-        <Eyebrow>Review verse boundaries</Eyebrow>
+        <Eyebrow>Review ayah boundaries</Eyebrow>
         <ul className="space-y-2">
           {ayahs.map((a, i) => {
             const t = timings[i];
@@ -196,7 +196,7 @@ export function MarkingReview({
                         <button
                           type="button"
                           onClick={() => nudge(i, field, -NUDGE_MS)}
-                          aria-label={`Nudge ${field} earlier`}
+                          aria-label={`Move ${field === "startMs" ? "start" : "end"} earlier`}
                           className="flex h-7 w-7 items-center justify-center rounded-lg border border-border bg-surface-2 text-muted transition-colors hover:border-border-strong hover:text-fg"
                         >
                           −
@@ -204,7 +204,7 @@ export function MarkingReview({
                         <button
                           type="button"
                           onClick={() => nudge(i, field, NUDGE_MS)}
-                          aria-label={`Nudge ${field} later`}
+                          aria-label={`Move ${field === "startMs" ? "start" : "end"} later`}
                           className="flex h-7 w-7 items-center justify-center rounded-lg border border-border bg-surface-2 text-muted transition-colors hover:border-border-strong hover:text-fg"
                         >
                           +
@@ -228,8 +228,8 @@ export function MarkingReview({
           })}
         </ul>
         <p className="text-xs text-faint">
-          Use the −/+ buttons to nudge boundaries by {NUDGE_MS}ms, or play the
-          audio and tap “Set to playhead” to mark a verse start precisely.
+          Use the − and + buttons to move a boundary by {NUDGE_MS}ms, or play the
+          audio and tap &quot;Set to playhead&quot; to mark where an ayah starts.
         </p>
       </div>
     </div>

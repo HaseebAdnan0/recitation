@@ -51,7 +51,7 @@ export function loadBackgroundImage(url: string): Promise<HTMLImageElement> {
     img.crossOrigin = "anonymous";
     img.decoding = "async";
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error(`Failed to load background image: ${url}`));
+    img.onerror = () => reject(new Error("The background image failed to load. Pick another background and try again."));
     img.src = url;
   });
 }
@@ -79,7 +79,7 @@ export function createBackgroundVideo(url: string): Promise<HTMLVideoElement> {
     };
     const onError = () => {
       cleanup();
-      reject(new Error(`Failed to load background video: ${url}`));
+      reject(new Error("The background video failed to load. Pick another background and try again."));
     };
     const cleanup = () => {
       video.removeEventListener("canplay", onReady);

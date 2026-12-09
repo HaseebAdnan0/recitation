@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     email = String(body?.email ?? "").trim().toLowerCase();
   } catch {
-    return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+    return NextResponse.json({ error: "Invalid request. Reload the page and try again." }, { status: 400 });
   }
 
   if (!EMAIL_RE.test(email) || email.length > 255) {
@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     console.error("auth/request failed:", err);
     return NextResponse.json(
-      { error: "Could not send the sign-in email. Try again." },
+      { error: "Sending the sign-in email failed. Try again." },
       { status: 500 },
     );
   }

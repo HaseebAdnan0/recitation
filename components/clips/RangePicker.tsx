@@ -51,13 +51,13 @@ export function RangePicker({
                 valueMs={range.startMs}
                 onChange={(startMs) => update(index, { startMs })}
               />
-              –
+              to
               <TimestampInput
                 label="Part end"
                 valueMs={range.endMs}
                 onChange={(endMs) => update(index, { endMs })}
               />
-              {range.endMs <= range.startMs && <span className="text-red-300">End is before start</span>}
+              {range.endMs <= range.startMs && <span className="text-red-300">Set the end after the start</span>}
               <button
                 type="button"
                 onClick={() => onRangesChange(ranges.filter((_, i) => i !== index))}
@@ -71,7 +71,7 @@ export function RangePicker({
             </div>
           ))}
           <button type="button" onClick={add} className="text-xs text-emerald transition-colors hover:text-fg">
-            + Add a part
+            Add a part
           </button>
         </div>
       )}

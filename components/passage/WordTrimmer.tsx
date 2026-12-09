@@ -81,7 +81,7 @@ export function WordTrimmer({
         <>
           <p className="mt-2 text-xs text-faint">
             {edge === "start" ? "Tap the first word to recite." : "Tap the last word to recite."} Dots
-            show how sound that point is: green recommended, gold allowed, red avoid.
+            rate each stopping point: green recommended, gold allowed, red avoid.
           </p>
           <div dir="rtl" className="mt-3 flex flex-wrap gap-2">
             {words.map((word) => {

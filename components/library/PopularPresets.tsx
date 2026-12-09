@@ -55,7 +55,7 @@ export function PopularPresets() {
 
   return (
     <section className="space-y-4">
-      <Eyebrow>Popular Recitations</Eyebrow>
+      <Eyebrow>Popular recitations</Eyebrow>
       <div className="grid gap-4 sm:grid-cols-2">
         {cards.map(({ preset, surah, reciter }) => (
           <button
@@ -82,7 +82,7 @@ export function PopularPresets() {
               </div>
               <div className="mt-0.5 truncate text-xs text-muted">
                 {reciter?.name ?? "Recitation"}
-                {reciter?.style ? ` · ${reciter.style}` : ""}
+                {reciter?.style ? `, ${reciter.style}` : ""}
               </div>
             </div>
           </button>

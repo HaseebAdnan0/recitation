@@ -29,6 +29,7 @@ import {
   syncedVideoTime,
 } from "@/lib/render/media";
 import {
+  CANVAS_UNAVAILABLE_MESSAGE,
   ExportAbortError,
   WebCodecsUnsupportedError,
   fitWithin,
@@ -278,7 +279,7 @@ export async function exportVideoWebCodecs(
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext("2d", { alpha: false });
-  if (!ctx) throw new Error("Unable to acquire 2D canvas context");
+  if (!ctx) throw new Error(CANVAS_UNAVAILABLE_MESSAGE);
 
   // Background drawable (image or video).
   let drawable: CanvasImageSource | null = null;
@@ -381,7 +382,7 @@ export async function exportVideoWebCodecs(
   textCanvas.width = width;
   textCanvas.height = height;
   const tctx = textCanvas.getContext("2d");
-  if (!tctx) throw new Error("Unable to acquire 2D text canvas context");
+  if (!tctx) throw new Error(CANVAS_UNAVAILABLE_MESSAGE);
   let cachedTextIdx = -1;
   const ensureTextLayer = (idx: number) => {
     if (idx === cachedTextIdx) return;
@@ -403,7 +404,7 @@ export async function exportVideoWebCodecs(
     staticBg.width = width;
     staticBg.height = height;
     const sctx = staticBg.getContext("2d", { alpha: false });
-    if (!sctx) throw new Error("Unable to acquire 2D background canvas context");
+    if (!sctx) throw new Error(CANVAS_UNAVAILABLE_MESSAGE);
     drawBackground(sctx, width, height, {
       background: drawable,
       backgroundSize,

@@ -118,16 +118,16 @@ export async function POST(req: NextRequest) {
   const durationMs = Number(form.get("durationMs"));
   const apiKey = process.env.ASSEMBLYAI_API_KEY;
 
-  if (!(audio instanceof File)) return badRequest("Missing audio file");
+  if (!(audio instanceof File)) return badRequest("Add an audio file.");
   if (detect && !apiKey) {
-    return badRequest("Detecting the surah needs automatic transcription (ASSEMBLYAI_API_KEY).");
+    return badRequest("Detecting the surah needs automatic transcription. Set ASSEMBLYAI_API_KEY on the server, or choose the surah yourself.");
   }
   if (!detect) {
     if (!Number.isFinite(surah) || surah < 1 || surah > 114) {
-      return badRequest("Invalid surah");
+      return badRequest("Choose a surah from 1 to 114.");
     }
     if (!Number.isFinite(from) || !Number.isFinite(to) || from < 1 || to < from) {
-      return badRequest("Invalid ayah range");
+      return badRequest("Choose a valid ayah range.");
     }
   }
 
@@ -142,7 +142,7 @@ export async function POST(req: NextRequest) {
         const runs = findRecitedRuns(asrWords, await getPassageIndex());
         if (runs.length === 0) {
           return NextResponse.json(
-            { error: "Could not recognise the recitation. Choose the surah and ayahs manually." },
+            { error: "No surah matches this recitation. Choose the surah and ayahs yourself." },
             { status: 422 },
           );
         }
@@ -153,17 +153,17 @@ export async function POST(req: NextRequest) {
         passages = [await alignRun(whole, asrWords, warnings)];
       }
       const [primary] = passages;
-      if (primary.verses.length === 0) return badRequest("No ayahs in requested range");
+      if (primary.verses.length === 0) return badRequest("The chosen range has no ayahs. Choose another range.");
 
       const confidence = averageConfidence(asrWords);
       if (confidence !== null && confidence < 0.5) {
         warnings.push(
-          "Low transcription confidence — please review and adjust the detected timings before continuing.",
+          "Low transcription confidence. Review and adjust the detected timings before you continue.",
         );
       }
       if (asrWords.length === 0) {
         warnings.push(
-          "No speech was detected in the audio. Timings are estimated — please review them.",
+          "No speech found in the audio. The timings are estimates, so review each one.",
         );
       }
 
@@ -179,7 +179,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(result);
     } catch (err) {
       const message =
-        err instanceof Error ? err.message : "Auto-timestamping failed";
+        err instanceof Error ? `Transcription failed (${err.message}). Try again.` : "Transcription failed. Try again.";
       return NextResponse.json({ error: message }, { status: 502 });
     }
   }
@@ -188,9 +188,9 @@ export async function POST(req: NextRequest) {
   try {
     ayahs = await loadAyahs(surah, from, to);
   } catch {
-    return NextResponse.json({ error: "Failed to load surah text" }, { status: 502 });
+    return NextResponse.json({ error: "Loading the surah text failed. Try again." }, { status: 502 });
   }
-  if (ayahs.length === 0) return badRequest("No ayahs in requested range");
+  if (ayahs.length === 0) return badRequest("The chosen range has no ayahs. Choose another range.");
 
   // ── MOCK path (no API key): evenly space ayahs across durationMs. ──
   const total =
@@ -210,7 +210,7 @@ export async function POST(req: NextRequest) {
     passage: { surah, fromAyah: from, toAyah: to },
     provider: "mock",
     warnings: [
-      "Automatic transcription is not configured, so verse timings are evenly estimated. Please review and adjust each boundary before continuing.",
+      "Automatic transcription is not set up on this server, so the ayah timings are evenly spaced estimates. Review and adjust each boundary before you continue.",
     ],
   };
   return NextResponse.json(result);

@@ -60,7 +60,7 @@ export function ReportsAdmin() {
   }
 
   async function deleteRecitation(report: AdminReport) {
-    if (!window.confirm(`Delete "${report.title}" and remove it from the community?`)) {
+    if (!window.confirm(`Delete "${report.title}" and remove the recitation from the community?`)) {
       return;
     }
     setBusy(report.id);
@@ -151,9 +151,9 @@ export function ReportsAdmin() {
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-medium text-fg">{r.title}</div>
                 <div className="mt-0.5 truncate text-xs text-muted">
-                  {surahLabel} · Ayah {r.ayahStart}
-                  {r.ayahEnd !== r.ayahStart ? `–${r.ayahEnd}` : ""}
-                  {r.reciterName ? ` · ${r.reciterName}` : ""}
+                  {surahLabel}, {r.ayahEnd !== r.ayahStart ? "ayahs" : "ayah"} {r.ayahStart}
+                  {r.ayahEnd !== r.ayahStart ? ` to ${r.ayahEnd}` : ""}
+                  {r.reciterName ? `, ${r.reciterName}` : ""}
                 </div>
                 <div className="mt-0.5 truncate text-xs text-faint">
                   Owner: {r.ownerEmail}

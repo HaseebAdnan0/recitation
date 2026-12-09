@@ -22,7 +22,7 @@ const PRESET_KEYS = Object.keys(PRESETS) as PresetKey[];
 const OPTIONS = PRESET_KEYS.map((value) => ({
   value: value as PresetKey | "custom",
   label: PRESET_LABEL[value],
-  sub: `${PRESETS[value].minSec}–${PRESETS[value].maxSec}s`,
+  sub: `${PRESETS[value].minSec} to ${PRESETS[value].maxSec}s`,
 }));
 
 const SHORTEST_SEC = 3;
@@ -76,7 +76,7 @@ export function ClipLengthPicker({ value, onChange }: { value: ClipLength; onCha
         onChange={(key) => key !== "custom" && onChange(PRESETS[key])}
       />
       <div className="flex flex-wrap items-center gap-4">
-        <span className="text-xs text-faint">{preset ? "Or set your own:" : "Custom length:"}</span>
+        <span className="text-xs text-faint">{preset ? "Or set your own range:" : "Custom length:"}</span>
         <SecondsInput label="From" value={value.minSec} onCommit={commitMin} />
         <SecondsInput label="To" value={value.maxSec} onCommit={commitMax} />
       </div>

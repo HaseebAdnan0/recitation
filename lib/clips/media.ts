@@ -59,7 +59,7 @@ async function convert(
       ...audio,
     },
   });
-  if (!conversion.isValid) throw new Error("This file has no audio track we can read.");
+  if (!conversion.isValid) throw new Error("This file has no readable audio track. Choose another file.");
   const report = throttled(onProgress);
   if (report) conversion.onProgress = (fraction) => report(fraction);
   await conversion.execute();
@@ -71,7 +71,7 @@ async function convert(
 /** Download a remote recitation into memory, reporting progress. */
 export async function downloadRecitation(url: string, name: string, onProgress?: Progress): Promise<File> {
   const response = await fetch(url);
-  if (!response.ok || !response.body) throw new Error("Could not download this recitation.");
+  if (!response.ok || !response.body) throw new Error("Downloading the recitation failed. Try again or choose another reciter.");
   const total = Number(response.headers.get("content-length")) || 0;
   const report = throttled(onProgress);
   const parts: BlobPart[] = [];

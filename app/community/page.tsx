@@ -4,7 +4,7 @@ import { CommunityBrowser } from "@/components/community/CommunityBrowser";
 export const metadata: Metadata = {
   title: "Community recitations",
   description:
-    "Recitations shared by the community. Filter by reciter, upvote favourites, and open any one in the Studio.",
+    "Recitations shared by the community. Filter by reciter, upvote favourites and open any recitation in the Studio.",
 };
 
 export default function CommunityPage() {
@@ -13,8 +13,8 @@ export default function CommunityPage() {
       <header className="space-y-2">
         <h1 className="font-display text-3xl text-fg">Community recitations</h1>
         <p className="max-w-2xl text-sm text-muted">
-          Recitations shared by the community. Filter by reciter, upvote the ones
-          you love, and open any of them in the Studio to make a video.
+          Recitations shared by the community. Filter by reciter, upvote your
+          favourites and open any recitation in the Studio to make a video.
         </p>
       </header>
       <div className="mt-8">

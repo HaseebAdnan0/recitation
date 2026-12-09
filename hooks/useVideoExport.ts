@@ -102,7 +102,7 @@ export function useVideoExport(): UseVideoExport {
           setProgress(0);
           setError(null);
         } else {
-          setError(err instanceof Error ? err.message : "Export failed");
+          setError(err instanceof Error ? err.message : "Export failed. Export the video again.");
           setStatus("error");
         }
       } finally {

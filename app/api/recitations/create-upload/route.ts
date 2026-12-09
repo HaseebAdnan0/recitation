@@ -43,11 +43,11 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     contentType = String(body?.contentType ?? "").toLowerCase();
   } catch {
-    return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+    return NextResponse.json({ error: "Invalid request. Reload the page and try again." }, { status: 400 });
   }
 
   if (!contentType.startsWith("audio/")) {
-    return NextResponse.json({ error: "Unsupported audio type." }, { status: 400 });
+    return NextResponse.json({ error: "This file type is not audio. Choose an audio file." }, { status: 400 });
   }
 
   const ext = EXT_BY_MIME[contentType] ?? "bin";

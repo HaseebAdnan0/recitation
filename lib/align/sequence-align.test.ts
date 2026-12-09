@@ -224,7 +224,7 @@ describe("deriveVerseBoundaries", () => {
       expect(verses[i].startMs).toBeGreaterThanOrEqual(verses[i - 1].endMs);
     }
     // The caller is warned that timings were estimated.
-    expect(warnings).toContain("Could not align speech to text — timings estimated");
+    expect(warnings).toContain("The speech did not line up with the ayah text, so the timings are estimates. Review them.");
   });
 
   it("starts an ayah before its matched words when the ASR dropped its first word", () => {

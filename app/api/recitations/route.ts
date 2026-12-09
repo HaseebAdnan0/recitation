@@ -82,7 +82,7 @@ export async function POST(req: NextRequest) {
   try {
     body = (await req.json()) as FinalizeBody;
   } catch {
-    return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+    return NextResponse.json({ error: "Invalid request. Reload the page and try again." }, { status: 400 });
   }
 
   const uploadId = String(body.uploadId ?? "");
@@ -103,10 +103,10 @@ export async function POST(req: NextRequest) {
 
   // Validate the request shape.
   if (!title || title.length > PUBLISH_LIMITS.titleMax) {
-    return NextResponse.json({ error: "Provide a title (1–160 chars)." }, { status: 400 });
+    return NextResponse.json({ error: "Enter a title of 1 to 160 characters." }, { status: 400 });
   }
   if (!Number.isInteger(surahNumber) || surahNumber < 1 || surahNumber > 114) {
-    return NextResponse.json({ error: "Invalid surah." }, { status: 400 });
+    return NextResponse.json({ error: "Choose a surah from 1 to 114." }, { status: 400 });
   }
   if (
     !Number.isInteger(ayahStart) ||
@@ -114,25 +114,25 @@ export async function POST(req: NextRequest) {
     ayahStart < 1 ||
     ayahEnd < ayahStart
   ) {
-    return NextResponse.json({ error: "Invalid ayah range." }, { status: 400 });
+    return NextResponse.json({ error: "Choose a valid ayah range." }, { status: 400 });
   }
   if (!isValidTimings(timings)) {
-    return NextResponse.json({ error: "Missing verse timings." }, { status: 400 });
+    return NextResponse.json({ error: "Ayah timings are missing. Detect timestamps first." }, { status: 400 });
   }
 
   // The key must belong to this user and match the upload id (anti-tampering).
   const expectedPrefix = `recitations/${user.id}/${uploadId}.`;
   if (!uploadId || !key.startsWith(expectedPrefix)) {
-    return NextResponse.json({ error: "Upload reference mismatch." }, { status: 400 });
+    return NextResponse.json({ error: "The upload does not match this recitation. Publish again." }, { status: 400 });
   }
 
   // Confirm the object actually landed in R2 and is within the size cap.
   const size = await objectSize(key);
   if (size == null) {
-    return NextResponse.json({ error: "Upload not found. Try again." }, { status: 409 });
+    return NextResponse.json({ error: "The uploaded audio was not found. Publish again." }, { status: 409 });
   }
   if (size > PUBLISH_LIMITS.maxAudioBytes) {
-    return NextResponse.json({ error: "Audio file is too large." }, { status: 413 });
+    return NextResponse.json({ error: "The audio file is larger than 60 MB. Choose a smaller file." }, { status: 413 });
   }
 
   await insertRecitation({

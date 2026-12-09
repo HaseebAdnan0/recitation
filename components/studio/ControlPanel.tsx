@@ -56,9 +56,11 @@ export function ControlPanel({
         <Eyebrow>Surah {surah.number}</Eyebrow>
         <h2 className="mt-1 font-display text-2xl">{surah.nameSimple}</h2>
         <p className="mt-1 text-xs text-muted">
-          {selectedCount} {selectedCount === 1 ? "verse" : "verses"} selected
+          {selectedCount} {selectedCount === 1 ? "ayah" : "ayahs"} selected
           {estimateMs > 0 && (
-            <span className="text-emerald"> · ~{formatEstimate(estimateMs)}</span>
+            <>
+              , <span className="text-emerald tabular-nums">about {formatEstimate(estimateMs)}</span>
+            </>
           )}
         </p>
       </div>
@@ -79,7 +81,7 @@ export function ControlPanel({
             {RECITERS.map((r) => (
               <option key={r.id} value={r.id} className="bg-bg-soft">
                 {r.name}
-                {r.style ? ` — ${r.style}` : ""}
+                {r.style ? ` (${r.style})` : ""}
               </option>
             ))}
           </select>
@@ -100,7 +102,7 @@ export function ControlPanel({
       <div className="space-y-2">
         <Eyebrow>
           Resolution
-          <span className="text-muted"> — {exportDims.width} × {exportDims.height}</span>
+          <span className="text-muted tabular-nums"> ({exportDims.width} × {exportDims.height})</span>
         </Eyebrow>
         <Segmented<ExportResolution>
           options={RESOLUTION_OPTIONS.map((r) => ({
@@ -165,7 +167,7 @@ export function ControlPanel({
             onChange={(e) => updateConfig({ textColor: e.target.value })}
             className="h-9 w-9 cursor-pointer rounded-lg border border-border bg-transparent"
           />
-          <span className="font-mono text-xs text-muted">{config.textColor}</span>
+          <span className="text-xs tabular-nums text-muted">{config.textColor}</span>
         </div>
       </div>
 

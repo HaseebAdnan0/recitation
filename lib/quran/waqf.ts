@@ -132,7 +132,7 @@ export function judgeCut(ayahs: AyahStops[], cut: CutPoint): CutVerdict {
     return {
       severity: "soft",
       mark,
-      message: `Mid-ayah at a ${MARK_LABEL[mark]} sign in ayah ${cut.ayah}. Allowed, but an ayah end reads better.`,
+      message: `Mid-ayah cut at a ${MARK_LABEL[mark]} sign in ayah ${cut.ayah}. Allowed, though an ayah end reads better.`,
     };
   }
   return {

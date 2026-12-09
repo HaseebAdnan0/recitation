@@ -30,6 +30,9 @@ export interface ExportOptions {
   signal?: AbortSignal;
 }
 
+export const CANVAS_UNAVAILABLE_MESSAGE =
+  "The browser refused a drawing canvas for the export. Reload the page and export again.";
+
 /** Error thrown when an export is aborted via AbortSignal. */
 export class ExportAbortError extends Error {
   constructor() {

@@ -81,9 +81,9 @@ export function ExportModal({
             <ProgressBar value={status === "preparing" ? null : progress} />
 
             <p className="text-xs leading-relaxed text-faint">
-              This usually takes up to about the length of the recitation
-              {estimate ? ` (~${estimate})` : ""}. You can switch to another tab —
-              it keeps rendering in the background.
+              Export usually takes no longer than the recitation
+              {estimate ? ` (${estimate})` : ""}. Rendering continues in the background if you
+              switch tabs.
             </p>
 
             <div className="flex justify-end pt-1">
@@ -108,7 +108,7 @@ export function ExportModal({
 
             <div className="flex flex-wrap items-center justify-between gap-3">
               <Button variant="secondary" size="md" onClick={handleRenderAgain}>
-                Render again
+                Export again
               </Button>
               <div className="flex items-center gap-2">
                 <Button variant="ghost" size="md" onClick={onClose}>
@@ -144,7 +144,7 @@ export function ExportModal({
         {status === "error" && (
           <div className="space-y-4">
             <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
-              {error || "Something went wrong while exporting."}
+              {error || "Export failed. Select Export again to retry."}
             </div>
             <div className="flex justify-end gap-2">
               <Button variant="ghost" size="md" onClick={onClose}>
@@ -156,7 +156,7 @@ export function ExportModal({
                 onClick={handleRenderAgain}
                 disabled={!input}
               >
-                Try again
+                Export again
               </Button>
             </div>
           </div>
@@ -168,7 +168,7 @@ export function ExportModal({
             <p className="text-sm text-muted">
               {input
                 ? "Starting export…"
-                : "Nothing to export yet — select a recitation first."}
+                : "Nothing to export. Select a recitation first."}
             </p>
             <div className="flex justify-end">
               <Button variant="ghost" size="md" onClick={onClose}>

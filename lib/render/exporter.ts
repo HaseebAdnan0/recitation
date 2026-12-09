@@ -39,6 +39,7 @@ import {
   isWorkerWebCodecsSupported,
 } from "@/lib/render/webcodecs-exporter";
 import {
+  CANVAS_UNAVAILABLE_MESSAGE,
   ExportAbortError,
   WebCodecsUnsupportedError,
   type ExportInput,
@@ -155,7 +156,7 @@ async function exportVideoRealtime(
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Unable to acquire 2D canvas context");
+  if (!ctx) throw new Error(CANVAS_UNAVAILABLE_MESSAGE);
 
   // Background drawable (image or video).
   let drawable: CanvasImageSource | null = null;
@@ -209,7 +210,7 @@ async function exportVideoRealtime(
   const AudioCtor =
     window.AudioContext ||
     (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-  if (!AudioCtor) throw new Error("WebAudio is not supported in this browser");
+  if (!AudioCtor) throw new Error("This browser does not support Web Audio. Export in another browser.");
   const audioCtx = new AudioCtor();
   const sourceNode = audioCtx.createMediaElementSource(audio);
   const destNode = audioCtx.createMediaStreamDestination();
@@ -295,7 +296,7 @@ async function exportVideoRealtime(
     recorder.onerror = () => {
       finish();
       settled = true;
-      reject(new Error("MediaRecorder failed during capture"));
+      reject(new Error("Recording stopped during export. Export the video again."));
     };
 
     const stop = () => {
@@ -372,7 +373,7 @@ async function exportVideoRealtime(
             /* ignore */
           }
           settled = true;
-          reject(err instanceof Error ? err : new Error("Audio playback failed"));
+          reject(err instanceof Error ? err : new Error("The recitation audio stopped playing during export. Export the video again."));
           return;
         });
         if (audioCtx.state === "suspended") void audioCtx.resume().catch(() => {});
@@ -380,7 +381,7 @@ async function exportVideoRealtime(
       } catch (err) {
         finish();
         settled = true;
-        reject(err instanceof Error ? err : new Error("Failed to start capture"));
+        reject(err instanceof Error ? err : new Error("Recording failed to start. Export the video again."));
       }
     };
 
@@ -422,7 +423,7 @@ function waitForAudioReady(audio: HTMLAudioElement, signal?: AbortSignal): Promi
     };
     const onError = () => {
       cleanup();
-      reject(new Error("Failed to load recitation audio"));
+      reject(new Error("The recitation audio failed to load. Check your connection and export again."));
     };
     const onAbort = () => {
       cleanup();

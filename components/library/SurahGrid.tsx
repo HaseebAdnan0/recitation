@@ -34,7 +34,7 @@ export function SurahGrid({ surahs }: { surahs: SurahMeta[] }) {
   return (
     <section className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <Eyebrow>All Surahs</Eyebrow>
+        <Eyebrow>All surahs</Eyebrow>
         <span className="text-xs text-faint">
           {filtered.length} of {surahs.length}
         </span>

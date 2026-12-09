@@ -91,13 +91,13 @@ export function TranslationPicker({
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search language, author…"
+              placeholder="Search by language or translator…"
               className="w-full rounded-lg bg-surface px-3 py-2 text-sm outline-none placeholder:text-faint"
             />
           </div>
           <div className="max-h-64 overflow-y-auto py-1">
             {filtered.length === 0 && (
-              <div className="px-3 py-6 text-center text-sm text-faint">No matches</div>
+              <div className="px-3 py-6 text-center text-sm text-faint">No translations match</div>
             )}
             {filtered.map((g) => (
               <div key={g.language}>

@@ -93,7 +93,7 @@ export function StudioView() {
     setAudio(null);
     getChapterAudio(config.reciterId, surahNumber)
       .then((d) => alive && setAudio({ audioUrl: proxied(d.audioUrl), timings: d.timings }))
-      .catch(() => alive && setAudioErr("Could not load reciter audio. Try another reciter."));
+      .catch(() => alive && setAudioErr("Reciter audio failed to load. Pick another reciter."));
     return () => {
       alive = false;
     };
@@ -188,7 +188,7 @@ export function StudioView() {
           Back
         </Link>
         <div className="text-sm text-muted">
-          {title || `${surah.nameSimple} · Studio`}
+          {title || `Studio: ${surah.nameSimple}`}
         </div>
         <div className="w-12" />
       </header>
@@ -207,7 +207,7 @@ export function StudioView() {
             <div className="max-w-sm text-center text-muted">
               <p className="text-sm">
                 {audioErr ??
-                  "No timing data for this selection. Pick another reciter or verses."}
+                  "No timing data for this selection. Pick another reciter or other ayahs."}
               </p>
             </div>
           )}
@@ -232,7 +232,7 @@ export function StudioView() {
             />
             {trimmed && !trimmable && (
               <p className="text-xs text-faint">
-                This audio has no word timings, so the whole first and last ayah will play.
+                This audio has no word timings. The whole first and last ayahs play.
               </p>
             )}
             {trimmed && trimmable && config.showTranslation && (
@@ -247,7 +247,7 @@ export function StudioView() {
               disabled={!ready}
               onClick={handleGenerate}
             >
-              Generate video
+              Export video
             </Button>
           </div>
         </aside>

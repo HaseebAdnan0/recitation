@@ -15,7 +15,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   if (!isDbConfigured()) {
-    return NextResponse.json({ error: "Not available." }, { status: 503 });
+    return NextResponse.json({ error: "The community is not set up on this server." }, { status: 503 });
   }
   const user = await getSessionUser();
   if (!user) {
@@ -30,7 +30,7 @@ export async function POST(
     const d = body?.details != null ? String(body.details).trim() : "";
     details = d ? d.slice(0, REPORT_DETAILS_MAX) : null;
   } catch {
-    return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+    return NextResponse.json({ error: "Invalid request. Reload the page and try again." }, { status: 400 });
   }
 
   if (!VALID_REASONS.has(reason)) {
@@ -45,7 +45,7 @@ export async function POST(
     details,
   });
   if (!ok) {
-    return NextResponse.json({ error: "Not found." }, { status: 404 });
+    return NextResponse.json({ error: "Recitation not found." }, { status: 404 });
   }
   return NextResponse.json({ ok: true });
 }

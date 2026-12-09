@@ -290,7 +290,7 @@ export function StudioPreview({
           onClick={() => goTo(activeIndex - 1)}
           disabled={activeIndex <= 0}
           className="grid h-8 w-8 place-items-center rounded-full text-muted transition-colors hover:text-fg disabled:opacity-30"
-          aria-label="Previous verse"
+          aria-label="Previous ayah"
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M15 18l-6-6 6-6" />
@@ -314,7 +314,7 @@ export function StudioPreview({
           onClick={() => goTo(activeIndex + 1)}
           disabled={activeIndex >= total - 1}
           className="grid h-8 w-8 place-items-center rounded-full text-muted transition-colors hover:text-fg disabled:opacity-30"
-          aria-label="Next verse"
+          aria-label="Next ayah"
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M9 18l6-6-6-6" />

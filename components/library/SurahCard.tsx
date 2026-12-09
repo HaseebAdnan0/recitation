@@ -45,7 +45,7 @@ export function SurahCard({ surah }: { surah: SurahMeta }) {
           </div>
         </div>
         <div className="mt-3 text-xs text-faint">
-          {surah.versesCount} verses · {placeLabel(surah.revelationPlace)}
+          {surah.versesCount} ayahs, {placeLabel(surah.revelationPlace)}
         </div>
       </div>
     </button>
