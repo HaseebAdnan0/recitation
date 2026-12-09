@@ -2,20 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useStudio } from "@/lib/store";
-import { getSurah, getReciter, DEFAULT_RECITER_ID } from "@/lib/quran/api";
+import { getSurah, getReciter, reciterLabel } from "@/lib/quran/api";
+import { ReciterSelect } from "@/components/ui/ReciterSelect";
 import { Eyebrow } from "@/components/ui/controls";
 import { cn, range } from "@/lib/utils";
 
-interface Preset {
-  surahNumber: number;
-  reciterId: number;
-}
-
-// Curated popular recitations.
-const PRESETS: Preset[] = [
-  { surahNumber: 67, reciterId: DEFAULT_RECITER_ID }, // Al-Mulk
-  { surahNumber: 55, reciterId: DEFAULT_RECITER_ID }, // Ar-Rahman
-];
+const AL_MULK = 67;
+const AR_RAHMAN = 55;
+const POPULAR_SURAHS = [AL_MULK, AR_RAHMAN];
 
 function PlayGlyph() {
   return (
@@ -33,37 +27,38 @@ function PlayGlyph() {
   );
 }
 
-/** Two preset cards that stage a whole surah and route to its detail page. */
+/** The site-wide reciter, with cards that stage a whole surah and open its page. */
 export function PopularPresets() {
   const router = useRouter();
   const beginSurah = useStudio((s) => s.beginSurah);
   const setSelectedAyahs = useStudio((s) => s.setSelectedAyahs);
-  const updateConfig = useStudio((s) => s.updateConfig);
+  const reciter = useStudio((s) => getReciter(s.config.reciterId));
 
-  const cards = PRESETS.map((p) => ({
-    preset: p,
-    surah: getSurah(p.surahNumber),
-    reciter: getReciter(p.reciterId),
-  })).filter((c) => c.surah);
+  const surahs = POPULAR_SURAHS.map(getSurah).filter((s) => s !== undefined);
 
-  function stage(surahNumber: number, versesCount: number, reciterId: number) {
+  function stage(surahNumber: number, versesCount: number) {
     beginSurah(surahNumber);
     setSelectedAyahs(range(1, versesCount));
-    updateConfig({ reciterId });
     router.push(`/surah/${surahNumber}`);
   }
 
   return (
     <section className="space-y-4">
-      <Eyebrow>Popular recitations</Eyebrow>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <Eyebrow>Popular recitations</Eyebrow>
+        <div className="flex items-center gap-3">
+          <label htmlFor="library-reciter" className="label-eyebrow shrink-0">
+            Reciter
+          </label>
+          <ReciterSelect id="library-reciter" className="w-full sm:w-80" />
+        </div>
+      </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        {cards.map(({ preset, surah, reciter }) => (
+        {surahs.map((surah) => (
           <button
-            key={preset.surahNumber}
+            key={surah.number}
             type="button"
-            onClick={() =>
-              stage(surah!.number, surah!.versesCount, preset.reciterId)
-            }
+            onClick={() => stage(surah.number, surah.versesCount)}
             className={cn(
               "group card flex items-center gap-4 p-5 text-left",
               "transition-colors hover:border-border-strong hover:bg-surface-2",
@@ -74,15 +69,14 @@ export function PopularPresets() {
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-3">
                 <div className="font-display text-xl leading-tight text-fg">
-                  {surah!.nameSimple}
+                  {surah.nameSimple}
                 </div>
                 <div className="arabic shrink-0 text-xl text-gold">
-                  {surah!.nameArabic}
+                  {surah.nameArabic}
                 </div>
               </div>
               <div className="mt-0.5 truncate text-xs text-muted">
-                {reciter?.name ?? "Recitation"}
-                {reciter?.style ? `, ${reciter.style}` : ""}
+                {reciter ? reciterLabel(reciter) : "Recitation"}
               </div>
             </div>
           </button>

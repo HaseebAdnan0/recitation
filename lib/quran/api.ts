@@ -69,6 +69,11 @@ export function getReciters(): Reciter[] {
   return RECITERS;
 }
 
+/** A reciter's name with the recitation style, such as "Al-Husary (Muallim)". */
+export function reciterLabel(reciter: Reciter): string {
+  return reciter.style ? `${reciter.name} (${reciter.style})` : reciter.name;
+}
+
 export function getReciter(id: number): Reciter | undefined {
   return RECITERS.find((r) => r.id === id);
 }

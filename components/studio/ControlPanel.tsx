@@ -1,7 +1,7 @@
 "use client";
 
 import { useStudio } from "@/lib/store";
-import { getReciters } from "@/lib/quran/api";
+import { ReciterSelect } from "@/components/ui/ReciterSelect";
 import { Eyebrow, Segmented, Slider, Toggle } from "@/components/ui/controls";
 import { TranslationPicker } from "@/components/studio/TranslationPicker";
 import { BackgroundPanel } from "@/components/studio/BackgroundPanel";
@@ -9,11 +9,8 @@ import { formatEstimate, resolveExportDimensions, RESOLUTION_OPTIONS } from "@/l
 import type {
   AspectRatio,
   ExportResolution,
-  SurahMeta,
   TranslationFont,
 } from "@/lib/types";
-
-const RECITERS = getReciters();
 
 const FORMAT_OPTIONS: Array<{ value: AspectRatio; label: React.ReactNode; sub?: string }> = [
   { value: "16:9", label: <FormatIcon w={20} h={12} />, sub: "16:9" },
@@ -32,12 +29,14 @@ function FormatIcon({ w, h }: { w: number; h: number }) {
 }
 
 export function ControlPanel({
-  surah,
+  eyebrow,
+  heading,
   selectedCount,
   estimateMs,
   isCustom,
 }: {
-  surah: SurahMeta;
+  eyebrow: string;
+  heading: string;
   selectedCount: number;
   estimateMs: number;
   isCustom: boolean;
@@ -53,8 +52,8 @@ export function ControlPanel({
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <Eyebrow>Surah {surah.number}</Eyebrow>
-        <h2 className="mt-1 font-display text-2xl">{surah.nameSimple}</h2>
+        <Eyebrow>{eyebrow}</Eyebrow>
+        <h2 className="mt-1 font-display text-2xl">{heading}</h2>
         <p className="mt-1 text-xs text-muted">
           {selectedCount} {selectedCount === 1 ? "ayah" : "ayahs"} selected
           {estimateMs > 0 && (
@@ -73,18 +72,7 @@ export function ControlPanel({
             <span className="text-gold">●</span> Your imported recitation
           </div>
         ) : (
-          <select
-            value={config.reciterId}
-            onChange={(e) => updateConfig({ reciterId: Number(e.target.value) })}
-            className="w-full appearance-none rounded-xl border border-border bg-surface px-3 py-2.5 text-sm outline-none transition-colors hover:border-border-strong focus-visible:border-border-strong focus-visible:ring-2 focus-visible:ring-emerald/40"
-          >
-            {RECITERS.map((r) => (
-              <option key={r.id} value={r.id} className="bg-bg-soft">
-                {r.name}
-                {r.style ? ` (${r.style})` : ""}
-              </option>
-            ))}
-          </select>
+          <ReciterSelect />
         )}
       </div>
 
