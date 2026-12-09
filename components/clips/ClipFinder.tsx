@@ -2,14 +2,14 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { AlignmentResult, BackgroundAsset, RecitedPassage, SurahMeta } from "@/lib/types";
+import type { AlignmentResult, BackgroundAsset, RecitedPassage, StudioSource, SurahMeta } from "@/lib/types";
 import type { FeatureTrack } from "@/lib/clips/features";
 import { findClips, type Clip, type ClipLength } from "@/lib/clips/score";
 import { spanAllowed, type RangeMode, type TimeRange } from "@/lib/clips/ranges";
-import { analyseRecitation, cutClipAudio, downloadRecitation, extractSpeechPieces, videoPoster, type SpeechPiece } from "@/lib/clips/media";
+import { analyseRecitation, downloadRecitation, extractSpeechPieces, videoPoster, type SpeechPiece } from "@/lib/clips/media";
+import { clipToSegments, nextSegmentId } from "@/lib/clips/to-segments";
 import { proxied } from "@/lib/proxy-hosts";
 import { registerLocalMedia } from "@/lib/render/media";
-import { clipTimings } from "@/lib/render/timing";
 import {
   DEFAULT_RECITER_ID,
   getChapterAudio,
@@ -39,8 +39,6 @@ const FIRST_SURAH = 1;
 const CLIP_COUNT = 6;
 /** Shortest clip hand adjustment allows. */
 const MIN_CLIP_MS = 1000;
-/** Keep a little audio after the last word so the reciter's voice can ring out. */
-const CLIP_TAIL_MS = 300;
 const DETECT_SURAH = 0;
 
 type Step = "download" | "extract" | "transcribe" | "analyse";
@@ -92,8 +90,7 @@ const clipKey = (clip: ClipSpan) => `${clip.startMs}-${clip.endMs}`;
 /** Upload a long recitation, find its strongest moments, and open them as clips. */
 export function ClipFinder() {
   const router = useRouter();
-  const setCustomProject = useStudio((s) => s.setCustomProject);
-  const setBackground = useStudio((s) => s.setBackground);
+  const setTimelineProject = useStudio((s) => s.setTimelineProject);
   const translationId = useStudio((s) => s.config.translationId);
   const surahs = getSurahs();
   const reciters = getReciters();
@@ -117,7 +114,8 @@ export function ClipFinder() {
   const [active, setActive] = useState<{ key: string; positionMs: number } | null>(null);
   const [playing, setPlaying] = useState(false);
   const [translations, setTranslations] = useState<Map<number, Map<number, string>>>(new Map());
-  const [opening, setOpening] = useState<number | null>(null);
+  const [opening, setOpening] = useState<number | "combine" | null>(null);
+  const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
   const [adjusted, setAdjusted] = useState<Record<string, ClipSpan>>({});
   const audioRef = useRef<HTMLAudioElement>(null);
   // Set once a clip hands the uploaded video to the Studio as its background;
@@ -200,6 +198,7 @@ export function ClipFinder() {
     setFileUrl(url);
     setAnalysis(null);
     setAdjusted({});
+    setSelectedKeys([]);
     setError(null);
   }
 
@@ -277,6 +276,7 @@ export function ClipFinder() {
     setError(null);
     setAnalysis(null);
     setAdjusted({});
+    setSelectedKeys([]);
     setProgress(NO_PROGRESS);
     try {
       setAnalysis(
@@ -357,7 +357,7 @@ export function ClipFinder() {
     };
   }, [playing]);
 
-  /** The uploaded video itself, playing in step with the clip, or null for audio files. */
+  /** The uploaded video itself, synced 1:1 with the full uncut recording, or null for audio files. */
   async function clipBackground(clip: Clip): Promise<BackgroundAsset | null> {
     if (!file || !fileUrl || !file.type.startsWith("video/")) return null;
     const poster = await videoPoster(file, clip.startMs / 1000).catch(() => null);
@@ -370,49 +370,90 @@ export function ClipFinder() {
       url: fileUrl,
       width: poster.width,
       height: poster.height,
-      // The clip's audio starts at clip.startMs in the original recording.
-      syncOffsetSec: clip.startMs / 1000,
+      // Keep syncOffsetSec at 0 because timestamps stay in the original recording's coordinate space.
+      syncOffsetSec: 0,
     };
   }
 
-  async function openInStudio(index: number, clip: Clip) {
-    const passage = analysis?.passages[clip.source];
-    const surah = getSurah(clip.surah);
-    if (!file || !passage || !surah) return;
-    setOpening(index);
+  function toggleSelectClip(key: string) {
+    setSelectedKeys((prev) =>
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key],
+    );
+  }
+
+  /**
+   * Open one or more clips in the centralized Studio without cutting or
+   * discarding the original recording, so edges can still be extended and
+   * other clips combined inside Studio.
+   */
+  async function openClipsInStudio(chosen: Clip[], marker: number | "combine") {
+    if (!file || !fileUrl || !analysis || chosen.length === 0) return;
+    setOpening(marker);
     try {
-      const [audioBlob, background] = await Promise.all([
-        cutClipAudio(file, clip.startMs, clip.endMs + CLIP_TAIL_MS),
-        clipBackground(clip),
-      ]);
-      const { fromAyah, toAyah, startWord, endWord } = clip.passage;
-      const timings = clipTimings(
-        passage.verses.filter((v) => v.number >= fromAyah && v.number <= toAyah),
-        clip,
-        clip.passage,
-      );
-      if (timings.length === 0) throw new Error("No ayah is recited between these times.");
-      const firstAyah = timings[0].number;
-      const lastAyah = timings[timings.length - 1].number;
-      stopPreview();
-      setCustomProject({
-        surahNumber: clip.surah,
-        ayahs: range(firstAyah, lastAyah),
-        audio: { kind: "custom", url: URL.createObjectURL(audioBlob), name: `${surah.nameSimple} clip` },
-        timings,
-        title: `${surah.nameSimple} ${firstAyah} to ${lastAyah}`,
-        startWord: firstAyah === fromAyah ? startWord : undefined,
-        endWord: lastAyah === toAyah ? endWord : undefined,
+      const sourceId = nextSegmentId("src");
+      const durationMs = Math.round(analysis.track.loudnessDb.length * analysis.track.hopSec * 1000);
+      const studioSource: StudioSource = {
+        id: sourceId,
+        kind: source === "reciter" ? "reciter" : "custom",
+        url: fileUrl,
+        name: file.name,
+        reciterId: source === "reciter" ? reciterId : undefined,
+        durationMs: durationMs > 0 ? durationMs : undefined,
+        availableTimings: analysis.passages.flatMap((p) => p.verses),
+      };
+
+      const segments = chosen.flatMap((clip) => {
+        const passage = analysis.passages[clip.source];
+        if (!passage) return [];
+        return clipToSegments(clip, passage.verses, sourceId);
       });
-      if (background) {
-        handedOffRef.current = true;
-        setBackground(background);
-      }
+      if (segments.length === 0) throw new Error("No ayah is recited between these times.");
+
+      const background = await clipBackground(chosen[0]);
+      const storedSuggestions = clips
+        .map((clip) => {
+          const passage = analysis.passages[clip.source];
+          return passage ? { clip, sourceId, passageVerses: passage.verses } : null;
+        })
+        .filter((x): x is NonNullable<typeof x> => x !== null);
+
+      const firstSurah = getSurah(chosen[0].surah);
+      const title =
+        chosen.length === 1 && firstSurah
+          ? `${firstSurah.nameSimple} ${segments[0].ayah} to ${segments[segments.length - 1].ayah}`
+          : `${chosen.length} combined clips`;
+
+      stopPreview();
+      // Hand ownership of fileUrl to the Studio so unmount cleanup does not revoke it.
+      handedOffRef.current = true;
+      setTimelineProject({
+        surahNumber: chosen[0].surah,
+        sources: [studioSource],
+        segments,
+        title,
+        clipSuggestions: storedSuggestions,
+        background: background ?? undefined,
+      });
       router.push("/studio");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Preparing this clip failed. Try again.");
       setOpening(null);
     }
+  }
+
+  function openInStudio(index: number, clip: Clip) {
+    void openClipsInStudio([clip], index);
+  }
+
+  function openCombinedInStudio() {
+    const picked = selectedKeys
+      .map((key) => {
+        const idx = suggestions.findIndex((s) => clipKey(s) === key);
+        return idx >= 0 ? clips[idx] : null;
+      })
+      .filter((c): c is Clip => c !== null);
+    if (picked.length === 0) return;
+    void openClipsInStudio(picked, "combine");
   }
 
   return (
@@ -568,26 +609,54 @@ export function ClipFinder() {
               No clip of this length starts and ends at a proper stopping point. Choose another length.
             </p>
           ) : (
-            <div className="grid items-start gap-4 md:grid-cols-2">
-              {clips.map((clip, index) => {
-                const key = clipKey(suggestions[index]);
-                return (
-                  <ClipCard
-                    key={key}
-                    rank={index + 1}
-                    clip={clip}
-                    surah={getSurah(clip.surah)!}
-                    playing={playing && active?.key === key}
-                    positionMs={positionIn(key)}
-                    opening={opening === index}
-                    translation={clipTranslation(clip)}
-                    onAdjust={(span) => adjustClip(suggestions[index], span)}
-                    onPlay={() => togglePlay(key, clip)}
-                    onSeek={(positionMs) => seek(key, clip, positionMs)}
-                    onOpen={() => openInStudio(index, clip)}
-                  />
-                );
-              })}
+            <div className="space-y-4">
+              {selectedKeys.length > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald/40 bg-emerald/10 px-4 py-3">
+                  <span className="text-sm text-fg">
+                    <span className="font-medium text-emerald">{selectedKeys.length}</span>{" "}
+                    {selectedKeys.length === 1 ? "clip" : "clips"} selected
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <Button size="sm" variant="ghost" onClick={() => setSelectedKeys([])}>
+                      Clear
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="emerald"
+                      onClick={openCombinedInStudio}
+                      disabled={opening !== null}
+                    >
+                      {opening === "combine" && <Spinner />}
+                      {selectedKeys.length > 1
+                        ? `Combine ${selectedKeys.length} clips in Studio`
+                        : "Open in Studio"}
+                    </Button>
+                  </div>
+                </div>
+              )}
+              <div className="grid items-start gap-4 md:grid-cols-2">
+                {clips.map((clip, index) => {
+                  const key = clipKey(suggestions[index]);
+                  return (
+                    <ClipCard
+                      key={key}
+                      rank={index + 1}
+                      clip={clip}
+                      surah={getSurah(clip.surah)!}
+                      playing={playing && active?.key === key}
+                      positionMs={positionIn(key)}
+                      opening={opening === index}
+                      selected={selectedKeys.includes(key)}
+                      onToggleSelect={() => toggleSelectClip(key)}
+                      translation={clipTranslation(clip)}
+                      onAdjust={(span) => adjustClip(suggestions[index], span)}
+                      onPlay={() => togglePlay(key, clip)}
+                      onSeek={(positionMs) => seek(key, clip, positionMs)}
+                      onOpen={() => openInStudio(index, clip)}
+                    />
+                  );
+                })}
+              </div>
             </div>
           )}
         </section>

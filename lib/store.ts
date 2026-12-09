@@ -2,18 +2,32 @@
 
 import { create } from "zustand";
 import type {
+  ArchiveRecitationRef,
+  AudioFadeConfig,
   AudioSource,
   BackgroundAsset,
   PassageRange,
   StudioConfig,
+  StudioSource,
+  TimelineSegment,
   VerseTiming,
 } from "@/lib/types";
+import type { Clip } from "@/lib/clips/score";
 import { DEFAULT_RECITER_ID, DEFAULT_TRANSLATION_ID } from "@/lib/quran/api";
+import { NO_FADES } from "@/lib/render/audio-fades";
 import { segmentsOfTimings } from "@/lib/quran/segments";
+import { nextSegmentId, timingsToSegments } from "@/lib/clips/to-segments";
 import { range } from "@/lib/utils";
+
+export interface StoredClipSuggestion {
+  clip: Clip;
+  sourceId: string;
+  passageVerses: VerseTiming[];
+}
 
 export const DEFAULT_CONFIG: StudioConfig = {
   reciterId: DEFAULT_RECITER_ID,
+  archiveRecitation: null,
   aspectRatio: "16:9",
   resolution: "1080p",
   arabicSize: 72,
@@ -24,51 +38,106 @@ export const DEFAULT_CONFIG: StudioConfig = {
   textColor: "#ffffff",
   overlayOpacity: 0.5,
   background: null,
+  fades: {
+    fadeIn: { ...NO_FADES.fadeIn },
+    fadeOut: { ...NO_FADES.fadeOut },
+  },
 };
+
+const MAX_HISTORY = 40;
 
 interface StudioState {
   /** Selected surah (1‑114) or null when nothing is staged. */
   surahNumber: number | null;
-  /** Selected ayah numbers (sorted ascending). */
+  /** Selected ayah numbers (sorted ascending, used by SurahView library picker). */
   selectedAyahs: number[];
   /** First word to play in the first selected ayah (null = whole ayah). */
   startWord: number | null;
   /** Last word to play in the last selected ayah (null = whole ayah). */
   endWord: number | null;
-  /** Optional title (custom recitations). */
+  /** Optional title (custom recitations / projects). */
   title?: string;
 
   /**
-   * Custom audio source (uploaded recitation). When set, the Studio uses this
-   * + `customTimings` instead of the built-in reciter audio.
+   * Legacy custom audio source kept in sync with `sources` so existing callers
+   * keep working seamlessly.
    */
   customAudio: AudioSource | null;
   customTimings: VerseTiming[] | null;
 
+  /** Uncut recordings loaded into the Studio, keyed by sourceId. */
+  sources: Record<string, StudioSource>;
+  /** Ordered, editable ayah segments on the Studio timeline (allows repeats & combined clips). */
+  segments: TimelineSegment[];
+  /** Currently focused segment in the Studio timeline editor. */
+  selectedSegmentId: string | null;
+  /** Suggested clips discovered for the loaded recording(s), ready to load or combine inside Studio. */
+  clipSuggestions: StoredClipSuggestion[];
+  /** Undo/redo history for timeline segment edits. */
+  history: TimelineSegment[][];
+  future: TimelineSegment[][];
+
   config: StudioConfig;
 
-  // ── actions ──
+  // ── Library / Surah actions ──
   beginSurah: (surahNumber: number) => void;
   toggleAyah: (n: number) => void;
   setSelectedAyahs: (ns: number[]) => void;
   clearSelection: () => void;
-  /** Trim the passage edges to word positions (null = whole ayah). */
   setTrim: (trim: { startWord?: number | null; endWord?: number | null }) => void;
-  /** Replace the selection with one contiguous, optionally trimmed passage. */
   setPassage: (passage: PassageRange) => void;
+
+  // ── Config actions ──
   setTranslationId: (id: number) => void;
+  setTitle: (title: string | undefined) => void;
+  setArchiveRecitation: (ref: ArchiveRecitationRef | null) => void;
+  setFades: (patch: Partial<AudioFadeConfig>) => void;
   updateConfig: (partial: Partial<StudioConfig>) => void;
   setBackground: (bg: BackgroundAsset | null) => void;
-  /** Stage a custom-audio project (from the import + marking flow). */
+
+  // ── Unified Timeline & Multi-Clip actions ──
   setCustomProject: (input: {
     surahNumber: number;
     ayahs: number[];
     audio: AudioSource;
     timings: VerseTiming[];
+    /** Full original recording timings (defaults to `timings`). */
+    availableTimings?: VerseTiming[];
+    durationMs?: number;
     title?: string;
     startWord?: number;
     endWord?: number;
   }) => void;
+  setTimelineProject: (input: {
+    surahNumber: number;
+    sources: StudioSource[];
+    segments: TimelineSegment[];
+    title?: string;
+    clipSuggestions?: StoredClipSuggestion[];
+    background?: BackgroundAsset | null;
+    preserveBackground?: boolean;
+  }) => void;
+  /** Replace only the active timeline segments (e.g. picking another suggested clip), keeping sources. */
+  replaceSegments: (segments: TimelineSegment[], title?: string) => void;
+  /** Append one or more segments (and optionally a new source) to combine clips. */
+  appendClip: (input: { source?: StudioSource; segments: TimelineSegment[] }) => void;
+  /** Hydrate or update a source's metadata (e.g. loaded duration or newly detected timings). */
+  upsertSource: (source: StudioSource) => void;
+  setSourceDuration: (sourceId: string, durationMs: number) => void;
+  setClipSuggestions: (suggestions: StoredClipSuggestion[]) => void;
+
+  // ── Per-segment editing actions ──
+  selectSegment: (id: string | null) => void;
+  updateSegment: (
+    id: string,
+    patch: Partial<Pick<TimelineSegment, "startMs" | "endMs" | "startWord" | "endWord" | "verseKey" | "surah" | "ayah">>,
+  ) => void;
+  removeSegment: (id: string) => void;
+  addSegment: (segment: Omit<TimelineSegment, "id">, afterId?: string | null) => void;
+  duplicateSegment: (id: string) => void;
+  moveSegment: (id: string, direction: -1 | 1) => void;
+  undo: () => void;
+  redo: () => void;
   reset: () => void;
 }
 
@@ -77,10 +146,6 @@ function withoutSyncedVideo(background: BackgroundAsset | null): BackgroundAsset
   return background?.syncOffsetSec === undefined ? background : null;
 }
 
-/**
- * Word trims belong to a specific first/last ayah, so they survive a selection
- * change only while that edge ayah stays the same.
- */
 function keepTrims(
   state: Pick<StudioState, "selectedAyahs" | "startWord" | "endWord">,
   next: number[],
@@ -93,6 +158,11 @@ function keepTrims(
   };
 }
 
+function pushHistory(history: TimelineSegment[][], current: TimelineSegment[]): TimelineSegment[][] {
+  const next = [...history, current];
+  return next.length > MAX_HISTORY ? next.slice(next.length - MAX_HISTORY) : next;
+}
+
 const NO_TRIM = { startWord: null, endWord: null };
 
 export const useStudio = create<StudioState>((set) => ({
@@ -103,20 +173,33 @@ export const useStudio = create<StudioState>((set) => ({
   title: undefined,
   customAudio: null,
   customTimings: null,
+  sources: {},
+  segments: [],
+  selectedSegmentId: null,
+  clipSuggestions: [],
+  history: [],
+  future: [],
   config: { ...DEFAULT_CONFIG },
 
   beginSurah: (surahNumber) =>
     set((s) => {
-      // Switching surah clears any previous (different) selection + custom audio.
-      // So does a recording of several passages, which one surah's page can't show.
       const severalPassages = segmentsOfTimings(s.customTimings ?? []).length > 1;
-      if (s.surahNumber === surahNumber && !severalPassages) return {};
+      const hasMultiSource = Object.keys(s.sources).length > 1;
+      if (s.surahNumber === surahNumber && !severalPassages && !hasMultiSource && !s.customAudio) {
+        return {};
+      }
       return {
         surahNumber,
         selectedAyahs: [],
         ...NO_TRIM,
         customAudio: null,
         customTimings: null,
+        sources: {},
+        segments: [],
+        selectedSegmentId: null,
+        clipSuggestions: [],
+        history: [],
+        future: [],
         title: undefined,
         config: {
           ...s.config,
@@ -131,16 +214,17 @@ export const useStudio = create<StudioState>((set) => ({
       const next = has
         ? s.selectedAyahs.filter((x) => x !== n)
         : [...s.selectedAyahs, n].sort((a, b) => a - b);
-      return { selectedAyahs: next, ...keepTrims(s, next) };
+      // Clear cached reciter segments so Studio re-hydrates from the new surah selection.
+      return { selectedAyahs: next, ...keepTrims(s, next), segments: [] };
     }),
 
   setSelectedAyahs: (ns) =>
     set((s) => {
       const next = [...ns].sort((a, b) => a - b);
-      return { selectedAyahs: next, ...keepTrims(s, next) };
+      return { selectedAyahs: next, ...keepTrims(s, next), segments: [] };
     }),
 
-  clearSelection: () => set({ selectedAyahs: [], ...NO_TRIM }),
+  clearSelection: () => set({ selectedAyahs: [], ...NO_TRIM, segments: [] }),
 
   setTrim: (trim) =>
     set((s) => {
@@ -148,13 +232,12 @@ export const useStudio = create<StudioState>((set) => ({
         startWord: trim.startWord !== undefined ? trim.startWord : s.startWord,
         endWord: trim.endWord !== undefined ? trim.endWord : s.endWord,
       };
-      // In a one-ayah passage the edges must not cross: the edge being set wins.
       const singleAyah = s.selectedAyahs.length > 0 && s.selectedAyahs[0] === s.selectedAyahs.at(-1);
       if (singleAyah && next.startWord && next.endWord && next.startWord > next.endWord) {
         if (trim.startWord !== undefined) next.endWord = null;
         else next.startWord = null;
       }
-      return next;
+      return { ...next, segments: [] };
     }),
 
   setPassage: ({ fromAyah, toAyah, startWord, endWord }) =>
@@ -162,30 +245,312 @@ export const useStudio = create<StudioState>((set) => ({
       selectedAyahs: range(fromAyah, toAyah),
       startWord: startWord ?? null,
       endWord: endWord ?? null,
+      segments: [],
     }),
 
   setTranslationId: (id) =>
     set((s) => ({ config: { ...s.config, translationId: id } })),
 
+  setTitle: (title) => set({ title }),
+
+  setArchiveRecitation: (archiveRecitation) =>
+    set((s) => ({
+      config: { ...s.config, archiveRecitation },
+      // Reset reciter/archive segments so Studio loads the newly chosen recitation source.
+      segments: s.customAudio ? s.segments : [],
+      sources: s.customAudio ? s.sources : {},
+    })),
+
+  setFades: (patch) =>
+    set((s) => ({
+      config: {
+        ...s.config,
+        fades: {
+          fadeIn: patch.fadeIn ?? s.config.fades.fadeIn,
+          fadeOut: patch.fadeOut ?? s.config.fades.fadeOut,
+        },
+      },
+    })),
+
   updateConfig: (partial) =>
-    set((s) => ({ config: { ...s.config, ...partial } })),
+    set((s) => ({
+      config: {
+        ...s.config,
+        ...partial,
+        // Choosing a Quran.com reciter clears any active archive-by-year override.
+        ...(partial.reciterId !== undefined && partial.archiveRecitation === undefined
+          ? { archiveRecitation: null }
+          : {}),
+      },
+      // Switching reciter clears cached reciter-only segments so Studio re-loads timings.
+      ...(partial.reciterId !== undefined && !s.customAudio ? { segments: [], sources: {} } : {}),
+    })),
 
   setBackground: (bg) => set((s) => ({ config: { ...s.config, background: bg } })),
 
-  setCustomProject: ({ surahNumber, ayahs, audio, timings, title, startWord, endWord }) =>
+  setCustomProject: ({
+    surahNumber,
+    ayahs,
+    audio,
+    timings,
+    availableTimings,
+    durationMs,
+    title,
+    startWord,
+    endWord,
+  }) =>
+    set((s) => {
+      const sourceId = nextSegmentId("src");
+      const source: StudioSource = {
+        id: sourceId,
+        kind: "custom",
+        url: audio.url,
+        name: audio.name ?? title ?? "Imported recitation",
+        durationMs,
+        availableTimings: availableTimings ?? timings,
+      };
+      const segments = timingsToSegments(timings, sourceId, {
+        clipId: nextSegmentId("clip"),
+        startWord: startWord ?? null,
+        endWord: endWord ?? null,
+      });
+      return {
+        surahNumber,
+        selectedAyahs: [...ayahs].sort((a, b) => a - b),
+        startWord: startWord ?? null,
+        endWord: endWord ?? null,
+        customAudio: audio,
+        customTimings: timings,
+        sources: { [sourceId]: source },
+        segments,
+        selectedSegmentId: segments[0]?.id ?? null,
+        clipSuggestions: [],
+        history: [],
+        future: [],
+        title,
+        config: {
+          ...s.config,
+          background: withoutSyncedVideo(s.config.background),
+        },
+      };
+    }),
+
+  setTimelineProject: ({
+    surahNumber,
+    sources,
+    segments,
+    title,
+    clipSuggestions,
+    background,
+    preserveBackground,
+  }) =>
+    set((s) => {
+      const sourceMap: Record<string, StudioSource> = {};
+      for (const src of sources) sourceMap[src.id] = src;
+      const primary = sources[0];
+      const nextBackground =
+        background !== undefined
+          ? background
+          : preserveBackground
+            ? s.config.background
+            : withoutSyncedVideo(s.config.background);
+      return {
+        surahNumber,
+        selectedAyahs: [...new Set(segments.map((seg) => seg.ayah))].sort((a, b) => a - b),
+        ...NO_TRIM,
+        customAudio:
+          primary && primary.kind === "custom"
+            ? { kind: "custom", url: primary.url, name: primary.name }
+            : null,
+        customTimings: segments.map((seg) => ({
+          verseKey: seg.verseKey,
+          number: seg.ayah,
+          startMs: seg.startMs,
+          endMs: seg.endMs,
+          words: seg.words,
+        })),
+        sources: sourceMap,
+        segments,
+        selectedSegmentId: segments[0]?.id ?? null,
+        clipSuggestions: clipSuggestions ?? [],
+        history: [],
+        future: [],
+        title,
+        config: {
+          ...s.config,
+          background: nextBackground,
+        },
+      };
+    }),
+
+  replaceSegments: (segments, title) =>
     set((s) => ({
-      surahNumber,
-      selectedAyahs: [...ayahs].sort((a, b) => a - b),
-      startWord: startWord ?? null,
-      endWord: endWord ?? null,
-      customAudio: audio,
-      customTimings: timings,
-      title,
-      config: {
-        ...s.config,
-        background: withoutSyncedVideo(s.config.background),
-      },
+      history: pushHistory(s.history, s.segments),
+      future: [],
+      segments,
+      selectedSegmentId: segments[0]?.id ?? null,
+      ...(title !== undefined ? { title } : {}),
     })),
+
+  appendClip: ({ source, segments: added }) =>
+    set((s) => {
+      if (added.length === 0) return {};
+      const nextSources = source ? { ...s.sources, [source.id]: source } : s.sources;
+      const nextSegments = [...s.segments, ...added];
+      return {
+        sources: nextSources,
+        history: pushHistory(s.history, s.segments),
+        future: [],
+        segments: nextSegments,
+        selectedSegmentId: added[0]?.id ?? s.selectedSegmentId,
+        surahNumber: s.surahNumber ?? added[0]?.surah ?? 1,
+      };
+    }),
+
+  upsertSource: (source) =>
+    set((s) => ({
+      sources: { ...s.sources, [source.id]: { ...s.sources[source.id], ...source } },
+    })),
+
+  setSourceDuration: (sourceId, durationMs) =>
+    set((s) => {
+      const existing = s.sources[sourceId];
+      if (!existing || existing.durationMs === durationMs) return {};
+      return {
+        sources: {
+          ...s.sources,
+          [sourceId]: { ...existing, durationMs },
+        },
+      };
+    }),
+
+  setClipSuggestions: (clipSuggestions) => set({ clipSuggestions }),
+
+  selectSegment: (id) => set({ selectedSegmentId: id }),
+
+  updateSegment: (id, patch) =>
+    set((s) => {
+      const idx = s.segments.findIndex((seg) => seg.id === id);
+      if (idx === -1) return {};
+      const current = s.segments[idx];
+      const srcDur = s.sources[current.sourceId]?.durationMs;
+      const startMs =
+        patch.startMs !== undefined ? Math.max(0, Math.round(patch.startMs)) : current.startMs;
+      const maxEnd = srcDur && srcDur > 0 ? srcDur : Infinity;
+      const rawEnd = patch.endMs !== undefined ? Math.round(patch.endMs) : current.endMs;
+      const endMs = Math.min(maxEnd, Math.max(startMs + 100, rawEnd));
+
+      const next = s.segments.map((seg, i) =>
+        i === idx
+          ? {
+              ...seg,
+              ...patch,
+              startMs: Math.min(startMs, endMs - 100),
+              endMs,
+            }
+          : seg,
+      );
+      return {
+        history: pushHistory(s.history, s.segments),
+        future: [],
+        segments: next,
+      };
+    }),
+
+  removeSegment: (id) =>
+    set((s) => {
+      const idx = s.segments.findIndex((seg) => seg.id === id);
+      if (idx === -1) return {};
+      const next = s.segments.filter((seg) => seg.id !== id);
+      const nextSelected =
+        s.selectedSegmentId === id
+          ? (next[Math.min(idx, next.length - 1)]?.id ?? null)
+          : s.selectedSegmentId;
+      return {
+        history: pushHistory(s.history, s.segments),
+        future: [],
+        segments: next,
+        selectedSegmentId: nextSelected,
+      };
+    }),
+
+  addSegment: (segment, afterId) =>
+    set((s) => {
+      const created: TimelineSegment = { ...segment, id: nextSegmentId("seg") };
+      const idx = afterId ? s.segments.findIndex((seg) => seg.id === afterId) : -1;
+      const next =
+        idx >= 0
+          ? [...s.segments.slice(0, idx + 1), created, ...s.segments.slice(idx + 1)]
+          : [...s.segments, created];
+      return {
+        history: pushHistory(s.history, s.segments),
+        future: [],
+        segments: next,
+        selectedSegmentId: created.id,
+        surahNumber: s.surahNumber ?? created.surah,
+      };
+    }),
+
+  duplicateSegment: (id) =>
+    set((s) => {
+      const idx = s.segments.findIndex((seg) => seg.id === id);
+      if (idx === -1) return {};
+      const copy: TimelineSegment = {
+        ...s.segments[idx],
+        id: nextSegmentId("seg"),
+        clipId: nextSegmentId("clip"),
+      };
+      const next = [...s.segments.slice(0, idx + 1), copy, ...s.segments.slice(idx + 1)];
+      return {
+        history: pushHistory(s.history, s.segments),
+        future: [],
+        segments: next,
+        selectedSegmentId: copy.id,
+      };
+    }),
+
+  moveSegment: (id, direction) =>
+    set((s) => {
+      const idx = s.segments.findIndex((seg) => seg.id === id);
+      const target = idx + direction;
+      if (idx === -1 || target < 0 || target >= s.segments.length) return {};
+      const next = [...s.segments];
+      const [item] = next.splice(idx, 1);
+      next.splice(target, 0, item);
+      return {
+        history: pushHistory(s.history, s.segments),
+        future: [],
+        segments: next,
+      };
+    }),
+
+  undo: () =>
+    set((s) => {
+      if (s.history.length === 0) return {};
+      const previous = s.history[s.history.length - 1];
+      return {
+        history: s.history.slice(0, -1),
+        future: [s.segments, ...s.future].slice(0, MAX_HISTORY),
+        segments: previous,
+        selectedSegmentId: previous.some((seg) => seg.id === s.selectedSegmentId)
+          ? s.selectedSegmentId
+          : (previous[0]?.id ?? null),
+      };
+    }),
+
+  redo: () =>
+    set((s) => {
+      if (s.future.length === 0) return {};
+      const [next, ...rest] = s.future;
+      return {
+        history: pushHistory(s.history, s.segments),
+        future: rest,
+        segments: next,
+        selectedSegmentId: next.some((seg) => seg.id === s.selectedSegmentId)
+          ? s.selectedSegmentId
+          : (next[0]?.id ?? null),
+      };
+    }),
 
   reset: () =>
     set({
@@ -195,6 +560,12 @@ export const useStudio = create<StudioState>((set) => ({
       title: undefined,
       customAudio: null,
       customTimings: null,
+      sources: {},
+      segments: [],
+      selectedSegmentId: null,
+      clipSuggestions: [],
+      history: [],
+      future: [],
       config: { ...DEFAULT_CONFIG },
     }),
 }));

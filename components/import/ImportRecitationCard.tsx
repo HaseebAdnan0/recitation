@@ -390,6 +390,7 @@ export function ImportRecitationCard() {
       ayahs: range(first.fromAyah, first.toAyah),
       audio,
       timings: verses,
+      durationMs: durationMs > 0 ? durationMs : undefined,
       title: title.trim() || undefined,
     });
     setOpen(false);

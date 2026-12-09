@@ -33,6 +33,8 @@ export function ClipCard({
   playing,
   positionMs,
   opening,
+  selected,
+  onToggleSelect,
   translation,
   onAdjust,
   onPlay,
@@ -46,6 +48,9 @@ export function ClipCard({
   /** Playback position from the clip start. */
   positionMs: number;
   opening: boolean;
+  /** Whether this clip is checked for combining with other clips. */
+  selected?: boolean;
+  onToggleSelect?: () => void;
   /** Null while the translation loads. */
   translation: TranslatedAyah[] | null;
   onAdjust: (span: { startMs: number; endMs: number }) => void;
@@ -57,11 +62,16 @@ export function ClipCard({
   const durationMs = clip.endMs - clip.startMs;
 
   return (
-    <article className="card space-y-3 p-4">
-      <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+    <article
+      className={cn(
+        "card space-y-3 p-4 transition-colors",
+        selected && "border-emerald/60 bg-emerald/[0.04]",
+      )}
+    >
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="font-display text-lg text-gold">{rank}</span>
         <span className="text-sm text-fg">{passageLabel(surah, clip)}</span>
-        <span className="ml-auto text-xs text-muted">{(durationMs / 1000).toFixed(1)}s</span>
+        <span className="ml-auto text-xs text-muted tabular-nums">{(durationMs / 1000).toFixed(1)}s</span>
       </header>
 
       <div className="flex items-center gap-2 text-xs text-muted">
@@ -134,10 +144,21 @@ export function ClipCard({
         </div>
       </details>
 
-      <Button size="sm" variant="gold" onClick={onOpen} disabled={opening}>
-        {opening && <Spinner />}
-        Open in Studio
-      </Button>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" variant="gold" onClick={onOpen} disabled={opening}>
+          {opening && <Spinner />}
+          Open in Studio
+        </Button>
+        {onToggleSelect && (
+          <Button
+            size="sm"
+            variant={selected ? "emerald" : "secondary"}
+            onClick={onToggleSelect}
+          >
+            {selected ? "Selected to combine" : "Select to combine"}
+          </Button>
+        )}
+      </div>
     </article>
   );
 }
