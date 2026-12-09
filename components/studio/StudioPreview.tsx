@@ -1,20 +1,26 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useStudio } from "@/lib/store";
 import { drawScene, ensureFontsReady } from "@/lib/render/draw";
-import { activeIndexAt, type Timeline } from "@/lib/render/timing";
+import {
+  activeEntryAtSceneMs,
+  fadeGainAtSceneMs,
+  sourcePositionAtSceneMs,
+  type CompiledTimeline,
+} from "@/lib/render/audio-fades";
 import {
   createBackgroundVideo,
   loadBackgroundImage,
   resolveBackgroundUrl,
   syncedVideoTime,
 } from "@/lib/render/media";
-import { ASPECT_CSS, ASPECT_DIMENSIONS, clamp } from "@/lib/utils";
+import { ASPECT_CSS, ASPECT_DIMENSIONS, clamp, formatTimestamp } from "@/lib/utils";
 import type { BackgroundAsset } from "@/lib/types";
 
 export interface DisplayVerse {
   number: number;
+  verseKey: string;
   arabic: string;
   translation?: string;
 }
@@ -29,27 +35,47 @@ type Drawable =
 export function StudioPreview({
   verses,
   timeline,
-  audioUrl,
+  audioUrls,
+  sceneMs,
+  onSceneMsChange,
+  playing,
+  onPlayingChange,
+  onSourceDuration,
+  seekRequest,
 }: {
   verses: DisplayVerse[];
-  timeline: Timeline;
-  audioUrl: string;
+  timeline: CompiledTimeline;
+  audioUrls: Record<string, string>;
+  sceneMs: number;
+  onSceneMsChange: (ms: number) => void;
+  playing: boolean;
+  onPlayingChange: (playing: boolean) => void;
+  onSourceDuration?: (sourceId: string, durationMs: number) => void;
+  seekRequest?: { ms: number; nonce: number } | null;
 }) {
   const config = useStudio((s) => s.config);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const audioRef = useRef<HTMLAudioElement>(null);
+  const audioElsRef = useRef<Map<string, HTMLAudioElement>>(new Map());
   const rafRef = useRef<number>(0);
   const drawableRef = useRef<Drawable>(null);
-  const loopRef = useRef(() => {});
+  const loopRef = useRef<() => void>(() => {});
 
-  const [playing, setPlaying] = useState(false);
-  const [activeIndex, setActiveIndex] = useState(0);
-
-  const dims = ASPECT_DIMENSIONS[config.aspectRatio];
-
-  // Keep latest config/verses in refs for the rAF loop.
+  // Mutable playback state read by the rAF loop without re-subscribing.
   const configRef = useRef(config);
   const versesRef = useRef(verses);
+  const timelineRef = useRef(timeline);
+  const sceneMsRef = useRef(sceneMs);
+  const playingRef = useRef(playing);
+  const activeSliceRef = useRef<{
+    sliceIndex: number;
+    sourceId: string;
+    inSilence: boolean;
+    wallStartPerf: number;
+    wallStartSceneMs: number;
+  } | null>(null);
+
+  const dims = ASPECT_DIMENSIONS[config.aspectRatio];
+  const activeIndex = activeEntryAtSceneMs(timeline, sceneMs);
 
   const paint = useCallback((index: number) => {
     const canvas = canvasRef.current;
@@ -67,52 +93,54 @@ export function StudioPreview({
     });
   }, []);
 
-  /**
-   * Keep a synced background video at the frame matching `audioSec`, playing
-   * or paused with the audio. `onSettled` repaints once a seek lands.
-   */
-  const syncBackground = useCallback((audioSec: number, playing: boolean, onSettled?: () => void) => {
-    const drawable = drawableRef.current;
-    const bg = configRef.current.background;
-    if (!drawable || !(drawable.el instanceof HTMLVideoElement) || !bg) return;
-    const target = syncedVideoTime(bg, audioSec);
-    if (target === null) return;
-    const video = drawable.el;
-    if (Math.abs(video.currentTime - target) > SYNC_TOLERANCE_SEC) {
-      if (onSettled) video.addEventListener("seeked", onSettled, { once: true });
-      video.currentTime = target;
+  const pauseAllAudio = useCallback(() => {
+    for (const el of audioElsRef.current.values()) {
+      el.pause();
     }
-    if (playing && video.paused) void video.play().catch(() => {});
-    if (!playing && !video.paused) video.pause();
   }, []);
 
-  // Load background whenever the selection changes.
+  const syncBackground = useCallback(
+    (sourceSec: number, isPlaying: boolean, onSettled?: () => void) => {
+      const drawable = drawableRef.current;
+      const bg = configRef.current.background;
+      if (!drawable || !(drawable.el instanceof HTMLVideoElement) || !bg) return;
+      const target = syncedVideoTime(bg, sourceSec);
+      if (target === null) return;
+      const video = drawable.el;
+      if (Math.abs(video.currentTime - target) > SYNC_TOLERANCE_SEC) {
+        if (onSettled) video.addEventListener("seeked", onSettled, { once: true });
+        video.currentTime = target;
+      }
+      if (isPlaying && video.paused) void video.play().catch(() => {});
+      if (!isPlaying && !video.paused) video.pause();
+    },
+    [],
+  );
+
+  // Keep refs in sync post-commit.
+  useEffect(() => {
+    configRef.current = config;
+    versesRef.current = verses;
+    timelineRef.current = timeline;
+    sceneMsRef.current = sceneMs;
+    playingRef.current = playing;
+  });
+
+  // Load background whenever config.background changes.
   useEffect(() => {
     let cancelled = false;
-    // An object URL minted *by this effect* for the video element (if any), so
-    // it can be revoked on teardown. The asset's own `bg.url` is owned by the
-    // store (BackgroundPanel) and must never be revoked here.
-    let createdObjectUrl: string | null = null;
-
-    // Fully release a background video so it stops decoding and frees memory.
     const teardownVideo = (el: HTMLVideoElement) => {
       el.pause();
       el.removeAttribute("src");
       el.load();
-      if (createdObjectUrl) {
-        URL.revokeObjectURL(createdObjectUrl);
-        createdObjectUrl = null;
-      }
     };
-
-    // Tear down the previously-mounted background video before replacing it.
     const prev = drawableRef.current;
     if (prev && prev.el instanceof HTMLVideoElement) teardownVideo(prev.el);
 
     const bg: BackgroundAsset | null = config.background;
     if (!bg) {
       drawableRef.current = null;
-      paint(activeIndex);
+      paint(activeEntryAtSceneMs(timelineRef.current, sceneMsRef.current));
       return;
     }
     const url = resolveBackgroundUrl(bg);
@@ -132,8 +160,10 @@ export function StudioPreview({
             el.play().catch(() => {});
           } else {
             el.loop = false;
-            const audioSec = audioRef.current?.currentTime ?? timeline.audioStartMs / 1000;
-            syncBackground(audioSec, false, () => paint(activeIndex));
+            const pos = sourcePositionAtSceneMs(timelineRef.current, sceneMsRef.current);
+            syncBackground((pos?.sourceMs ?? 0) / 1000, playingRef.current, () =>
+              paint(activeEntryAtSceneMs(timelineRef.current, sceneMsRef.current)),
+            );
           }
         } else {
           const el = await loadBackgroundImage(url);
@@ -143,15 +173,13 @@ export function StudioPreview({
             size: { width: el.naturalWidth, height: el.naturalHeight },
           };
         }
-        paint(activeIndex);
+        paint(activeEntryAtSceneMs(timelineRef.current, sceneMsRef.current));
       } catch {
         drawableRef.current = null;
       }
     })();
     return () => {
       cancelled = true;
-      // If the live drawable is a video, fully release it on cleanup and drop
-      // the reference so a freed element is never drawn or torn down twice.
       const current = drawableRef.current;
       if (current && current.el instanceof HTMLVideoElement) {
         teardownVideo(current.el);
@@ -161,112 +189,237 @@ export function StudioPreview({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [config.background]);
 
-  // Sync latest config/verses into refs post-commit (read by the rAF loop).
-  useEffect(() => {
-    configRef.current = config;
-    versesRef.current = verses;
-  });
-
-  // Redraw the static frame on config / verse / active changes (when paused).
+  // Repaint canvas when visual config, verses, or active index changes while paused.
   useEffect(() => {
     ensureFontsReady().then(() => paint(activeIndex));
   }, [config, verses, activeIndex, paint]);
 
-  // Reset to first verse when the timeline changes.
-  useEffect(() => {
-    setActiveIndex(0);
-    setPlaying(false);
-    const a = audioRef.current;
-    if (a) {
-      a.pause();
-      a.currentTime = timeline.audioStartMs / 1000;
-    }
-  }, [timeline.audioStartMs, timeline.audioEndMs, audioUrl]);
+  const pause = useCallback(() => {
+    pauseAllAudio();
+    activeSliceRef.current = null;
+    cancelAnimationFrame(rafRef.current);
+    const pos = sourcePositionAtSceneMs(timelineRef.current, sceneMsRef.current);
+    if (pos) syncBackground(pos.sourceMs / 1000, false);
+    onPlayingChange(false);
+  }, [pauseAllAudio, syncBackground, onPlayingChange]);
+
+  /** Start playing a specific scene timestamp inside `timelineRef.current`. */
+  const engagePlaybackAt = useCallback(
+    async (targetSceneMs: number): Promise<boolean> => {
+      const tl = timelineRef.current;
+      const pos = sourcePositionAtSceneMs(tl, targetSceneMs);
+      if (!pos) return false;
+      pauseAllAudio();
+
+      const gain = clamp(fadeGainAtSceneMs(tl, targetSceneMs), 0, 1);
+      if (pos.inSilence) {
+        activeSliceRef.current = {
+          sliceIndex: pos.sliceIndex,
+          sourceId: pos.sourceId,
+          inSilence: true,
+          wallStartPerf: performance.now(),
+          wallStartSceneMs: targetSceneMs,
+        };
+        syncBackground(pos.sourceMs / 1000, false);
+        return true;
+      }
+
+      const el = audioElsRef.current.get(pos.sourceId);
+      if (!el) return false;
+      el.currentTime = pos.sourceMs / 1000;
+      el.volume = gain;
+      activeSliceRef.current = {
+        sliceIndex: pos.sliceIndex,
+        sourceId: pos.sourceId,
+        inSilence: false,
+        wallStartPerf: performance.now(),
+        wallStartSceneMs: targetSceneMs,
+      };
+      try {
+        await el.play();
+      } catch (err) {
+        console.error("Preview playback failed:", err);
+        activeSliceRef.current = null;
+        return false;
+      }
+      syncBackground(pos.sourceMs / 1000, true);
+      return true;
+    },
+    [pauseAllAudio, syncBackground],
+  );
 
   const loop = useCallback(() => {
-    const a = audioRef.current;
-    if (!a) return;
-    const audioMs = a.currentTime * 1000;
-    if (audioMs >= timeline.audioEndMs - 10) {
-      a.pause();
-      setPlaying(false);
-      const last = timeline.entries.length - 1;
-      setActiveIndex(last);
-      paint(last);
+    const tl = timelineRef.current;
+    const state = activeSliceRef.current;
+    if (!state || tl.durationMs <= 0) return;
+
+    const slice = tl.slices[state.sliceIndex];
+    if (!slice) {
+      pause();
       return;
     }
-    const idx = activeIndexAt(timeline, audioMs);
-    syncBackground(a.currentTime, true);
-    setActiveIndex(idx);
-    paint(idx);
-    rafRef.current = requestAnimationFrame(() => loopRef.current());
-  }, [timeline, paint, syncBackground]);
 
-  // Keep loopRef pointing at the latest loop for self-scheduling rAF frames.
+    let nextSceneMs: number;
+    if (state.inSilence) {
+      nextSceneMs = state.wallStartSceneMs + (performance.now() - state.wallStartPerf);
+    } else {
+      const el = audioElsRef.current.get(state.sourceId);
+      if (!el) {
+        pause();
+        return;
+      }
+      const audioElapsedMs = el.currentTime * 1000 - slice.sourceStartMs;
+      nextSceneMs = slice.sceneStartMs + slice.padBeforeMs + audioElapsedMs;
+      // Guard against browser seeking overshoot or stall at end of source file.
+      if (el.ended) {
+        nextSceneMs = slice.sceneEndMs - slice.padAfterMs;
+      }
+    }
+
+    if (nextSceneMs >= tl.durationMs - 10) {
+      pauseAllAudio();
+      activeSliceRef.current = null;
+      sceneMsRef.current = tl.durationMs;
+      onSceneMsChange(tl.durationMs);
+      const lastIdx = Math.max(0, tl.compiledEntries.length - 1);
+      paint(lastIdx);
+      const endPos = sourcePositionAtSceneMs(tl, tl.durationMs);
+      if (endPos) syncBackground(endPos.sourceMs / 1000, false);
+      onPlayingChange(false);
+      return;
+    }
+
+    const pos = sourcePositionAtSceneMs(tl, nextSceneMs);
+    if (!pos) {
+      pause();
+      return;
+    }
+
+    // Transition smoothly across silence/audio boundaries or disjoint combined clips.
+    if (
+      pos.sliceIndex !== state.sliceIndex ||
+      pos.sourceId !== state.sourceId ||
+      pos.inSilence !== state.inSilence
+    ) {
+      void engagePlaybackAt(nextSceneMs).then((ok) => {
+        if (ok) rafRef.current = requestAnimationFrame(() => loopRef.current());
+        else pause();
+      });
+      sceneMsRef.current = nextSceneMs;
+      onSceneMsChange(nextSceneMs);
+      paint(activeEntryAtSceneMs(tl, nextSceneMs));
+      return;
+    }
+
+    if (!pos.inSilence) {
+      const el = audioElsRef.current.get(pos.sourceId);
+      if (el) el.volume = clamp(fadeGainAtSceneMs(tl, nextSceneMs), 0, 1);
+    }
+
+    sceneMsRef.current = nextSceneMs;
+    onSceneMsChange(nextSceneMs);
+    syncBackground(pos.sourceMs / 1000, !pos.inSilence);
+    paint(activeEntryAtSceneMs(tl, nextSceneMs));
+    rafRef.current = requestAnimationFrame(() => loopRef.current());
+  }, [pause, pauseAllAudio, engagePlaybackAt, onSceneMsChange, onPlayingChange, paint, syncBackground]);
+
   useEffect(() => {
     loopRef.current = loop;
   }, [loop]);
 
   const play = useCallback(async () => {
-    const a = audioRef.current;
-    if (!a) return;
-    const audioMs = a.currentTime * 1000;
-    if (audioMs < timeline.audioStartMs || audioMs >= timeline.audioEndMs - 10) {
-      a.currentTime = timeline.audioStartMs / 1000;
-    }
-    try {
-      // Call play() synchronously within the click gesture — awaiting anything
-      // first (e.g. fonts) would forfeit the user-gesture autoplay grant.
-      await a.play();
-    } catch (err) {
-      // A CORS-tainted source or denied autoplay grant rejects here; surface it
-      // instead of failing silently, and keep the UI in a paused state.
-      console.error("Preview playback failed:", err);
-      setPlaying(false);
+    const tl = timelineRef.current;
+    if (tl.durationMs <= 0) return;
+    const startMs = sceneMsRef.current >= tl.durationMs - 20 ? 0 : sceneMsRef.current;
+    sceneMsRef.current = startMs;
+    onSceneMsChange(startMs);
+    const ok = await engagePlaybackAt(startMs);
+    if (!ok) {
+      onPlayingChange(false);
       return;
     }
-    setPlaying(true);
-    rafRef.current = requestAnimationFrame(loop);
-  }, [timeline, loop]);
+    onPlayingChange(true);
+    rafRef.current = requestAnimationFrame(() => loopRef.current());
+  }, [engagePlaybackAt, onSceneMsChange, onPlayingChange]);
 
-  const pause = useCallback(() => {
-    const a = audioRef.current;
-    a?.pause();
-    if (a) syncBackground(a.currentTime, false);
-    setPlaying(false);
-    cancelAnimationFrame(rafRef.current);
-  }, [syncBackground]);
+  const seekToSceneMs = useCallback(
+    (targetMs: number) => {
+      const tl = timelineRef.current;
+      const clamped = clamp(targetMs, 0, tl.durationMs);
+      const wasPlaying = playingRef.current;
+      if (wasPlaying) {
+        cancelAnimationFrame(rafRef.current);
+      }
+      sceneMsRef.current = clamped;
+      onSceneMsChange(clamped);
+      const idx = activeEntryAtSceneMs(tl, clamped);
+      const pos = sourcePositionAtSceneMs(tl, clamped);
+      if (wasPlaying) {
+        void engagePlaybackAt(clamped).then((ok) => {
+          if (ok) rafRef.current = requestAnimationFrame(() => loopRef.current());
+          else onPlayingChange(false);
+        });
+      } else if (pos) {
+        const el = audioElsRef.current.get(pos.sourceId);
+        if (el) {
+          try {
+            el.currentTime = pos.sourceMs / 1000;
+          } catch {
+            /* metadata may still be loading */
+          }
+        }
+        syncBackground(pos.sourceMs / 1000, false, () => paint(idx));
+      }
+      paint(idx);
+    },
+    [engagePlaybackAt, onSceneMsChange, onPlayingChange, paint, syncBackground],
+  );
+
+  // Respond to external seek requests from the bottom timeline scrubber.
+  useEffect(() => {
+    if (!seekRequest) return;
+    seekToSceneMs(seekRequest.ms);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seekRequest?.nonce]);
 
   const goTo = useCallback(
     (index: number) => {
-      const idx = clamp(index, 0, timeline.entries.length - 1);
-      const a = audioRef.current;
+      const entries = timelineRef.current.compiledEntries;
+      if (entries.length === 0) return;
+      const idx = clamp(index, 0, entries.length - 1);
       pause();
-      if (a && timeline.entries[idx]) {
-        a.currentTime = timeline.entries[idx].startMs / 1000;
-        syncBackground(a.currentTime, false, () => paint(idx));
-      }
-      setActiveIndex(idx);
-      paint(idx);
+      seekToSceneMs(entries[idx].sceneStartMs);
     },
-    [timeline, pause, paint, syncBackground],
+    [pause, seekToSceneMs],
   );
 
-  useEffect(() => () => cancelAnimationFrame(rafRef.current), []);
+  // Pause if timeline duration collapses or unmounts.
+  useEffect(() => {
+    if (sceneMsRef.current > timeline.durationMs) {
+      sceneMsRef.current = 0;
+      onSceneMsChange(0);
+    }
+  }, [timeline.durationMs, onSceneMsChange]);
 
-  const total = timeline.entries.length;
+  useEffect(() => {
+    const els = audioElsRef.current;
+    return () => {
+      cancelAnimationFrame(rafRef.current);
+      for (const el of els.values()) el.pause();
+    };
+  }, []);
+
+  const total = timeline.compiledEntries.length;
+  const activeVerse = verses[activeIndex];
+  const sourceEntries = Object.entries(audioUrls);
 
   return (
-    <div className="flex w-full flex-col items-center gap-4">
+    <div className="flex w-full flex-col items-center gap-3">
       <div
-        className="relative w-full overflow-hidden rounded-2xl border border-border bg-black"
-        // The box keeps its exact aspect ratio while fitting BOTH a max width
-        // (48rem) and a max height (62vh). Capping the width at `62vh × ratio`
-        // is what bounds the height to 62vh for tall ratios without a separate
-        // max-height clamp (which would squash the canvas off-ratio).
+        className="relative w-full overflow-hidden rounded-2xl border border-border bg-black shadow-2xl"
         style={{
           aspectRatio: ASPECT_CSS[config.aspectRatio],
-          maxWidth: `min(48rem, calc(62vh * ${dims.width} / ${dims.height}))`,
+          maxWidth: `min(44rem, calc(46vh * ${dims.width} / ${dims.height}))`,
         }}
       >
         <canvas
@@ -275,51 +428,77 @@ export function StudioPreview({
           height={dims.height}
           className="absolute inset-0 h-full w-full"
         />
-        <audio
-          ref={audioRef}
-          src={audioUrl}
-          crossOrigin={audioUrl.startsWith("blob:") ? undefined : "anonymous"}
-          preload="auto"
-          className="hidden"
-        />
+        {sourceEntries.map(([sourceId, url]) => (
+          <audio
+            key={sourceId}
+            ref={(el) => {
+              if (el) audioElsRef.current.set(sourceId, el);
+              else audioElsRef.current.delete(sourceId);
+            }}
+            src={url}
+            crossOrigin={url.startsWith("blob:") ? undefined : "anonymous"}
+            preload="auto"
+            onLoadedMetadata={(e) => {
+              const dur = e.currentTarget.duration;
+              if (Number.isFinite(dur) && dur > 0) {
+                onSourceDuration?.(sourceId, Math.round(dur * 1000));
+              }
+            }}
+            className="hidden"
+          />
+        ))}
       </div>
 
-      {/* Transport */}
-      <div className="flex items-center gap-3 rounded-full border border-border bg-surface px-2 py-1.5">
+      {/* Transport bar */}
+      <div className="flex flex-wrap items-center justify-center gap-2 rounded-full border border-border bg-surface px-2.5 py-1.5">
         <button
+          type="button"
           onClick={() => goTo(activeIndex - 1)}
           disabled={activeIndex <= 0}
           className="grid h-8 w-8 place-items-center rounded-full text-muted transition-colors hover:text-fg disabled:opacity-30"
-          aria-label="Previous ayah"
+          aria-label="Previous screen"
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M15 18l-6-6 6-6" />
           </svg>
         </button>
         <button
-          onClick={() => (playing ? pause() : play())}
-          className="flex h-9 items-center gap-2 rounded-full bg-white/10 px-4 text-sm font-medium text-fg transition-colors hover:bg-white/15"
+          type="button"
+          onClick={() => (playing ? pause() : void play())}
+          className="flex h-8 items-center gap-2 rounded-full bg-white/10 px-4 text-xs font-medium text-fg transition-colors hover:bg-white/15"
         >
           {playing ? (
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+              <rect x="6" y="5" width="4" height="14" rx="1" />
+              <rect x="14" y="5" width="4" height="14" rx="1" />
+            </svg>
           ) : (
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M8 5v14l11-7z" />
+            </svg>
           )}
           {playing ? "Pause" : "Preview"}
         </button>
-        <span className="px-1 text-xs tabular-nums text-faint">
-          {total ? activeIndex + 1 : 0} / {total}
-        </span>
         <button
+          type="button"
           onClick={() => goTo(activeIndex + 1)}
           disabled={activeIndex >= total - 1}
           className="grid h-8 w-8 place-items-center rounded-full text-muted transition-colors hover:text-fg disabled:opacity-30"
-          aria-label="Next ayah"
+          aria-label="Next screen"
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M9 18l6-6-6-6" />
           </svg>
         </button>
+        <span className="h-4 w-px bg-border" />
+        <span className="px-1.5 text-xs tabular-nums text-muted">
+          {formatTimestamp(sceneMs)} / {formatTimestamp(timeline.durationMs)}
+        </span>
+        {activeVerse && (
+          <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] tabular-nums text-gold">
+            {activeVerse.verseKey}
+          </span>
+        )}
       </div>
     </div>
   );

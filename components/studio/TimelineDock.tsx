@@ -1,0 +1,821 @@
+"use client";
+
+import { useMemo, useRef, useState } from "react";
+import type { Ayah, StudioSource, TimelineSegment } from "@/lib/types";
+import type { CompiledTimeline } from "@/lib/render/audio-fades";
+import { sourcePositionAtSceneMs } from "@/lib/render/audio-fades";
+import { useStudio } from "@/lib/store";
+import { getSurah, getSurahs } from "@/lib/quran/api";
+import { parseVerseKey } from "@/lib/quran/segments";
+import { clamp, cn, formatTimestamp } from "@/lib/utils";
+import { Button } from "@/components/ui/Button";
+import { Eyebrow } from "@/components/ui/controls";
+import { Modal } from "@/components/ui/Modal";
+import { TimestampInput } from "@/components/ui/TimestampInput";
+
+const NUDGE_MS = 200;
+
+type DockMode = "timeline" | "list";
+
+/** Compute a concise badge for a clip group so combined clips are clearly distinguished. */
+function clipBadgeMap(segments: TimelineSegment[]): Map<string, number> {
+  const map = new Map<string, number>();
+  let next = 1;
+  for (const seg of segments) {
+    const key = seg.clipId ?? seg.sourceId;
+    if (!map.has(key)) map.set(key, next++);
+  }
+  return map;
+}
+
+/** Count how many times each verseKey appears, and which occurrence each segment is. */
+function occurrenceLabels(segments: TimelineSegment[]): Map<string, string | null> {
+  const totals = new Map<string, number>();
+  for (const s of segments) totals.set(s.verseKey, (totals.get(s.verseKey) ?? 0) + 1);
+  const seen = new Map<string, number>();
+  const labels = new Map<string, string | null>();
+  for (const s of segments) {
+    const total = totals.get(s.verseKey) ?? 1;
+    const count = (seen.get(s.verseKey) ?? 0) + 1;
+    seen.set(s.verseKey, count);
+    labels.set(s.id, total > 1 ? `×${count}` : null);
+  }
+  return labels;
+}
+
+export function TimelineDock({
+  timeline,
+  sources,
+  ayahByKey,
+  sceneMs,
+  onSeek,
+  onOpenClipsTab,
+}: {
+  timeline: CompiledTimeline;
+  sources: Record<string, StudioSource>;
+  ayahByKey: Map<string, Ayah>;
+  sceneMs: number;
+  onSeek: (sceneMs: number) => void;
+  onOpenClipsTab: () => void;
+}) {
+  const segments = useStudio((s) => s.segments);
+  const selectedSegmentId = useStudio((s) => s.selectedSegmentId);
+  const selectSegment = useStudio((s) => s.selectSegment);
+  const updateSegment = useStudio((s) => s.updateSegment);
+  const removeSegment = useStudio((s) => s.removeSegment);
+  const addSegment = useStudio((s) => s.addSegment);
+  const duplicateSegment = useStudio((s) => s.duplicateSegment);
+  const moveSegment = useStudio((s) => s.moveSegment);
+  const undo = useStudio((s) => s.undo);
+  const redo = useStudio((s) => s.redo);
+  const canUndo = useStudio((s) => s.history.length > 0);
+  const canRedo = useStudio((s) => s.future.length > 0);
+
+  const [mode, setMode] = useState<DockMode>("timeline");
+  const [addOpen, setAddOpen] = useState(false);
+
+  // Add-ayah dialog state
+  const surahs = getSurahs();
+  const [pickSurah, setPickSurah] = useState(() => segments.at(-1)?.surah ?? 1);
+  const [pickAyah, setPickAyah] = useState(() => {
+    const last = segments.at(-1);
+    const max = getSurah(last?.surah ?? 1)?.versesCount ?? 7;
+    return last ? Math.min(max, last.ayah + 1) : 1;
+  });
+
+  const trackRef = useRef<HTMLDivElement>(null);
+
+  const selectedSegment = useMemo(
+    () => segments.find((s) => s.id === selectedSegmentId) ?? segments[0] ?? null,
+    [segments, selectedSegmentId],
+  );
+  const selectedIndex = selectedSegment ? segments.findIndex((s) => s.id === selectedSegment.id) : -1;
+  const selectedSource = selectedSegment ? sources[selectedSegment.sourceId] : undefined;
+
+  const clipBadges = useMemo(() => clipBadgeMap(segments), [segments]);
+  const multiClip = clipBadges.size > 1;
+  const repeatBadges = useMemo(() => occurrenceLabels(segments), [segments]);
+
+  // Map each segment to its scene [startMs, endMs] span inside `timeline`.
+  const segmentSceneSpan = useMemo(() => {
+    const map = new Map<string, { startMs: number; endMs: number }>();
+    for (const entry of timeline.compiledEntries) {
+      const existing = map.get(entry.segmentId);
+      if (!existing) {
+        map.set(entry.segmentId, { startMs: entry.sceneStartMs, endMs: entry.sceneEndMs });
+      } else {
+        existing.startMs = Math.min(existing.startMs, entry.sceneStartMs);
+        existing.endMs = Math.max(existing.endMs, entry.sceneEndMs);
+      }
+    }
+    return map;
+  }, [timeline]);
+
+  // Find adjacent ayahs from the full original recording for one-click extension.
+  const adjacentFromRecording = useMemo(() => {
+    if (!selectedSegment || !selectedSource) return { prev: null, next: null };
+    const avail = selectedSource.availableTimings;
+    if (avail.length === 0) return { prev: null, next: null };
+    const prev =
+      [...avail]
+        .reverse()
+        .find((t) => t.endMs <= selectedSegment.startMs + 250 && t.startMs < selectedSegment.startMs) ?? null;
+    const next =
+      avail.find((t) => t.startMs >= selectedSegment.endMs - 250 && t.endMs > selectedSegment.endMs) ?? null;
+    return { prev, next };
+  }, [selectedSegment, selectedSource]);
+
+  /** Current playhead mapped back to absolute ms inside `selectedSegment`'s source recording. */
+  const playheadSourceMs = useMemo(() => {
+    const pos = sourcePositionAtSceneMs(timeline, sceneMs);
+    if (!pos || !selectedSegment || pos.sourceId !== selectedSegment.sourceId) return null;
+    return Math.round(pos.sourceMs);
+  }, [timeline, sceneMs, selectedSegment]);
+
+  function scrubAtClientX(clientX: number) {
+    const el = trackRef.current;
+    if (!el || timeline.durationMs <= 0) return;
+    const rect = el.getBoundingClientRect();
+    const ratio = clamp((clientX - rect.left) / Math.max(1, rect.width), 0, 1);
+    onSeek(Math.round(ratio * timeline.durationMs));
+  }
+
+  function startTrackScrub(e: React.PointerEvent<HTMLDivElement>) {
+    if (e.button !== 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    scrubAtClientX(e.clientX);
+  }
+
+  function moveTrackScrub(e: React.PointerEvent<HTMLDivElement>) {
+    if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+    scrubAtClientX(e.clientX);
+  }
+
+  /** Drag left/right edge trim handles directly on a timeline block to extend/trim in real time. */
+  function startEdgeDrag(
+    e: React.PointerEvent<HTMLButtonElement>,
+    seg: TimelineSegment,
+    edge: "startMs" | "endMs",
+  ) {
+    e.stopPropagation();
+    if (e.button !== 0 || !trackRef.current || timeline.durationMs <= 0) return;
+    const rect = trackRef.current.getBoundingClientRect();
+    const startX = e.clientX;
+    const initialMs = seg[edge];
+    const msPerPx = timeline.durationMs / Math.max(1, rect.width);
+
+    const onMove = (ev: PointerEvent) => {
+      const deltaMs = Math.round((ev.clientX - startX) * msPerPx);
+      updateSegment(seg.id, { [edge]: initialMs + deltaMs });
+    };
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  }
+
+  function addTimingFromRecording(timing: StudioSource["availableTimings"][number], insertBefore = false) {
+    if (!selectedSegment) return;
+    const ref = parseVerseKey(timing.verseKey);
+    const afterId = insertBefore
+      ? (selectedIndex > 0 ? segments[selectedIndex - 1].id : null)
+      : selectedSegment.id;
+
+    if (insertBefore && selectedIndex === 0) {
+      // Insert at the very start by replacing via add + move, or using replaceSegments.
+      const created: TimelineSegment = {
+        id: `seg-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+        sourceId: selectedSegment.sourceId,
+        verseKey: timing.verseKey,
+        surah: ref.surah,
+        ayah: timing.number || ref.ayah,
+        startMs: timing.startMs,
+        endMs: timing.endMs,
+        words: timing.words,
+        clipId: selectedSegment.clipId,
+      };
+      useStudio.getState().replaceSegments([created, ...segments]);
+      selectSegment(created.id);
+      return;
+    }
+
+    addSegment(
+      {
+        sourceId: selectedSegment.sourceId,
+        verseKey: timing.verseKey,
+        surah: ref.surah,
+        ayah: timing.number || ref.ayah,
+        startMs: timing.startMs,
+        endMs: timing.endMs,
+        words: timing.words,
+        clipId: selectedSegment.clipId,
+      },
+      afterId,
+    );
+  }
+
+  function openAddModal() {
+    const base = selectedSegment ?? segments.at(-1);
+    const sNum = base?.surah ?? 1;
+    const maxAyah = getSurah(sNum)?.versesCount ?? 7;
+    setPickSurah(sNum);
+    setPickAyah(base ? Math.min(maxAyah, base.ayah + 1) : 1);
+    setAddOpen(true);
+  }
+
+  function confirmAddAyah() {
+    const targetSource = selectedSource ?? Object.values(sources)[0];
+    if (!targetSource) return;
+    const verseKey = `${pickSurah}:${pickAyah}`;
+    // If this ayah exists in the full original recording, reuse its exact timestamps!
+    const fromRecording = targetSource.availableTimings.find((t) => t.verseKey === verseKey);
+    const lastSeg = selectedSegment ?? segments.at(-1);
+    const fallbackStart = lastSeg ? lastSeg.endMs : 0;
+    const maxEnd = targetSource.durationMs ?? fallbackStart + 5000;
+    const startMs = fromRecording ? fromRecording.startMs : Math.min(fallbackStart, Math.max(0, maxEnd - 1000));
+    const endMs = fromRecording ? fromRecording.endMs : Math.min(maxEnd, startMs + 4000);
+
+    addSegment(
+      {
+        sourceId: targetSource.id,
+        verseKey,
+        surah: pickSurah,
+        ayah: pickAyah,
+        startMs,
+        endMs: Math.max(startMs + 500, endMs),
+        words: fromRecording?.words,
+        clipId: lastSeg?.clipId,
+      },
+      selectedSegment?.id ?? null,
+    );
+    setAddOpen(false);
+  }
+
+  const totalDur = Math.max(1, timeline.durationMs);
+  const playheadPct = clamp((sceneMs / totalDur) * 100, 0, 100);
+  const fadeInPct = clamp((timeline.fadeIn.durationMs / totalDur) * 100, 0, 45);
+  const fadeOutPct = clamp((timeline.fadeOut.durationMs / totalDur) * 100, 0, 45);
+  const chosenSurahMeta = getSurah(pickSurah) ?? surahs[0];
+
+  // Ruler ticks (5 evenly spaced marks across the timeline).
+  const ticks = useMemo(() => {
+    const count = 5;
+    return Array.from({ length: count + 1 }, (_, i) => ({
+      pct: (i / count) * 100,
+      ms: Math.round((timeline.durationMs * i) / count),
+    }));
+  }, [timeline.durationMs]);
+
+  return (
+    <section
+      aria-label="Studio timeline"
+      className="flex shrink-0 flex-col border-t border-border bg-bg-soft"
+    >
+      {/* Toolbar */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2">
+        <div className="flex items-center rounded-lg border border-border bg-surface p-0.5 text-xs">
+          {(["timeline", "list"] as const).map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => setMode(tab)}
+              className={cn(
+                "rounded-md px-2.5 py-1 capitalize transition-colors",
+                mode === tab ? "bg-white/12 text-fg" : "text-muted hover:text-fg",
+              )}
+            >
+              {tab}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={undo}
+            disabled={!canUndo}
+            title="Undo"
+            aria-label="Undo timeline change"
+            className="rounded-lg border border-border bg-surface px-2 py-1 text-xs text-muted transition-colors hover:text-fg disabled:opacity-35"
+          >
+            Undo
+          </button>
+          <button
+            type="button"
+            onClick={redo}
+            disabled={!canRedo}
+            title="Redo"
+            aria-label="Redo timeline change"
+            className="rounded-lg border border-border bg-surface px-2 py-1 text-xs text-muted transition-colors hover:text-fg disabled:opacity-35"
+          >
+            Redo
+          </button>
+        </div>
+
+        <span className="h-4 w-px bg-border" />
+
+        <Button size="sm" variant="secondary" onClick={openAddModal}>
+          + Add ayah
+        </Button>
+        <Button size="sm" variant="secondary" onClick={onOpenClipsTab}>
+          + Combine clip
+        </Button>
+
+        <div className="ml-auto flex flex-wrap items-center gap-2 text-xs text-muted">
+          {timeline.fadeIn.durationMs > 0 && (
+            <span className="rounded-md border border-emerald/30 bg-emerald/10 px-2 py-0.5 text-[11px] tabular-nums text-emerald">
+              Fade in {timeline.fadeIn.durationMs}ms
+            </span>
+          )}
+          {timeline.fadeOut.durationMs > 0 && (
+            <span className="rounded-md border border-gold/30 bg-gold/10 px-2 py-0.5 text-[11px] tabular-nums text-gold">
+              Fade out {timeline.fadeOut.durationMs}ms
+            </span>
+          )}
+          <span className="tabular-nums text-faint">
+            {segments.length} {segments.length === 1 ? "ayah" : "ayahs"}
+            {multiClip ? ` · ${clipBadges.size} clips` : ""}
+          </span>
+        </div>
+      </div>
+
+      {mode === "timeline" ? (
+        <div className="space-y-3 px-4 py-3">
+          {/* Interactive time ruler + visual segment track */}
+          <div className="space-y-1">
+            {/* Ruler */}
+            <div
+              onPointerDown={startTrackScrub}
+              onPointerMove={moveTrackScrub}
+              className="relative h-5 cursor-ew-resize select-none"
+            >
+              {ticks.map((tick, i) => (
+                <span
+                  key={i}
+                  className={cn(
+                    "absolute top-0 text-[10px] tabular-nums text-faint",
+                    i === 0 ? "translate-x-0" : i === ticks.length - 1 ? "-translate-x-full" : "-translate-x-1/2",
+                  )}
+                  style={{ left: `${tick.pct}%` }}
+                >
+                  {formatTimestamp(tick.ms)}
+                </span>
+              ))}
+            </div>
+
+            {/* Track lane */}
+            <div
+              ref={trackRef}
+              onPointerDown={startTrackScrub}
+              onPointerMove={moveTrackScrub}
+              className="relative h-14 w-full cursor-pointer select-none overflow-hidden rounded-xl border border-border bg-bg"
+            >
+              {/* Segment blocks */}
+              {segments.map((seg) => {
+                const span = segmentSceneSpan.get(seg.id);
+                if (!span) return null;
+                const leftPct = (span.startMs / totalDur) * 100;
+                const widthPct = Math.max(1.5, ((span.endMs - span.startMs) / totalDur) * 100);
+                const isSelected = seg.id === selectedSegment?.id;
+                const clipNum = clipBadges.get(seg.clipId ?? seg.sourceId) ?? 1;
+                const repeatBadge = repeatBadges.get(seg.id);
+                const ayahText = ayahByKey.get(seg.verseKey)?.arabic ?? "";
+
+                return (
+                  <div
+                    key={seg.id}
+                    role="button"
+                    tabIndex={0}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      selectSegment(seg.id);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        selectSegment(seg.id);
+                      }
+                    }}
+                    style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
+                    className={cn(
+                      "group absolute inset-y-1 flex flex-col justify-between overflow-hidden rounded-lg border px-2 py-1 text-left transition-colors",
+                      isSelected
+                        ? "z-20 border-gold bg-gold/15 shadow-[0_0_0_1px_rgba(212,175,55,0.4)]"
+                        : clipNum % 2 === 1
+                          ? "z-10 border-emerald/35 bg-emerald/10 hover:border-emerald/60"
+                          : "z-10 border-sky-400/35 bg-sky-400/10 hover:border-sky-400/60",
+                    )}
+                  >
+                    <div className="flex items-center gap-1 overflow-hidden">
+                      <span className="shrink-0 text-[11px] font-medium tabular-nums text-fg">
+                        {seg.verseKey}
+                      </span>
+                      {repeatBadge && (
+                        <span className="shrink-0 rounded bg-gold/20 px-1 text-[9px] text-gold">
+                          {repeatBadge}
+                        </span>
+                      )}
+                      {multiClip && (
+                        <span className="ml-auto shrink-0 text-[9px] text-muted">C{clipNum}</span>
+                      )}
+                    </div>
+                    <div dir="rtl" className="arabic truncate text-xs text-muted">
+                      {ayahText}
+                    </div>
+
+                    {/* Draggable left/right trim handles on the selected block */}
+                    {isSelected && (
+                      <>
+                        <button
+                          type="button"
+                          aria-label={`Trim start of ${seg.verseKey}`}
+                          onPointerDown={(e) => startEdgeDrag(e, seg, "startMs")}
+                          className="absolute inset-y-0 left-0 w-2 cursor-ew-resize bg-gold/60 hover:bg-gold"
+                        />
+                        <button
+                          type="button"
+                          aria-label={`Trim end of ${seg.verseKey}`}
+                          onPointerDown={(e) => startEdgeDrag(e, seg, "endMs")}
+                          className="absolute inset-y-0 right-0 w-2 cursor-ew-resize bg-gold/60 hover:bg-gold"
+                        />
+                      </>
+                    )}
+                  </div>
+                );
+              })}
+
+              {/* Fade-in visual ramp overlay */}
+              {fadeInPct > 0 && (
+                <div
+                  className="pointer-events-none absolute inset-y-0 left-0 z-25"
+                  style={{ width: `${fadeInPct}%` }}
+                >
+                  <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-full w-full">
+                    <polygon points="0,0 100,0 0,100" fill="rgba(0,0,0,0.55)" />
+                    <line x1="0" y1="100" x2="100" y2="0" stroke="#34d399" strokeWidth="3" />
+                  </svg>
+                </div>
+              )}
+
+              {/* Fade-out visual ramp overlay */}
+              {fadeOutPct > 0 && (
+                <div
+                  className="pointer-events-none absolute inset-y-0 right-0 z-25"
+                  style={{ width: `${fadeOutPct}%` }}
+                >
+                  <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-full w-full">
+                    <polygon points="0,0 100,0 100,100" fill="rgba(0,0,0,0.55)" />
+                    <line x1="0" y1="0" x2="100" y2="100" stroke="#e5c158" strokeWidth="3" />
+                  </svg>
+                </div>
+              )}
+
+              {/* Playhead needle */}
+              <div
+                className="pointer-events-none absolute inset-y-0 z-30 w-0.5 bg-emerald shadow-[0_0_8px_rgba(52,211,153,0.9)]"
+                style={{ left: `${playheadPct}%` }}
+              >
+                <span className="absolute -left-1.5 -top-0.5 h-2.5 w-3.5 rounded-b-sm bg-emerald" />
+              </div>
+            </div>
+          </div>
+
+          {/* Selected segment editing bar */}
+          {selectedSegment && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-border bg-surface px-3 py-2.5">
+              <div className="min-w-0 max-w-xs">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-medium text-gold">{selectedSegment.verseKey}</span>
+                  <span className="text-[11px] text-faint">
+                    {getSurah(selectedSegment.surah)?.nameSimple}
+                  </span>
+                  {selectedSource?.durationMs && (
+                    <span className="text-[10px] tabular-nums text-faint">
+                      (recording: {formatTimestamp(selectedSource.durationMs)})
+                    </span>
+                  )}
+                </div>
+                <p dir="rtl" className="arabic truncate text-sm text-fg">
+                  {ayahByKey.get(selectedSegment.verseKey)?.arabic ?? ""}
+                </p>
+              </div>
+
+              {/* Start editor */}
+              <div className="flex items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-2 py-1">
+                <span className="text-[10px] uppercase tracking-wider text-faint">Start</span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateSegment(selectedSegment.id, { startMs: selectedSegment.startMs - NUDGE_MS })
+                  }
+                  aria-label="Move start earlier"
+                  className="h-6 w-6 rounded border border-border text-xs text-muted hover:text-fg"
+                >
+                  −
+                </button>
+                <TimestampInput
+                  label="Selected ayah start"
+                  valueMs={selectedSegment.startMs}
+                  onChange={(startMs) => updateSegment(selectedSegment.id, { startMs })}
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateSegment(selectedSegment.id, { startMs: selectedSegment.startMs + NUDGE_MS })
+                  }
+                  aria-label="Move start later"
+                  className="h-6 w-6 rounded border border-border text-xs text-muted hover:text-fg"
+                >
+                  +
+                </button>
+                {playheadSourceMs !== null && (
+                  <button
+                    type="button"
+                    onClick={() => updateSegment(selectedSegment.id, { startMs: playheadSourceMs })}
+                    className="rounded px-1.5 py-0.5 text-[10px] text-emerald hover:bg-emerald/10"
+                    title="Set start to current playhead"
+                  >
+                    Here
+                  </button>
+                )}
+              </div>
+
+              {/* End editor */}
+              <div className="flex items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-2 py-1">
+                <span className="text-[10px] uppercase tracking-wider text-faint">End</span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateSegment(selectedSegment.id, { endMs: selectedSegment.endMs - NUDGE_MS })
+                  }
+                  aria-label="Move end earlier"
+                  className="h-6 w-6 rounded border border-border text-xs text-muted hover:text-fg"
+                >
+                  −
+                </button>
+                <TimestampInput
+                  label="Selected ayah end"
+                  valueMs={selectedSegment.endMs}
+                  onChange={(endMs) => updateSegment(selectedSegment.id, { endMs })}
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateSegment(selectedSegment.id, { endMs: selectedSegment.endMs + NUDGE_MS })
+                  }
+                  aria-label="Move end later"
+                  className="h-6 w-6 rounded border border-border text-xs text-muted hover:text-fg"
+                >
+                  +
+                </button>
+                {playheadSourceMs !== null && (
+                  <button
+                    type="button"
+                    onClick={() => updateSegment(selectedSegment.id, { endMs: playheadSourceMs })}
+                    className="rounded px-1.5 py-0.5 text-[10px] text-emerald hover:bg-emerald/10"
+                    title="Set end to current playhead"
+                  >
+                    Here
+                  </button>
+                )}
+              </div>
+
+              {/* Quick actions */}
+              <div className="ml-auto flex flex-wrap items-center gap-1">
+                {adjacentFromRecording.prev && (
+                  <button
+                    type="button"
+                    onClick={() => addTimingFromRecording(adjacentFromRecording.prev!, true)}
+                    className="rounded-lg border border-emerald/40 bg-emerald/10 px-2 py-1 text-[11px] text-emerald hover:bg-emerald/20"
+                    title="Pull previous ayah from original recording"
+                  >
+                    + {adjacentFromRecording.prev.verseKey}
+                  </button>
+                )}
+                {adjacentFromRecording.next && (
+                  <button
+                    type="button"
+                    onClick={() => addTimingFromRecording(adjacentFromRecording.next!, false)}
+                    className="rounded-lg border border-emerald/40 bg-emerald/10 px-2 py-1 text-[11px] text-emerald hover:bg-emerald/20"
+                    title="Pull next ayah from original recording"
+                  >
+                    + {adjacentFromRecording.next.verseKey}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => moveSegment(selectedSegment.id, -1)}
+                  disabled={selectedIndex <= 0}
+                  aria-label="Move ayah earlier"
+                  className="rounded-lg border border-border bg-surface-2 px-2 py-1 text-xs text-muted hover:text-fg disabled:opacity-35"
+                >
+                  ←
+                </button>
+                <button
+                  type="button"
+                  onClick={() => moveSegment(selectedSegment.id, 1)}
+                  disabled={selectedIndex >= segments.length - 1}
+                  aria-label="Move ayah later"
+                  className="rounded-lg border border-border bg-surface-2 px-2 py-1 text-xs text-muted hover:text-fg disabled:opacity-35"
+                >
+                  →
+                </button>
+                <button
+                  type="button"
+                  onClick={() => duplicateSegment(selectedSegment.id)}
+                  className="rounded-lg border border-border bg-surface-2 px-2 py-1 text-[11px] text-muted hover:text-fg"
+                >
+                  Duplicate
+                </button>
+                <button
+                  type="button"
+                  onClick={() => removeSegment(selectedSegment.id)}
+                  disabled={segments.length <= 1}
+                  className="rounded-lg border border-red-500/30 bg-red-500/10 px-2 py-1 text-[11px] text-red-300 hover:bg-red-500/20 disabled:opacity-35"
+                >
+                  Remove
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      ) : (
+        /* Detailed row-by-row list view */
+        <div className="max-h-56 overflow-y-auto px-4 py-3">
+          <ul className="space-y-2">
+            {segments.map((seg, idx) => {
+              const span = segmentSceneSpan.get(seg.id);
+              const isSelected = seg.id === selectedSegment?.id;
+              const repeatBadge = repeatBadges.get(seg.id);
+              return (
+                <li
+                  key={seg.id}
+                  onClick={() => selectSegment(seg.id)}
+                  className={cn(
+                    "flex flex-wrap items-center gap-3 rounded-xl border px-3 py-2 text-xs transition-colors",
+                    isSelected
+                      ? "border-gold/60 bg-gold/[0.06]"
+                      : "border-border bg-surface hover:border-border-strong",
+                  )}
+                >
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      selectSegment(seg.id);
+                      if (span) onSeek(span.startMs);
+                    }}
+                    className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-border bg-surface-2 text-muted hover:text-emerald"
+                    aria-label={`Jump to ${seg.verseKey}`}
+                  >
+                    <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M8 5v14l11-7z" />
+                    </svg>
+                  </button>
+                  <span className="w-12 shrink-0 font-medium tabular-nums text-gold">
+                    {seg.verseKey}
+                    {repeatBadge ? ` ${repeatBadge}` : ""}
+                  </span>
+                  <span dir="rtl" className="arabic min-w-0 flex-1 truncate text-right text-sm text-fg">
+                    {ayahByKey.get(seg.verseKey)?.arabic ?? ""}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <TimestampInput
+                      label={`Ayah ${seg.verseKey} start`}
+                      valueMs={seg.startMs}
+                      onChange={(startMs) => updateSegment(seg.id, { startMs })}
+                    />
+                    <span className="text-faint">to</span>
+                    <TimestampInput
+                      label={`Ayah ${seg.verseKey} end`}
+                      valueMs={seg.endMs}
+                      onChange={(endMs) => updateSegment(seg.id, { endMs })}
+                    />
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={idx === 0}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        moveSegment(seg.id, -1);
+                      }}
+                      className="rounded border border-border px-1.5 py-0.5 text-muted hover:text-fg disabled:opacity-30"
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      disabled={idx === segments.length - 1}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        moveSegment(seg.id, 1);
+                      }}
+                      className="rounded border border-border px-1.5 py-0.5 text-muted hover:text-fg disabled:opacity-30"
+                    >
+                      ↓
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        duplicateSegment(seg.id);
+                      }}
+                      className="rounded border border-border px-1.5 py-0.5 text-muted hover:text-fg"
+                    >
+                      Dup
+                    </button>
+                    <button
+                      type="button"
+                      disabled={segments.length <= 1}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        removeSegment(seg.id);
+                      }}
+                      className="rounded border border-red-500/30 px-1.5 py-0.5 text-red-300 hover:bg-red-500/10 disabled:opacity-30"
+                    >
+                      ×
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+
+      {/* Add ayah modal */}
+      <Modal open={addOpen} onClose={() => setAddOpen(false)} title="Add ayah to timeline">
+        <div className="space-y-4 p-5">
+          {selectedSource && selectedSource.availableTimings.length > 0 && (
+            <div className="space-y-2">
+              <Eyebrow>From the full original recording</Eyebrow>
+              <div className="flex max-h-36 flex-wrap gap-1.5 overflow-y-auto rounded-xl border border-border bg-surface p-2.5">
+                {selectedSource.availableTimings.map((t, i) => (
+                  <button
+                    key={`${t.verseKey}-${t.startMs}-${i}`}
+                    type="button"
+                    onClick={() => {
+                      addTimingFromRecording(t, false);
+                      setAddOpen(false);
+                    }}
+                    className="rounded-lg border border-border bg-surface-2 px-2.5 py-1 text-xs tabular-nums text-fg transition-colors hover:border-emerald/60 hover:text-emerald"
+                  >
+                    {t.verseKey} ({formatTimestamp(t.startMs)})
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="space-y-3 border-t border-border pt-4">
+            <Eyebrow>Or pick any surah and ayah</Eyebrow>
+            <div className="grid grid-cols-3 gap-3">
+              <div className="col-span-2 space-y-1">
+                <span className="text-xs text-muted">Surah</span>
+                <select
+                  value={pickSurah}
+                  onChange={(e) => {
+                    const num = Number(e.target.value);
+                    setPickSurah(num);
+                    setPickAyah(1);
+                  }}
+                  className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-fg outline-none"
+                >
+                  {surahs.map((s) => (
+                    <option key={s.number} value={s.number} className="bg-bg-soft">
+                      {s.number}. {s.nameSimple}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1">
+                <span className="text-xs text-muted">Ayah</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={chosenSurahMeta.versesCount}
+                  value={pickAyah}
+                  onChange={(e) =>
+                    setPickAyah(clamp(Number(e.target.value) || 1, 1, chosenSurahMeta.versesCount))
+                  }
+                  className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-fg outline-none"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button variant="ghost" onClick={() => setAddOpen(false)}>
+                Cancel
+              </Button>
+              <Button variant="gold" onClick={confirmAddAyah}>
+                Add ayah
+              </Button>
+            </div>
+          </div>
+        </div>
+      </Modal>
+    </section>
+  );
+}
