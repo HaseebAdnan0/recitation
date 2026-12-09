@@ -14,7 +14,7 @@ export default function ClipsPage() {
       <header className="space-y-2">
         <h1 className="font-display text-3xl text-fg">Clip finder</h1>
         <p className="max-w-2xl text-sm text-muted">
-          Upload a long recitation or choose a reciter. {BRAND_NAME} matches the audio to the ayahs and finds
+          Make short recitation videos. Upload a long recitation or choose a reciter. {BRAND_NAME} matches the audio to the ayahs and finds
           complete passages, each a full thought from one proper stopping point to the next. Open any
           passage in the Studio to make a video.
         </p>

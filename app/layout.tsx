@@ -17,9 +17,9 @@ const geist = Geist({
 // origin (e.g. https://ayahtv.com); falls back to localhost for dev.
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
-const title = `${BRAND_NAME}: Quran recitation videos`;
+const title = `${BRAND_NAME}: Make Quran recitation videos`;
 const description =
-  "Pick a surah and a reciter, or upload your own recitation, and export a video with the Arabic text and translation of each ayah.";
+  "Choose a surah and reciter, or upload your own recitation, and make a video with the Arabic text and translation of each ayah. Find short clips in long recitations.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),

@@ -11,7 +11,7 @@ export default function Home() {
     <main className="mx-auto w-full max-w-6xl px-5 pb-24 pt-16 sm:px-8 sm:pt-24">
       <Hero />
 
-      <div className="mt-16 space-y-12">
+      <div id="make-video" className="mt-16 scroll-mt-20 space-y-12">
         <PopularPresets />
         <ImportRecitationCard />
         <SurahGrid surahs={surahs} />

@@ -28,20 +28,29 @@ const SIZES: Record<Size, string> = {
   lg: "h-12 px-6 text-sm rounded-xl gap-2",
 };
 
+/** Button looks for links that navigate. */
+export function buttonClass({
+  variant = "secondary",
+  size = "md",
+  className,
+}: Pick<ButtonProps, "variant" | "size" | "className">): string {
+  return cn(
+    "inline-flex items-center justify-center font-medium transition-colors outline-none",
+    "focus-visible:ring-2 focus-visible:ring-emerald/60 disabled:cursor-not-allowed",
+    VARIANTS[variant],
+    SIZES[size],
+    className,
+  );
+}
+
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { variant = "secondary", size = "md", className, ...props },
+  { variant, size, className, ...props },
   ref,
 ) {
   return (
     <button
       ref={ref}
-      className={cn(
-        "inline-flex items-center justify-center font-medium transition-colors outline-none",
-        "focus-visible:ring-2 focus-visible:ring-emerald/60 disabled:cursor-not-allowed",
-        VARIANTS[variant],
-        SIZES[size],
-        className,
-      )}
+      className={buttonClass({ variant, size, className })}
       {...props}
     />
   );
