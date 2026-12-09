@@ -8,6 +8,8 @@ export const PROXY_HOST_SUFFIXES = [
   "quranicaudio.com",
   "quran.com",
   "tarteel.ai",
+  // Haramain Taraweeh recordings streamed with credit from Internet Archive
+  "archive.org",
   // Pexels
   "pexels.com",
   // Vimeo (Pexels video files are sometimes served here)

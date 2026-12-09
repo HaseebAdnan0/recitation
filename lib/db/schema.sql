@@ -96,3 +96,15 @@ CREATE TABLE IF NOT EXISTS reports (
   KEY idx_report_rec (recitation_id),
   CONSTRAINT fk_report_rec FOREIGN KEY (recitation_id) REFERENCES recitations(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Cached ayah timings for Haramain Taraweeh recordings streamed from archive.org.
+-- No audio bytes are ever stored here; only the computed verse timing metadata.
+CREATE TABLE IF NOT EXISTS archive_timings (
+  mosque       ENUM('makkah','madinah') NOT NULL,
+  hijri_year   SMALLINT UNSIGNED        NOT NULL,
+  surah_number SMALLINT UNSIGNED        NOT NULL,
+  item_id      VARCHAR(120)             NOT NULL,
+  timings_json JSON                     NOT NULL,
+  updated_at   TIMESTAMP                NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (mosque, hijri_year, surah_number)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

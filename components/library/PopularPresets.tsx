@@ -3,7 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useStudio } from "@/lib/store";
 import { getSurah, getReciter, reciterLabel } from "@/lib/quran/api";
+import { archiveLabel } from "@/lib/quran/archive";
 import { ReciterSelect } from "@/components/ui/ReciterSelect";
+import { ArchiveYearSelect } from "@/components/ui/ArchiveYearSelect";
 import { Eyebrow } from "@/components/ui/controls";
 import { cn, range } from "@/lib/utils";
 
@@ -33,8 +35,14 @@ export function PopularPresets() {
   const beginSurah = useStudio((s) => s.beginSurah);
   const setSelectedAyahs = useStudio((s) => s.setSelectedAyahs);
   const reciter = useStudio((s) => getReciter(s.config.reciterId));
+  const archiveRecitation = useStudio((s) => s.config.archiveRecitation);
 
   const surahs = POPULAR_SURAHS.map(getSurah).filter((s) => s !== undefined);
+  const sourceCaption = archiveRecitation
+    ? `${archiveLabel(archiveRecitation)} (archive.org)`
+    : reciter
+      ? reciterLabel(reciter)
+      : "Recitation";
 
   function stage(surahNumber: number, versesCount: number) {
     beginSurah(surahNumber);
@@ -44,15 +52,27 @@ export function PopularPresets() {
 
   return (
     <section className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <Eyebrow>Popular recitations</Eyebrow>
-        <div className="flex items-center gap-3">
-          <label htmlFor="library-reciter" className="label-eyebrow shrink-0">
-            Reciter
-          </label>
-          <ReciterSelect id="library-reciter" className="w-full sm:w-80" />
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="flex items-center gap-2">
+            <label htmlFor="library-reciter" className="label-eyebrow shrink-0">
+              Reciter
+            </label>
+            <ReciterSelect
+              id="library-reciter"
+              className={cn("w-full sm:w-64", archiveRecitation && "opacity-60")}
+            />
+          </div>
+          <ArchiveYearSelect className="w-full sm:w-auto sm:min-w-[14rem]" />
         </div>
       </div>
+      {archiveRecitation && (
+        <p className="text-xs text-muted">
+          Streaming <span className="text-emerald">{archiveLabel(archiveRecitation)}</span> directly
+          from Internet Archive with credit. Choose any surah below to sync and open in Studio.
+        </p>
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
         {surahs.map((surah) => (
           <button
@@ -76,7 +96,7 @@ export function PopularPresets() {
                 </div>
               </div>
               <div className="mt-0.5 truncate text-xs text-muted">
-                {reciter ? reciterLabel(reciter) : "Recitation"}
+                {sourceCaption}
               </div>
             </div>
           </button>
