@@ -132,16 +132,32 @@ interface LocatedPhrase {
   ayahs: number[];
 }
 
-/** Every ASR phrase that points into exactly one surah, in recording order. */
-function locatePhrases(asrTexts: string[], index: PassageIndex): LocatedPhrase[] {
+/** An ASR phrase found in more than one surah: it can't say where the reciter is. */
+interface SharedPhrase {
+  word: number;
+  hits: Location[];
+}
+
+/**
+ * Every ASR phrase that points into exactly one surah, in recording order, plus
+ * the phrases shared between surahs.
+ */
+function locatePhrases(
+  asrTexts: string[],
+  index: PassageIndex,
+): { located: LocatedPhrase[]; shared: SharedPhrase[] } {
   const tokens = asrTexts.flatMap((text, word) => tokenizeArabic(text).map((token) => ({ token, word })));
   const located: LocatedPhrase[] = [];
+  const shared: SharedPhrase[] = [];
   for (let i = 0; i + NGRAM <= tokens.length; i++) {
     const window = tokens.slice(i, i + NGRAM);
     const hits = index.get(window.map((t) => t.token).join(" "));
     if (!hits || hits.length > MAX_HITS_PER_NGRAM) continue;
     const surahs = new Set(hits.map((h) => h.surah));
-    if (surahs.size !== 1) continue;
+    if (surahs.size !== 1) {
+      shared.push({ word: window[0].word, hits });
+      continue;
+    }
     located.push({
       word: window[0].word,
       lastWord: window[NGRAM - 1].word,
@@ -149,7 +165,23 @@ function locatePhrases(asrTexts: string[], index: PassageIndex): LocatedPhrase[]
       ayahs: hits.map((h) => h.ayah),
     });
   }
-  return located;
+  return { located, shared };
+}
+
+/**
+ * Ayahs of `surah` that shared phrases inside the run point at. Without them,
+ * ayahs repeated word for word elsewhere (23:5-8 are 70:29-32) leave a gap
+ * that splits the run and drops its opening ayahs.
+ */
+function sharedAyahsInRun(phrases: LocatedPhrase[], shared: SharedPhrase[]): number[] {
+  const { surah } = phrases[0];
+  // Opening ayahs are often shared too (حم, طسم), so look a little before the
+  // first unique phrase.
+  const first = phrases[0].word - RUN_MARGIN_WORDS;
+  const last = phrases[phrases.length - 1].lastWord;
+  return shared
+    .filter((p) => p.word >= first && p.word <= last)
+    .flatMap((p) => p.hits.filter((h) => h.surah === surah).map((h) => h.ayah));
 }
 
 /** True when most of the next few located phrases are in `surah`. */
@@ -159,9 +191,9 @@ function switchConfirmed(phrases: LocatedPhrase[], from: number, surah: number):
   return ahead.filter((p) => p.surah === surah).length >= needed;
 }
 
-function toRun(phrases: LocatedPhrase[], wordCount: number): RecitedRun {
+function toRun(phrases: LocatedPhrase[], shared: SharedPhrase[], wordCount: number): RecitedRun {
   const surah = phrases[0].surah;
-  const { from, to } = densestRun(phrases.flatMap((p) => p.ayahs));
+  const { from, to } = densestRun([...phrases.flatMap((p) => p.ayahs), ...sharedAyahsInRun(phrases, shared)]);
   const inSpan = phrases.filter((p) => p.ayahs.some((a) => a >= from && a <= to));
   const anchors: Anchor[] = inSpan
     .filter((p) => Math.max(...p.ayahs) - Math.min(...p.ayahs) <= 1)
@@ -230,7 +262,7 @@ function separateRuns(runs: RecitedRun[], words: AlignmentWord[]): void {
  * empty list when too little of it matches the Qur'an to say.
  */
 export function findRecitedRuns(words: AlignmentWord[], index: PassageIndex): RecitedRun[] {
-  const phrases = locatePhrases(
+  const { located: phrases, shared } = locatePhrases(
     words.map((w) => w.text),
     index,
   );
@@ -249,7 +281,7 @@ export function findRecitedRuns(words: AlignmentWord[], index: PassageIndex): Re
 
   const runs = groups
     .filter((g) => g.length >= MIN_RUN_PHRASES)
-    .map((g) => toRun(g, words.length));
+    .map((g) => toRun(g, shared, words.length));
   separateRuns(runs, rejoinOpenings(words, runs));
   return runs;
 }
@@ -260,7 +292,7 @@ export function findRecitedRuns(words: AlignmentWord[], index: PassageIndex): Re
  */
 export function anchorsIn(asrTexts: string[], ayahs: VerseText[]): Anchor[] {
   return locatePhrases(asrTexts, buildPassageIndex(ayahs))
-    .filter((p) => Math.max(...p.ayahs) - Math.min(...p.ayahs) <= 1)
+    .located.filter((p) => Math.max(...p.ayahs) - Math.min(...p.ayahs) <= 1)
     .map((p) => ({ word: p.word, minAyah: Math.min(...p.ayahs), maxAyah: Math.max(...p.ayahs) }));
 }
 

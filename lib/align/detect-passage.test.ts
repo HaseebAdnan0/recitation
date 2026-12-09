@@ -77,6 +77,35 @@ describe("findRecitedRuns", () => {
   });
 });
 
+describe("findRecitedRuns with ayahs repeated in another surah", () => {
+  // Surah 50's ayahs 3-7 recur word for word as surah 60's 2-6, the way
+  // 23:5-8 recur as 70:29-32. Surahs 40 and 41 open alike, like the حم surahs.
+  const repeated = ["نور هدى رحمة", "صبر شكر ذكر", "خير بر تقوى", "حق عدل قسط", "سلم امن روح"];
+  const surah50 = ["كتب قرأ فهم", "سمع بصر علم", ...repeated, "ارض سماء بحر", "جبل نهر شجر"];
+  const surah60 = ["شمس قمر نجم", ...repeated, "ليل نهار فجر"];
+  const surah40 = ["حم", "تنزيل الكتاب من", "الله العزيز العليم", "غافر الذنب وقابل", "التوب شديد العقاب"];
+  const surah41 = ["حم", "تنزيل الكتاب من", "الرحمن الرحيم كريم"];
+  const toVerses = (surah: number, ayahs: string[]) =>
+    ayahs.map((arabic, i) => ({ verseKey: `${surah}:${i + 1}`, arabic }));
+  const sharedIndex = buildPassageIndex([
+    ...toVerses(40, surah40),
+    ...toVerses(41, surah41),
+    ...toVerses(50, surah50),
+    ...toVerses(60, surah60),
+  ]);
+
+  it("keeps the ayahs before a repeated stretch", () => {
+    const runs = findRecitedRuns(spoken(words(surah50.join(" "))), sharedIndex);
+    expect(runs).toHaveLength(1);
+    expect(runs[0]).toMatchObject({ surah: 50, fromAyah: 1, toAyah: 9 });
+  });
+
+  it("keeps an opening ayah that other surahs share", () => {
+    const runs = findRecitedRuns(spoken(words(surah40.join(" "))), sharedIndex);
+    expect(runs[0]).toMatchObject({ surah: 40, fromAyah: 1, toAyah: 5 });
+  });
+});
+
 describe("chunkRun", () => {
   const wordsPerAyah = new Map([
     [2, 4],
