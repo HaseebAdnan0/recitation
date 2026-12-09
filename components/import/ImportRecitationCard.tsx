@@ -7,16 +7,24 @@ import type {
   AudioSource,
   VerseTiming,
 } from "@/lib/types";
-import { getChapterVerses, getSurahs } from "@/lib/quran/api";
+import { getChapterVerses } from "@/lib/quran/api";
+import {
+  longestSegment,
+  parseVerseKey,
+  segmentLabel,
+  segmentsLabel,
+  segmentsOfSpan,
+  segmentsOfTimings,
+  spansOfSegments,
+  type AyahSpan,
+} from "@/lib/quran/segments";
 import { useStudio } from "@/lib/store";
-import { clamp, cn, range } from "@/lib/utils";
+import { cn, range } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
-import { Eyebrow, Toggle } from "@/components/ui/controls";
+import { Eyebrow, Segmented, Toggle } from "@/components/ui/controls";
 import { Modal, Spinner } from "@/components/ui/Modal";
 import { MarkingReview } from "@/components/import/MarkingReview";
-import { PassageWarnings } from "@/components/passage/PassageWarnings";
-import { useSurahWords } from "@/hooks/useSurahWords";
-import { reviewPassage } from "@/lib/quran/waqf";
+import { PassageEditor } from "@/components/import/PassageEditor";
 import { useSession } from "@/components/auth/SessionProvider";
 import { BRAND_NAME } from "@/lib/brand";
 import { extractSpeechPieces } from "@/lib/clips/media";
@@ -58,6 +66,16 @@ function isAudioFile(file: File): boolean {
 /** Which drop zone a file is being dragged over, for highlighting. */
 type DragTarget = "card" | "field" | null;
 
+/** Whether the ayahs recited are found from the speech or chosen by hand. */
+type PassageMode = "detect" | "choose";
+
+const PASSAGE_MODES: Array<{ value: PassageMode; label: string }> = [
+  { value: "detect", label: "Detect automatically" },
+  { value: "choose", label: "Choose myself" },
+];
+
+const DEFAULT_SPANS: AyahSpan[] = [{ start: { surah: 1, ayah: 1 }, end: { surah: 1, ayah: 7 } }];
+
 type Step = "intro" | "config" | "aligning" | "review";
 
 interface ReviewAyah {
@@ -72,8 +90,8 @@ const INTRO_STEPS = [
     text: "Choose an MP3 or other audio file of your own recitation.",
   },
   {
-    title: "Pick the passage",
-    text: "Select the surah and the range of ayahs you recited.",
+    title: "Find the ayahs",
+    text: `${BRAND_NAME} detects the surahs and ayahs you recited, or you choose them yourself.`,
   },
   {
     title: "Detect timestamps",
@@ -108,8 +126,6 @@ export function ImportRecitationCard() {
   const setCustomProject = useStudio((s) => s.setCustomProject);
   const { user } = useSession();
 
-  const surahs = useMemo(() => getSurahs(), []);
-
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<Step>("intro");
 
@@ -129,45 +145,31 @@ export function ImportRecitationCard() {
   // True once confirm() has handed the URL to the Studio session; prevents the
   // cleanup paths from revoking a URL the Studio now owns.
   const handedOffRef = useRef(false);
-  const [surahNumber, setSurahNumber] = useState(1);
-  const [from, setFrom] = useState(1);
-  const [to, setTo] = useState(7);
+  const [passageMode, setPassageMode] = useState<PassageMode>("detect");
+  const [spans, setSpans] = useState<AyahSpan[]>(DEFAULT_SPANS);
 
   // Alignment result + review state.
   const [verses, setVerses] = useState<VerseTiming[]>([]);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
-  /** Known ayah text for the selected range (for the review screen). */
-  const [arabicByNumber, setArabicByNumber] = useState<Map<number, string>>(
+  /** Arabic text of the recited ayahs by verse key (for the review screen). */
+  const [arabicByKey, setArabicByKey] = useState<Map<string, string>>(
     new Map(),
   );
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [dragTarget, setDragTarget] = useState<DragTarget>(null);
 
-  const surah = surahs.find((s) => s.number === surahNumber);
-  const versesCount = surah?.versesCount ?? 1;
-  const clampedFrom = clamp(from, 1, versesCount);
-  const clampedTo = clamp(to, clampedFrom, versesCount);
-  const ayahNumbers = range(clampedFrom, clampedTo);
-  const k = ayahNumbers.length;
-
-  const surahWords = useSurahWords(open ? surahNumber : null);
-  const passage = { fromAyah: clampedFrom, toAyah: clampedTo };
-  const passageReview = surahWords?.length ? reviewPassage(surahWords, passage) : null;
+  const segments = useMemo(() => segmentsOfTimings(verses), [verses]);
 
   const reviewAyahs: ReviewAyah[] = useMemo(
     () =>
-      ayahNumbers.map((n) => {
-        const v = verses.find((t) => t.number === n);
-        return {
-          number: n,
-          verseKey: v?.verseKey ?? `${surahNumber}:${n}`,
-          arabic: arabicByNumber.get(n) ?? "",
-        };
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [verses, surahNumber, clampedFrom, clampedTo, arabicByNumber],
+      verses.map(({ number, verseKey }) => ({
+        number,
+        verseKey,
+        arabic: arabicByKey.get(verseKey) ?? "",
+      })),
+    [verses, arabicByKey],
   );
 
   function resetFlow() {
@@ -180,13 +182,12 @@ export function ImportRecitationCard() {
     setStep("intro");
     setTitle("");
     setFile(null);
-    setSurahNumber(1);
-    setFrom(1);
-    setTo(7);
+    setPassageMode("detect");
+    setSpans(DEFAULT_SPANS);
     setVerses([]);
     setWarnings([]);
     setError(null);
-    setArabicByNumber(new Map());
+    setArabicByKey(new Map());
     setDurationMs(0);
     setReciterName("");
     setAnonymous(false);
@@ -198,14 +199,6 @@ export function ImportRecitationCard() {
     setOpen(false);
     // Defer reset so the modal can animate out cleanly.
     setTimeout(resetFlow, 0);
-  }
-
-  function onSurahChange(n: number) {
-    const s = surahs.find((x) => x.number === n);
-    const count = s?.versesCount ?? 1;
-    setSurahNumber(n);
-    setFrom(1);
-    setTo(count);
   }
 
   function selectFile(f: File | null) {
@@ -281,16 +274,12 @@ export function ImportRecitationCard() {
         body.append("audio", piece.audio);
         body.append("offsetMs", String(piece.offsetMs));
       }
-      body.set("surah", String(surahNumber));
-      body.set("from", String(clampedFrom));
-      body.set("to", String(clampedTo));
+      if (passageMode === "choose") {
+        body.set("segments", JSON.stringify(spans.flatMap(segmentsOfSpan)));
+      }
       body.set("durationMs", String(detectedMs));
 
-      // Fetch alignment + known Arabic text (for the review screen) in parallel.
-      const [res, allVerses] = await Promise.all([
-        fetch("/api/align", { method: "POST", body }),
-        getChapterVerses(surahNumber, {}).catch(() => []),
-      ]);
+      const res = await fetch("/api/align", { method: "POST", body });
       if (!res.ok) {
         const data = (await res.json().catch(() => null)) as
           | { error?: string }
@@ -298,10 +287,11 @@ export function ImportRecitationCard() {
         throw new Error(data?.error ?? `Timestamp detection failed (error ${res.status}). Try again.`);
       }
       const data = (await res.json()) as AlignmentResult;
-      const textMap = new Map<number, string>();
-      for (const v of allVerses) textMap.set(v.number, v.arabic);
-      setArabicByNumber(textMap);
-      setVerses(data.verses);
+      const timings = data.passages?.flatMap((p) => p.verses) ?? data.verses;
+      const recitedSurahs = [...new Set(timings.map((t) => parseVerseKey(t.verseKey).surah))];
+      const texts = await Promise.all(recitedSurahs.map((n) => getChapterVerses(n, {}).catch(() => [])));
+      setArabicByKey(new Map(texts.flat().map((v) => [v.verseKey, v.arabic])));
+      setVerses(timings);
       setWarnings(data.warnings ?? []);
       setStep("review");
     } catch (err) {
@@ -310,15 +300,22 @@ export function ImportRecitationCard() {
     }
   }
 
+  /** Back to the form with the ayahs found filled in, ready to correct. */
+  function correctPassages() {
+    setSpans(spansOfSegments(segments));
+    setPassageMode("choose");
+    setStep("config");
+  }
+
   /**
    * Publish the reviewed recitation to the community: upload the audio straight
    * to R2 with a presigned URL, then save the metadata + timings.
    */
   async function publishToCommunity() {
     if (!file || verses.length === 0) return;
-    const publishTitle =
-      title.trim() ||
-      `${surah?.nameSimple ?? `Surah ${surahNumber}`} ${clampedFrom} to ${clampedTo}`;
+    // The community lists one surah per recitation; the timings keep every passage.
+    const main = longestSegment(segments)!;
+    const publishTitle = title.trim() || segmentLabel(main);
     setPublishStatus("uploading");
     setPublishError(null);
     try {
@@ -357,9 +354,9 @@ export function ImportRecitationCard() {
           uploadId,
           key,
           title: publishTitle,
-          surahNumber,
-          ayahStart: clampedFrom,
-          ayahEnd: clampedTo,
+          surahNumber: main.surah,
+          ayahStart: main.fromAyah,
+          ayahEnd: main.toAyah,
           reciterName: reciterName.trim() || undefined,
           isAnonymous: anonymous,
           durationMs,
@@ -379,7 +376,8 @@ export function ImportRecitationCard() {
 
   function confirm() {
     const url = objectUrl;
-    if (!url || !file) return;
+    const [first] = segments;
+    if (!url || !file || !first) return;
     const audio: AudioSource = {
       kind: "custom",
       url,
@@ -388,8 +386,8 @@ export function ImportRecitationCard() {
     // The object URL now belongs to the studio session; don't revoke it on close.
     handedOffRef.current = true;
     setCustomProject({
-      surahNumber,
-      ayahs: ayahNumbers,
+      surahNumber: first.surah,
+      ayahs: range(first.fromAyah, first.toAyah),
       audio,
       timings: verses,
       title: title.trim() || undefined,
@@ -406,7 +404,7 @@ export function ImportRecitationCard() {
       setVerses([]);
       setWarnings([]);
       setError(null);
-      setArabicByNumber(new Map());
+      setArabicByKey(new Map());
       setDurationMs(0);
       setReciterName("");
       setAnonymous(false);
@@ -422,7 +420,7 @@ export function ImportRecitationCard() {
       : step === "aligning"
         ? "Detecting timestamps"
         : step === "config"
-          ? "Choose the passage"
+          ? "Add your audio"
           : "Import my recitation";
 
   return (
@@ -563,57 +561,16 @@ export function ImportRecitationCard() {
               </div>
 
               <div className="space-y-2">
-                <Eyebrow>Surah</Eyebrow>
-                <select
-                  value={surahNumber}
-                  onChange={(e) => onSurahChange(Number(e.target.value))}
-                  className="w-full rounded-xl border border-border bg-surface px-3 py-2.5 text-sm text-fg outline-none transition-colors focus:border-border-strong"
-                >
-                  {surahs.map((s) => (
-                    <option key={s.number} value={s.number}>
-                      {`${s.number}. ${s.nameSimple} ${s.nameArabic} (${s.versesCount} ayahs)`}
-                    </option>
-                  ))}
-                </select>
+                <Eyebrow>Surah and ayahs</Eyebrow>
+                <Segmented options={PASSAGE_MODES} value={passageMode} onChange={setPassageMode} />
+                {passageMode === "detect" ? (
+                  <p className="text-xs text-muted">
+                    {BRAND_NAME} listens to the audio and finds every surah and ayah recited.
+                  </p>
+                ) : (
+                  <PassageEditor spans={spans} onChange={setSpans} />
+                )}
               </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-2">
-                  <Eyebrow>From ayah</Eyebrow>
-                  <input
-                    type="number"
-                    min={1}
-                    max={versesCount}
-                    value={clampedFrom}
-                    onChange={(e) =>
-                      setFrom(clamp(Number(e.target.value) || 1, 1, versesCount))
-                    }
-                    className="w-full rounded-xl border border-border bg-surface px-3 py-2.5 text-sm text-fg outline-none transition-colors focus:border-border-strong"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Eyebrow>To ayah</Eyebrow>
-                  <input
-                    type="number"
-                    min={clampedFrom}
-                    max={versesCount}
-                    value={clampedTo}
-                    onChange={(e) =>
-                      setTo(
-                        clamp(
-                          Number(e.target.value) || clampedFrom,
-                          clampedFrom,
-                          versesCount,
-                        ),
-                      )
-                    }
-                    className="w-full rounded-xl border border-border bg-surface px-3 py-2.5 text-sm text-fg outline-none transition-colors focus:border-border-strong"
-                  />
-                </div>
-              </div>
-
-              {/* The audio is fixed, so these are heads-ups, not one-click fixes. */}
-              <PassageWarnings review={passageReview} passage={passage} />
 
               <div className="flex items-center justify-between gap-3">
                 <Button variant="ghost" onClick={() => setStep("intro")}>
@@ -624,7 +581,7 @@ export function ImportRecitationCard() {
                   onClick={runAlignment}
                   disabled={!file}
                 >
-                  Detect timestamps ({k} {k === 1 ? "ayah" : "ayahs"})
+                  {passageMode === "detect" ? "Find ayahs" : "Time ayahs"}
                 </Button>
               </div>
             </div>
@@ -658,6 +615,15 @@ export function ImportRecitationCard() {
                   ))}
                 </div>
               )}
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface px-3 py-2">
+                <div className="min-w-0">
+                  <Eyebrow>Ayahs found</Eyebrow>
+                  <div className="text-sm text-fg">{segmentsLabel(segments)}</div>
+                </div>
+                <Button variant="secondary" size="sm" className="shrink-0" onClick={correctPassages}>
+                  Change
+                </Button>
+              </div>
               {objectUrl && (
                 <MarkingReview
                   audioUrl={objectUrl}

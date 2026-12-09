@@ -135,7 +135,7 @@ export function MarkingReview({
             if (!t) return null;
             return (
               <li
-                key={a.verseKey}
+                key={`${i}-${a.verseKey}`}
                 className="rounded-2xl border border-border bg-surface-2 p-4"
               >
                 <div className="flex items-start justify-between gap-3">

@@ -1,10 +1,10 @@
 "use client";
 
 import type { PassageRange } from "@/lib/types";
-import type { CutVerdict, PassageReview } from "@/lib/quran/waqf";
+import type { CutSeverity, CutVerdict, PassageReview } from "@/lib/quran/waqf";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
-import { SEVERITY_TONE } from "@/components/passage/severity";
+import { SEVERITY_DOT } from "@/components/passage/severity";
 
 function startFixLabel(fix: PassageRange, current: PassageRange): string {
   return fix.fromAyah === current.fromAyah
@@ -18,6 +18,15 @@ function endFixLabel(fix: PassageRange, current: PassageRange): string {
     : `Extend to ayah ${fix.toAyah}`;
 }
 
+const SEVERITY_TEXT: Record<CutSeverity, string> = {
+  ok: "text-emerald",
+  soft: "text-gold",
+  high: "text-red-300",
+};
+
+const OK_MESSAGE = "A recommended stopping point.";
+
+/** One edge's verdict. Every severity takes the same space, so nothing jumps as it changes. */
 function Verdict({
   edge,
   verdict,
@@ -29,20 +38,16 @@ function Verdict({
   fixLabel?: string;
   onFix?: () => void;
 }) {
+  const { severity, message } = verdict;
   return (
-    <div
-      role={verdict.severity === "high" ? "alert" : "status"}
-      className={cn(
-        "flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border px-3 py-2 text-xs",
-        SEVERITY_TONE[verdict.severity],
-      )}
-    >
-      <span className="font-medium">
-        {edge}: {verdict.severity === "high" ? "not a stopping point" : "allowed, not ideal"}
+    <div className="flex min-h-9 items-center gap-2 text-xs">
+      <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", SEVERITY_DOT[severity])} aria-hidden />
+      <span className={cn("w-8 shrink-0 font-medium", SEVERITY_TEXT[severity])}>{edge}</span>
+      <span role={severity === "high" ? "alert" : "status"} className="min-w-0 flex-1 text-fg/80">
+        {severity === "ok" ? OK_MESSAGE : message}
       </span>
-      <span className="text-fg/80">{verdict.message}</span>
       {fixLabel && onFix && (
-        <Button size="sm" variant="secondary" className="ml-auto" onClick={onFix}>
+        <Button size="sm" variant="secondary" className="shrink-0" onClick={onFix}>
           {fixLabel}
         </Button>
       )}
@@ -53,7 +58,7 @@ function Verdict({
 /**
  * Stop-point warnings for a passage's start and end, with one-click fixes.
  * `canApply` lets a caller hide fixes it cannot honour (e.g. custom audio that
- * has no timings outside the imported ayahs).
+ * has no timings outside the imported ayahs). Holds its height for every verdict.
  */
 export function PassageWarnings({
   review,
@@ -69,39 +74,23 @@ export function PassageWarnings({
   className?: string;
 }) {
   if (!review || !passage) return null;
-  const startBad = review.start.severity !== "ok";
-  const endBad = review.end.severity !== "ok";
-
-  if (!startBad && !endBad) {
-    return (
-      <p className={cn("flex items-center gap-2 text-xs text-emerald", className)}>
-        <span className="h-1.5 w-1.5 rounded-full bg-emerald" aria-hidden />
-        Starts and ends at recommended stopping points.
-      </p>
-    );
-  }
-
   const startFix = review.startFix && canApply(review.startFix) ? review.startFix : undefined;
   const endFix = review.endFix && canApply(review.endFix) ? review.endFix : undefined;
 
   return (
-    <div className={cn("space-y-2", className)}>
-      {startBad && (
-        <Verdict
-          edge="Start"
-          verdict={review.start}
-          fixLabel={startFix && startFixLabel(startFix, passage)}
-          onFix={startFix && onApply ? () => onApply(startFix) : undefined}
-        />
-      )}
-      {endBad && (
-        <Verdict
-          edge="End"
-          verdict={review.end}
-          fixLabel={endFix && endFixLabel(endFix, passage)}
-          onFix={endFix && onApply ? () => onApply(endFix) : undefined}
-        />
-      )}
+    <div className={className}>
+      <Verdict
+        edge="Start"
+        verdict={review.start}
+        fixLabel={startFix && startFixLabel(startFix, passage)}
+        onFix={startFix && onApply ? () => onApply(startFix) : undefined}
+      />
+      <Verdict
+        edge="End"
+        verdict={review.end}
+        fixLabel={endFix && endFixLabel(endFix, passage)}
+        onFix={endFix && onApply ? () => onApply(endFix) : undefined}
+      />
     </div>
   );
 }

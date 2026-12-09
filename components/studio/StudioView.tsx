@@ -12,7 +12,8 @@ import {
 import { buildTimeline, canTrim, trimTimings } from "@/lib/render/timing";
 import { buildScreens } from "@/lib/render/screens";
 import { passageOf, reviewPassage } from "@/lib/quran/waqf";
-import { useSurahWords } from "@/hooks/useSurahWords";
+import { segmentsLabel, segmentsOfTimings } from "@/lib/quran/segments";
+import { useManySurahWords } from "@/hooks/useSurahWords";
 import { PassageWarnings } from "@/components/passage/PassageWarnings";
 import { proxied } from "@/lib/proxy-hosts";
 import { Button } from "@/components/ui/Button";
@@ -48,8 +49,19 @@ export function StudioView() {
   const isCustom = !!customAudio;
   const surah = surahNumber ? getSurah(surahNumber) : undefined;
 
-  const surahWords = useSurahWords(surahNumber);
-  const [translationMap, setTranslationMap] = useState<Map<number, string> | null>(null);
+  const segments = useMemo(
+    () => (isCustom ? segmentsOfTimings(customTimings ?? []) : []),
+    [isCustom, customTimings],
+  );
+  // Ayah numbers alone are ambiguous here, so the whole recording plays.
+  const severalPassages = segments.length > 1;
+  const surahsKey = [...new Set(severalPassages ? segments.map((s) => s.surah) : [surahNumber ?? 0])]
+    .filter(Boolean)
+    .join(",");
+  const wordsBySurah = useManySurahWords(surahsKey ? surahsKey.split(",").map(Number) : []);
+  const surahWords = severalPassages ? null : (wordsBySurah?.get(surahNumber ?? 0) ?? null);
+  /** Translations by verse key. */
+  const [translationMap, setTranslationMap] = useState<Map<string, string> | null>(null);
   const [audio, setAudio] = useState<{ audioUrl: string; timings: VerseTiming[] } | null>(null);
   const [audioErr, setAudioErr] = useState<string | null>(null);
 
@@ -61,17 +73,21 @@ export function StudioView() {
     if (!surahNumber) router.replace("/");
   }, [surahNumber, router]);
 
-  // Translation (per surah + translation id).
+  // Translations of every surah recited.
   useEffect(() => {
-    if (!surahNumber) return;
+    if (!surahsKey) return;
     let alive = true;
-    getChapterTranslation(surahNumber, config.translationId)
-      .then((m) => alive && setTranslationMap(m))
-      .catch(() => alive && setTranslationMap(new Map()));
+    const byVerseKey = async (surah: number) => {
+      const byAyah = await getChapterTranslation(surah, config.translationId);
+      return [...byAyah].map(([ayah, text]): [string, string] => [`${surah}:${ayah}`, text]);
+    };
+    Promise.all(surahsKey.split(",").map((n) => byVerseKey(Number(n)).catch(() => []))).then(
+      (entries) => alive && setTranslationMap(new Map(entries.flat())),
+    );
     return () => {
       alive = false;
     };
-  }, [surahNumber, config.translationId]);
+  }, [surahsKey, config.translationId]);
 
   // Audio + timings.
   useEffect(() => {
@@ -103,38 +119,38 @@ export function StudioView() {
 
   const trim = useMemo(() => ({ startWord, endWord }), [startWord, endWord]);
   const selectedTimings = useMemo(
-    () => (audio?.timings ?? []).filter((t) => selectedSet.has(t.number)),
-    [audio, selectedSet],
+    () => (audio?.timings ?? []).filter((t) => severalPassages || selectedSet.has(t.number)),
+    [audio, severalPassages, selectedSet],
   );
-  const trimmable = canTrim(selectedTimings, trim);
+  const trimmable = !severalPassages && canTrim(selectedTimings, trim);
 
-  const ayahByNumber = useMemo(
-    () => new Map((surahWords ?? []).map((a) => [a.number, a])),
-    [surahWords],
+  const ayahByKey = useMemo(
+    () => new Map([...(wordsBySurah?.values() ?? [])].flat().map((a) => [a.verseKey, a])),
+    [wordsBySurah],
   );
 
   // One screen per ayah, except long ayahs, which are split across several.
   const screens = useMemo(() => {
     const timings = [...(trimmable ? trimTimings(selectedTimings, trim) : selectedTimings)].sort(
-      (a, b) => a.number - b.number,
+      (a, b) => a.startMs - b.startMs,
     );
     const lastIndex = timings.length - 1;
     return buildScreens(
       timings.map((timing, index) => {
         const fromWord = trimmable && index === 0 ? startWord : null;
         const toWord = trimmable && index === lastIndex ? endWord : null;
-        const ayah = ayahByNumber.get(timing.number);
+        const ayah = ayahByKey.get(timing.verseKey);
         return {
           timing,
           words: ayah?.words,
           arabic: ayahText(ayah, fromWord, toWord),
-          translation: translationMap?.get(timing.number),
+          translation: translationMap?.get(timing.verseKey),
           fromWord,
           toWord,
         };
       }),
     );
-  }, [selectedTimings, trim, trimmable, startWord, endWord, ayahByNumber, translationMap]);
+  }, [selectedTimings, trim, trimmable, startWord, endWord, ayahByKey, translationMap]);
 
   const timeline = useMemo(() => buildTimeline(screens), [screens]);
   const displayVerses = useMemo<DisplayVerse[]>(
@@ -142,7 +158,10 @@ export function StudioView() {
     [screens],
   );
 
-  const passage = useMemo(() => passageOf(selectedAyahs, trim), [selectedAyahs, trim]);
+  const passage = useMemo(
+    () => (severalPassages ? null : passageOf(selectedAyahs, trim)),
+    [severalPassages, selectedAyahs, trim],
+  );
   const review = useMemo(
     () => (passage && surahWords?.length ? reviewPassage(surahWords, passage) : null),
     [passage, surahWords],
@@ -162,7 +181,8 @@ export function StudioView() {
     );
   }
 
-  const loading = !surahWords || !audio;
+  const loading = !wordsBySurah || !audio;
+  const ayahTotal = severalPassages ? selectedTimings.length : selectedAyahs.length;
   const trimmed = startWord !== null || endWord !== null;
   const ready = displayVerses.length > 0 && timeline.durationMs > 0;
 
@@ -174,7 +194,7 @@ export function StudioView() {
       background: config.background,
       verses: displayVerses.map((v) => ({ arabic: v.arabic, translation: v.translation })),
       timeline,
-      fileName: `${surah!.nameSimple.replace(/[^\w]+/g, "")}_${selectedAyahs[0]}-${selectedAyahs[selectedAyahs.length - 1]}.mp4`,
+      fileName: `${(severalPassages ? segmentsLabel(segments) : `${surah!.nameSimple}_${selectedAyahs[0]}-${selectedAyahs[selectedAyahs.length - 1]}`).replace(/[^\w-]+/g, "")}.mp4`,
     });
     setExportOpen(true);
   }
@@ -183,12 +203,12 @@ export function StudioView() {
     <div className="flex flex-col lg:h-[100dvh] lg:overflow-hidden">
       {/* Top bar */}
       <header className="flex shrink-0 items-center justify-between border-b border-border px-5 py-3">
-        <Link href={`/surah/${surah.number}`} className="flex items-center gap-2 text-sm text-muted transition-colors hover:text-fg">
+        <Link href={severalPassages ? "/" : `/surah/${surah.number}`} className="flex items-center gap-2 text-sm text-muted transition-colors hover:text-fg">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M15 18l-6-6 6-6" /></svg>
           Back
         </Link>
         <div className="text-sm text-muted">
-          {title || `Studio: ${surah.nameSimple}`}
+          {title || `Studio: ${severalPassages ? segmentsLabel(segments) : surah.nameSimple}`}
         </div>
         <div className="w-12" />
       </header>
@@ -217,8 +237,9 @@ export function StudioView() {
         <aside className="flex w-full flex-col border-t border-border lg:min-h-0 lg:w-[380px] lg:border-l lg:border-t-0">
           <div className="flex-1 overflow-y-auto p-5 lg:min-h-0">
             <ControlPanel
-              surah={surah}
-              selectedCount={selectedAyahs.length}
+              eyebrow={severalPassages ? `${segments.length} passages` : `Surah ${surah.number}`}
+              heading={severalPassages ? segmentsLabel(segments) : surah.nameSimple}
+              selectedCount={ayahTotal}
               estimateMs={timeline.durationMs}
               isCustom={isCustom}
             />

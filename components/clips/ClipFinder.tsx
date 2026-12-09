@@ -18,6 +18,7 @@ import {
   getSurah,
   getSurahs,
 } from "@/lib/quran/api";
+import type { AyahSegment } from "@/lib/quran/segments";
 import { useStudio } from "@/lib/store";
 import { useManySurahWords } from "@/hooks/useSurahWords";
 import { clamp, cn, range } from "@/lib/utils";
@@ -64,16 +65,14 @@ interface Analysis {
   unavailable?: string;
 }
 
-async function requestAlignment(pieces: SpeechPiece[], manual: { surah: number; from: number; to: number } | null) {
+async function requestAlignment(pieces: SpeechPiece[], manual: AyahSegment | null) {
   const body = new FormData();
   for (const piece of pieces) {
     body.append("audio", piece.audio);
     body.append("offsetMs", String(piece.offsetMs));
   }
   if (manual) {
-    body.set("surah", String(manual.surah));
-    body.set("from", String(manual.from));
-    body.set("to", String(manual.to));
+    body.set("segments", JSON.stringify([manual]));
   }
   const res = await fetch("/api/align", { method: "POST", body });
   if (!res.ok) {
@@ -229,7 +228,7 @@ export function ClipFinder() {
 
   /** Match an uploaded recording to its ayahs, and listen to it. */
   async function analyseUpload(upload: File): Promise<Analysis> {
-    const manual = chosenSurah ? { surah: chosenSurah.number, from, to } : null;
+    const manual = chosenSurah ? { surah: chosenSurah.number, fromAyah: from, toAyah: to } : null;
     const alignment = extractSpeechPieces(upload, (p) => setProgress((s) => ({ ...s, extract: p }))).then(
       (pieces) => {
         setProgress((s) => ({ ...s, extract: 1 }));

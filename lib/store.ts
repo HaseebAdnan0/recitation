@@ -9,6 +9,7 @@ import type {
   VerseTiming,
 } from "@/lib/types";
 import { DEFAULT_RECITER_ID, DEFAULT_TRANSLATION_ID } from "@/lib/quran/api";
+import { segmentsOfTimings } from "@/lib/quran/segments";
 import { range } from "@/lib/utils";
 
 export const DEFAULT_CONFIG: StudioConfig = {
@@ -107,7 +108,9 @@ export const useStudio = create<StudioState>((set) => ({
   beginSurah: (surahNumber) =>
     set((s) => {
       // Switching surah clears any previous (different) selection + custom audio.
-      if (s.surahNumber === surahNumber) return {};
+      // So does a recording of several passages, which one surah's page can't show.
+      const severalPassages = segmentsOfTimings(s.customTimings ?? []).length > 1;
+      if (s.surahNumber === surahNumber && !severalPassages) return {};
       return {
         surahNumber,
         selectedAyahs: [],
