@@ -54,7 +54,7 @@ export function PopularPresets() {
     <section className="space-y-4">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <Eyebrow>Popular recitations</Eyebrow>
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div data-tour="home-reciter" className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="flex items-center gap-2">
             <label htmlFor="library-reciter" className="label-eyebrow shrink-0">
               Reciter

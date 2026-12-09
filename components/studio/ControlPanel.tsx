@@ -78,14 +78,15 @@ export function ControlPanel({
       <div className="grid grid-cols-3 gap-1 rounded-xl border border-border bg-surface p-1">
         {(
           [
-            { id: "style", label: "Style" },
-            { id: "audio", label: "Audio & Fades" },
-            { id: "clips", label: "Clips" },
+            { id: "style", label: "Look", tour: "studio-tab-look" },
+            { id: "audio", label: "Sound", tour: "studio-tab-sound" },
+            { id: "clips", label: "Clips", tour: "studio-tab-clips" },
           ] as const
         ).map((item) => (
           <button
             key={item.id}
             type="button"
+            data-tour={item.tour}
             onClick={() => onTabChange(item.id)}
             className={cn(
               "rounded-lg px-2 py-1.5 text-xs font-medium transition-colors",
@@ -242,9 +243,9 @@ export function ControlPanel({
             )}
           </div>
 
-          {/* Fade In & Fade Out with overlap */}
-          <div className="space-y-2 border-t border-border pt-4">
-            <Eyebrow>Audio fades</Eyebrow>
+          {/* Fade In & Fade Out */}
+          <div data-tour="studio-fades" className="space-y-2 border-t border-border pt-4">
+            <Eyebrow>Soft start and end</Eyebrow>
             <FadeControls value={config.fades} onChange={setFades} />
           </div>
         </div>

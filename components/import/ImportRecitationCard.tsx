@@ -429,6 +429,7 @@ export function ImportRecitationCard() {
       {/* ── Entry card ── */}
       <button
         type="button"
+        data-tour="home-import"
         onClick={() => setOpen(true)}
         onDragOver={dragOverHandler("card")}
         onDragLeave={() => setDragTarget(null)}

@@ -316,22 +316,24 @@ export function TimelineDock({
 
         <span className="h-4 w-px bg-border" />
 
-        <Button size="sm" variant="secondary" onClick={openAddModal}>
-          + Add ayah
-        </Button>
-        <Button size="sm" variant="secondary" onClick={onOpenClipsTab}>
-          + Combine clip
-        </Button>
+        <div data-tour="studio-add-controls" className="flex items-center gap-1.5">
+          <Button size="sm" variant="secondary" onClick={openAddModal}>
+            + Add ayah
+          </Button>
+          <Button size="sm" variant="secondary" onClick={onOpenClipsTab}>
+            + Join clip
+          </Button>
+        </div>
 
         <div className="ml-auto flex flex-wrap items-center gap-2 text-xs text-muted">
           {timeline.fadeIn.durationMs > 0 && (
             <span className="rounded-md border border-emerald/30 bg-emerald/10 px-2 py-0.5 text-[11px] tabular-nums text-emerald">
-              Fade in {timeline.fadeIn.durationMs}ms
+              Fade in {(timeline.fadeIn.durationMs / 1000).toFixed(1)}s
             </span>
           )}
           {timeline.fadeOut.durationMs > 0 && (
             <span className="rounded-md border border-gold/30 bg-gold/10 px-2 py-0.5 text-[11px] tabular-nums text-gold">
-              Fade out {timeline.fadeOut.durationMs}ms
+              Fade out {(timeline.fadeOut.durationMs / 1000).toFixed(1)}s
             </span>
           )}
           <span className="tabular-nums text-faint">
@@ -344,7 +346,10 @@ export function TimelineDock({
       {mode === "timeline" ? (
         <div className="space-y-3 px-4 py-3">
           {/* Interactive time ruler + visual segment track */}
-          <div className="space-y-1">
+          <div data-tour="studio-timeline" className="space-y-1">
+            <div className="flex items-center justify-between text-[11px] text-faint">
+              <span>Click any ayah to edit it, or drag its gold edges to trim or extend.</span>
+            </div>
             {/* Ruler */}
             <div
               onPointerDown={startTrackScrub}
@@ -484,7 +489,10 @@ export function TimelineDock({
 
           {/* Selected segment editing bar */}
           {selectedSegment && (
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-border bg-surface px-3 py-2.5">
+            <div
+              data-tour="studio-segment-bar"
+              className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-border bg-surface px-3 py-2.5"
+            >
               <div className="min-w-0 max-w-xs">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-medium text-gold">{selectedSegment.verseKey}</span>
@@ -493,7 +501,7 @@ export function TimelineDock({
                   </span>
                   {selectedSource?.durationMs && (
                     <span className="text-[10px] tabular-nums text-faint">
-                      (recording: {formatTimestamp(selectedSource.durationMs)})
+                      (full audio: {formatTimestamp(selectedSource.durationMs)})
                     </span>
                   )}
                 </div>
@@ -504,12 +512,13 @@ export function TimelineDock({
 
               {/* Start editor */}
               <div className="flex items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-2 py-1">
-                <span className="text-[10px] uppercase tracking-wider text-faint">Start</span>
+                <span className="text-[10px] uppercase tracking-wider text-faint">Starts</span>
                 <button
                   type="button"
                   onClick={() =>
                     updateSegment(selectedSegment.id, { startMs: selectedSegment.startMs - NUDGE_MS })
                   }
+                  title="Move start 0.2s earlier"
                   aria-label="Move start earlier"
                   className="h-6 w-6 rounded border border-border text-xs text-muted hover:text-fg"
                 >
@@ -525,6 +534,7 @@ export function TimelineDock({
                   onClick={() =>
                     updateSegment(selectedSegment.id, { startMs: selectedSegment.startMs + NUDGE_MS })
                   }
+                  title="Move start 0.2s later"
                   aria-label="Move start later"
                   className="h-6 w-6 rounded border border-border text-xs text-muted hover:text-fg"
                 >
@@ -535,21 +545,22 @@ export function TimelineDock({
                     type="button"
                     onClick={() => updateSegment(selectedSegment.id, { startMs: playheadSourceMs })}
                     className="rounded px-1.5 py-0.5 text-[10px] text-emerald hover:bg-emerald/10"
-                    title="Set start to current playhead"
+                    title="Set start to current playback position"
                   >
-                    Here
+                    Use playhead
                   </button>
                 )}
               </div>
 
               {/* End editor */}
               <div className="flex items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-2 py-1">
-                <span className="text-[10px] uppercase tracking-wider text-faint">End</span>
+                <span className="text-[10px] uppercase tracking-wider text-faint">Ends</span>
                 <button
                   type="button"
                   onClick={() =>
                     updateSegment(selectedSegment.id, { endMs: selectedSegment.endMs - NUDGE_MS })
                   }
+                  title="Move end 0.2s earlier"
                   aria-label="Move end earlier"
                   className="h-6 w-6 rounded border border-border text-xs text-muted hover:text-fg"
                 >
@@ -565,6 +576,7 @@ export function TimelineDock({
                   onClick={() =>
                     updateSegment(selectedSegment.id, { endMs: selectedSegment.endMs + NUDGE_MS })
                   }
+                  title="Move end 0.2s later"
                   aria-label="Move end later"
                   className="h-6 w-6 rounded border border-border text-xs text-muted hover:text-fg"
                 >
@@ -575,9 +587,9 @@ export function TimelineDock({
                     type="button"
                     onClick={() => updateSegment(selectedSegment.id, { endMs: playheadSourceMs })}
                     className="rounded px-1.5 py-0.5 text-[10px] text-emerald hover:bg-emerald/10"
-                    title="Set end to current playhead"
+                    title="Set end to current playback position"
                   >
-                    Here
+                    Use playhead
                   </button>
                 )}
               </div>
@@ -589,7 +601,7 @@ export function TimelineDock({
                     type="button"
                     onClick={() => addTimingFromRecording(adjacentFromRecording.prev!, true)}
                     className="rounded-lg border border-emerald/40 bg-emerald/10 px-2 py-1 text-[11px] text-emerald hover:bg-emerald/20"
-                    title="Pull previous ayah from original recording"
+                    title="Add previous ayah from the original recording"
                   >
                     + {adjacentFromRecording.prev.verseKey}
                   </button>
@@ -599,7 +611,7 @@ export function TimelineDock({
                     type="button"
                     onClick={() => addTimingFromRecording(adjacentFromRecording.next!, false)}
                     className="rounded-lg border border-emerald/40 bg-emerald/10 px-2 py-1 text-[11px] text-emerald hover:bg-emerald/20"
-                    title="Pull next ayah from original recording"
+                    title="Add next ayah from the original recording"
                   >
                     + {adjacentFromRecording.next.verseKey}
                   </button>
@@ -608,6 +620,7 @@ export function TimelineDock({
                   type="button"
                   onClick={() => moveSegment(selectedSegment.id, -1)}
                   disabled={selectedIndex <= 0}
+                  title="Move earlier"
                   aria-label="Move ayah earlier"
                   className="rounded-lg border border-border bg-surface-2 px-2 py-1 text-xs text-muted hover:text-fg disabled:opacity-35"
                 >
@@ -617,6 +630,7 @@ export function TimelineDock({
                   type="button"
                   onClick={() => moveSegment(selectedSegment.id, 1)}
                   disabled={selectedIndex >= segments.length - 1}
+                  title="Move later"
                   aria-label="Move ayah later"
                   className="rounded-lg border border-border bg-surface-2 px-2 py-1 text-xs text-muted hover:text-fg disabled:opacity-35"
                 >
@@ -625,9 +639,10 @@ export function TimelineDock({
                 <button
                   type="button"
                   onClick={() => duplicateSegment(selectedSegment.id)}
+                  title="Repeat this ayah on the timeline"
                   className="rounded-lg border border-border bg-surface-2 px-2 py-1 text-[11px] text-muted hover:text-fg"
                 >
-                  Duplicate
+                  Repeat
                 </button>
                 <button
                   type="button"

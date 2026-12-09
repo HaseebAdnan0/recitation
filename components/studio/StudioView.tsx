@@ -26,8 +26,48 @@ import { ControlPanel, type InspectorTab } from "@/components/studio/ControlPane
 import { ExportModal } from "@/components/studio/ExportModal";
 import { TimelineDock } from "@/components/studio/TimelineDock";
 import { StudioEmptyState } from "@/components/studio/StudioEmptyState";
+import { GuidedTour, HelpTourButton, tourSeen, type TourStep } from "@/components/tour/GuidedTour";
 import type { ExportInput } from "@/lib/render/exporter";
 import type { Ayah, PassageRange, StudioSource, VerseTiming } from "@/lib/types";
+
+const STUDIO_TOUR_KEY = "ayahtv-studio-tour-v1";
+const STUDIO_TOUR_STEPS: TourStep[] = [
+  {
+    target: "studio-preview",
+    title: "Watch and listen live",
+    body: "Press Preview at any time to see the Arabic and translation move in time with the recitation.",
+  },
+  {
+    target: "studio-timeline",
+    title: "Your ayah timeline",
+    body: "Each block is one ayah. Click a block to select it, or drag its gold edges to trim or extend back into the full original recording.",
+  },
+  {
+    target: "studio-segment-bar",
+    title: "Adjust timing, repeat, or remove",
+    body: "Nudge the start or end time, tap Use playhead at the exact moment you hear, repeat an ayah, or remove it.",
+  },
+  {
+    target: "studio-add-controls",
+    title: "Add ayahs or join clips",
+    body: "Pull more ayahs from the original recording, pick any ayah in the Quran, or join another clip onto your video.",
+  },
+  {
+    target: "studio-tab-look",
+    title: "Style your video",
+    body: "Choose vertical or wide format, text size, translation, and a photo or video background.",
+  },
+  {
+    target: "studio-fades",
+    title: "Soft start and end fades",
+    body: "Pick Gentle, Smooth, or Slow fades and choose whether they happen before the voice, balanced, or over the voice.",
+  },
+  {
+    target: "studio-export",
+    title: "Save your video",
+    body: "When everything looks and sounds right, click Export video to download an MP4 ready to post. Click Guide anytime to replay this tour.",
+  },
+];
 
 /** The ayah's text, cut to words `from..to` when the segment is trimmed there. */
 function ayahText(ayah: Ayah | undefined, from: number | null | undefined, to: number | null | undefined): string {
@@ -67,9 +107,23 @@ export function StudioView() {
   const [translationMap, setTranslationMap] = useState<Map<string, string> | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
   const [exportInput, setExportInput] = useState<ExportInput | null>(null);
+  const [tourOpen, setTourOpen] = useState(false);
 
   const hasProject = segments.length > 0 || surahNumber !== null;
   const isCustom = Object.values(sources).some((s) => s.kind === "custom");
+
+  // Auto-open the Studio walkthrough once on a user's first visit to an active project.
+  useEffect(() => {
+    if (segments.length === 0 || tourSeen(STUDIO_TOUR_KEY)) return;
+    const timer = window.setTimeout(() => setTourOpen(true), 450);
+    return () => window.clearTimeout(timer);
+  }, [segments.length]);
+
+  const handleTourStep = useCallback((target: string) => {
+    if (target === "studio-tab-look") setInspectorTab("style");
+    else if (target === "studio-tab-sound" || target === "studio-fades") setInspectorTab("audio");
+    else if (target === "studio-tab-clips") setInspectorTab("clips");
+  }, []);
 
   // Hydrate segments from Quran.com reciter (or Haramain archive-by-year) whenever
   // a surah is staged without hydrated segments yet.
@@ -394,14 +448,17 @@ export function StudioView() {
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
-          <Button
-            variant="primary"
-            size="sm"
-            disabled={!ready}
-            onClick={handleGenerate}
-          >
-            Export video
-          </Button>
+          <HelpTourButton onClick={() => setTourOpen(true)} />
+          <div data-tour="studio-export">
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={!ready}
+              onClick={handleGenerate}
+            >
+              Export video
+            </Button>
+          </div>
         </div>
       </header>
 
@@ -415,17 +472,19 @@ export function StudioView() {
               <span className="text-sm">{audioErr ?? loadingStatus ?? "Loading recitation…"}</span>
             </div>
           ) : ready ? (
-            <StudioPreview
-              verses={displayVerses}
-              timeline={compiledTimeline}
-              audioUrls={audioUrls}
-              sceneMs={sceneMs}
-              onSceneMsChange={setSceneMs}
-              playing={playing}
-              onPlayingChange={setPlaying}
-              onSourceDuration={setSourceDuration}
-              seekRequest={seekRequest}
-            />
+            <div data-tour="studio-preview" className="w-full">
+              <StudioPreview
+                verses={displayVerses}
+                timeline={compiledTimeline}
+                audioUrls={audioUrls}
+                sceneMs={sceneMs}
+                onSceneMsChange={setSceneMs}
+                playing={playing}
+                onPlayingChange={setPlaying}
+                onSourceDuration={setSourceDuration}
+                seekRequest={seekRequest}
+              />
+            </div>
           ) : (
             <div className="max-w-sm space-y-3 text-center text-muted">
               <p className="text-sm">
@@ -476,6 +535,15 @@ export function StudioView() {
       )}
 
       <ExportModal open={exportOpen} onClose={() => setExportOpen(false)} input={exportInput} />
+
+      <GuidedTour
+        steps={STUDIO_TOUR_STEPS}
+        open={tourOpen}
+        onClose={() => setTourOpen(false)}
+        onEnterStep={handleTourStep}
+        storageKey={STUDIO_TOUR_KEY}
+        label="Studio guided tour"
+      />
     </div>
   );
 }

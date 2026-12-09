@@ -28,6 +28,31 @@ import { Spinner } from "@/components/ui/Modal";
 import { ClipCard, type TranslatedAyah } from "@/components/clips/ClipCard";
 import { RangePicker } from "@/components/clips/RangePicker";
 import { ClipLengthPicker, DEFAULT_CLIP_LENGTH } from "@/components/clips/ClipLengthPicker";
+import { GuidedTour, HelpTourButton, type TourStep } from "@/components/tour/GuidedTour";
+
+const CLIPS_TOUR_KEY = "ayahtv-clips-tour-v1";
+const CLIPS_TOUR_STEPS: TourStep[] = [
+  {
+    target: "clips-source",
+    title: "1. Pick your recording",
+    body: "Upload your own audio or video file, or pick a built-in reciter from the library.",
+  },
+  {
+    target: "clips-length",
+    title: "2. Choose clip length",
+    body: "Pick how long you want each short clip to be, from quick reels to longer passages.",
+  },
+  {
+    target: "clips-range",
+    title: "3. Focus on any part (optional)",
+    body: "Search the whole recording, or narrow down to specific minutes inside a long prayer.",
+  },
+  {
+    target: "clips-find",
+    title: "4. Open or combine in Studio",
+    body: "AyahTV finds complete passages at proper stopping points. You can open one clip or combine several, and your full recording stays intact so you can extend any edge later.",
+  },
+];
 
 type Source = "upload" | "reciter";
 
@@ -117,6 +142,7 @@ export function ClipFinder() {
   const [opening, setOpening] = useState<number | "combine" | null>(null);
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
   const [adjusted, setAdjusted] = useState<Record<string, ClipSpan>>({});
+  const [tourOpen, setTourOpen] = useState(false);
   const audioRef = useRef<HTMLAudioElement>(null);
   // Set once a clip hands the uploaded video to the Studio as its background;
   // from then on the Studio owns the object URL, so it must not be revoked here.
@@ -458,38 +484,44 @@ export function ClipFinder() {
 
   return (
     <div className="space-y-8">
-      <section className="card space-y-5 p-5">
-        <Segmented options={SOURCE_OPTIONS} value={source} onChange={chooseSource} />
+      <div className="flex justify-end">
+        <HelpTourButton onClick={() => setTourOpen(true)} label="How clips work" />
+      </div>
 
-        {source === "upload" ? (
-          <div className="space-y-2">
-            <Eyebrow>Recitation (audio or video)</Eyebrow>
-            <input
-              type="file"
-              accept="audio/*,video/*"
-              onChange={(e) => loadFile(e.target.files?.[0] ?? null)}
-              disabled={working}
-              className="block w-full text-sm text-muted file:mr-4 file:rounded-lg file:border-0 file:bg-surface-2 file:px-4 file:py-2 file:text-sm file:text-fg"
-            />
-          </div>
-        ) : (
-          <div className="space-y-2">
-            <Eyebrow>Reciter</Eyebrow>
-            <select
-              aria-label="Reciter"
-              value={reciterId}
-              onChange={(e) => setReciterId(Number(e.target.value))}
-              disabled={working}
-              className="w-full rounded-xl border border-border bg-surface px-3 py-2.5 text-sm text-fg outline-none"
-            >
-              {reciters.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.style ? `${r.name} (${r.style})` : r.name}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
+      <section className="card space-y-5 p-5">
+        <div data-tour="clips-source" className="space-y-5">
+          <Segmented options={SOURCE_OPTIONS} value={source} onChange={chooseSource} />
+
+          {source === "upload" ? (
+            <div className="space-y-2">
+              <Eyebrow>Recitation (audio or video)</Eyebrow>
+              <input
+                type="file"
+                accept="audio/*,video/*"
+                onChange={(e) => loadFile(e.target.files?.[0] ?? null)}
+                disabled={working}
+                className="block w-full text-sm text-muted file:mr-4 file:rounded-lg file:border-0 file:bg-surface-2 file:px-4 file:py-2 file:text-sm file:text-fg"
+              />
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <Eyebrow>Reciter</Eyebrow>
+              <select
+                aria-label="Reciter"
+                value={reciterId}
+                onChange={(e) => setReciterId(Number(e.target.value))}
+                disabled={working}
+                className="w-full rounded-xl border border-border bg-surface px-3 py-2.5 text-sm text-fg outline-none"
+              >
+                {reciters.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.style ? `${r.name} (${r.style})` : r.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
 
         <div className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr]">
           <div className="space-y-2">
@@ -536,22 +568,28 @@ export function ClipFinder() {
           )}
         </div>
 
-        <ClipLengthPicker value={length} onChange={setLength} />
+        <div data-tour="clips-length">
+          <ClipLengthPicker value={length} onChange={setLength} />
+        </div>
 
-        <RangePicker
-          mode={rangeMode}
-          ranges={ranges}
-          onModeChange={setRangeMode}
-          onRangesChange={setRanges}
-        />
+        <div data-tour="clips-range">
+          <RangePicker
+            mode={rangeMode}
+            ranges={ranges}
+            onModeChange={setRangeMode}
+            onRangesChange={setRanges}
+          />
+        </div>
 
         <div className="flex items-center justify-end gap-3">
           {error && <p className="mr-auto text-sm text-red-300">{error}</p>}
           {missing && <p className="text-xs text-muted">{missing}</p>}
-          <Button variant="gold" onClick={analyse} disabled={!!missing || working}>
-            {working && <Spinner />}
-            Find clips
-          </Button>
+          <div data-tour="clips-find">
+            <Button variant="gold" onClick={analyse} disabled={!!missing || working}>
+              {working && <Spinner />}
+              Find clips
+            </Button>
+          </div>
         </div>
       </section>
 
@@ -665,6 +703,14 @@ export function ClipFinder() {
       {fileUrl && (
         <audio ref={audioRef} src={fileUrl} onPause={() => setPlaying(false)} hidden />
       )}
+
+      <GuidedTour
+        steps={CLIPS_TOUR_STEPS}
+        open={tourOpen}
+        onClose={() => setTourOpen(false)}
+        storageKey={CLIPS_TOUR_KEY}
+        label="Clip Finder guide"
+      />
     </div>
   );
 }

@@ -14,6 +14,26 @@ import { Eyebrow } from "@/components/ui/controls";
 import { Spinner } from "@/components/ui/Modal";
 import { ReciterSelect } from "@/components/ui/ReciterSelect";
 import { ArchiveYearSelect } from "@/components/ui/ArchiveYearSelect";
+import { GuidedTour, HelpTourButton, type TourStep } from "@/components/tour/GuidedTour";
+
+const LAUNCHER_TOUR_KEY = "ayahtv-launcher-tour-v1";
+const LAUNCHER_TOUR_STEPS: TourStep[] = [
+  {
+    target: "launcher-surah",
+    title: "Start from any surah",
+    body: "Pick a reciter or a Makkah or Madinah Taraweeh year, choose your ayahs, and open them straight on the timeline.",
+  },
+  {
+    target: "launcher-upload",
+    title: "Use your own recording",
+    body: "Upload any audio or video file. AyahTV detects every surah, ayah, and repeat automatically and keeps your full recording.",
+  },
+  {
+    target: "launcher-clips",
+    title: "Find short clips",
+    body: "Have a long recitation? Open Clip Finder to pick the strongest short moments for reels and shorts.",
+  },
+];
 
 /**
  * Shown when a user visits `/studio` directly without having staged a surah
@@ -32,6 +52,7 @@ export function StudioEmptyState() {
 
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [tourOpen, setTourOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const chosen = getSurah(surahNum) ?? surahs[0];
@@ -114,7 +135,10 @@ export function StudioEmptyState() {
   return (
     <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col justify-center px-5 py-12 sm:px-8">
       <div className="space-y-2 text-center">
-        <Eyebrow>Studio</Eyebrow>
+        <div className="flex items-center justify-center gap-2">
+          <Eyebrow>Studio</Eyebrow>
+          <HelpTourButton onClick={() => setTourOpen(true)} />
+        </div>
         <h1 className="font-display text-3xl text-fg sm:text-4xl">Start a recitation video</h1>
         <p className="mx-auto max-w-xl text-sm text-muted">
           Choose a surah and reciter, upload your own audio or video to auto-detect ayahs, or open
@@ -130,7 +154,7 @@ export function StudioEmptyState() {
 
       <div className="mt-8 grid gap-5 md:grid-cols-2">
         {/* Start from surah */}
-        <section className="card flex flex-col justify-between space-y-4 p-5">
+        <section data-tour="launcher-surah" className="card flex flex-col justify-between space-y-4 p-5">
           <div className="space-y-4">
             <Eyebrow>Choose a surah</Eyebrow>
             <div className="space-y-2">
@@ -190,7 +214,7 @@ export function StudioEmptyState() {
 
         {/* Upload audio/video or open Clip Finder */}
         <section className="card flex flex-col justify-between space-y-4 p-5">
-          <div className="space-y-4">
+          <div data-tour="launcher-upload" className="space-y-4">
             <Eyebrow>Upload your recording</Eyebrow>
             <p className="text-sm leading-relaxed text-muted">
               Drop or select an audio or video file. AyahTV detects every surah, ayah, and repeat
@@ -219,7 +243,7 @@ export function StudioEmptyState() {
               )}
             </Button>
           </div>
-          <div className="space-y-2 border-t border-border pt-4">
+          <div data-tour="launcher-clips" className="space-y-2 border-t border-border pt-4">
             <p className="text-xs text-faint">
               Want AyahTV to score and suggest the best short clips from a long recording first?
             </p>
@@ -229,6 +253,14 @@ export function StudioEmptyState() {
           </div>
         </section>
       </div>
+
+      <GuidedTour
+        steps={LAUNCHER_TOUR_STEPS}
+        open={tourOpen}
+        onClose={() => setTourOpen(false)}
+        storageKey={LAUNCHER_TOUR_KEY}
+        label="Studio start guide"
+      />
     </main>
   );
 }
