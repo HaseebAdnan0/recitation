@@ -44,6 +44,18 @@ function guessAudioMime(name: string): string {
   }
 }
 
+const AUDIO_EXTENSIONS = new Set(["mp3", "m4a", "aac", "wav", "ogg", "opus", "webm", "flac"]);
+
+/** Dropped files skip the picker's `accept` filter, so check them here. */
+function isAudioFile(file: File): boolean {
+  if (file.type.startsWith("audio/")) return true;
+  const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+  return AUDIO_EXTENSIONS.has(ext);
+}
+
+/** Which drop zone a file is being dragged over, for highlighting. */
+type DragTarget = "card" | "field" | null;
+
 type Step = "intro" | "config" | "aligning" | "review";
 
 interface ReviewAyah {
@@ -129,6 +141,7 @@ export function ImportRecitationCard() {
   );
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [dragTarget, setDragTarget] = useState<DragTarget>(null);
 
   const surah = surahs.find((s) => s.number === surahNumber);
   const versesCount = surah?.versesCount ?? 1;
@@ -193,14 +206,50 @@ export function ImportRecitationCard() {
     setTo(count);
   }
 
-  function onPickFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const f = e.target.files?.[0] ?? null;
+  function selectFile(f: File | null) {
     // Drop any object URL bound to a previously-chosen file (it hasn't been
     // handed to the Studio yet, since picking a new file happens pre-confirm).
     if (objectUrl) URL.revokeObjectURL(objectUrl);
     setObjectUrl(f ? URL.createObjectURL(f) : null);
     setFile(f);
     setError(null);
+  }
+
+  function onPickFile(e: React.ChangeEvent<HTMLInputElement>) {
+    selectFile(e.target.files?.[0] ?? null);
+  }
+
+  function droppedAudioFile(e: React.DragEvent): File | null {
+    e.preventDefault();
+    setDragTarget(null);
+    const f = e.dataTransfer.files?.[0];
+    if (!f) return null;
+    if (!isAudioFile(f)) {
+      setError("That file isn't audio. Drop an MP3, M4A, WAV or similar.");
+      return null;
+    }
+    return f;
+  }
+
+  function onDropOnCard(e: React.DragEvent) {
+    const f = droppedAudioFile(e);
+    setOpen(true);
+    setStep("config");
+    if (f) selectFile(f);
+  }
+
+  function onDropOnField(e: React.DragEvent) {
+    const f = droppedAudioFile(e);
+    if (f) selectFile(f);
+  }
+
+  function dragOverHandler(target: DragTarget) {
+    return (e: React.DragEvent) => {
+      if (!e.dataTransfer.types.includes("Files")) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "copy";
+      setDragTarget(target);
+    };
   }
 
   function clearFile() {
@@ -377,7 +426,13 @@ export function ImportRecitationCard() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="group flex w-full flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-gold/40 bg-surface/40 p-8 text-center transition-colors hover:border-gold/70 hover:bg-surface"
+        onDragOver={dragOverHandler("card")}
+        onDragLeave={() => setDragTarget(null)}
+        onDrop={onDropOnCard}
+        className={cn(
+          "group flex w-full flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-gold/40 bg-surface/40 p-8 text-center transition-colors hover:border-gold/70 hover:bg-surface",
+          dragTarget === "card" && "border-gold bg-surface",
+        )}
       >
         <span className="flex h-12 w-12 items-center justify-center rounded-full border border-gold/40 text-gold transition-colors group-hover:border-gold/70">
           <svg
@@ -396,7 +451,9 @@ export function ImportRecitationCard() {
           Import my recitation
         </span>
         <span className="max-w-xs text-sm text-muted">
-          Upload your own audio and sync the verses
+          {dragTarget === "card"
+            ? "Drop to import this audio"
+            : "Upload or drop your own audio and sync the verses"}
         </span>
       </button>
 
@@ -464,16 +521,20 @@ export function ImportRecitationCard() {
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
+                    onDragOver={dragOverHandler("field")}
+                    onDragLeave={() => setDragTarget(null)}
+                    onDrop={onDropOnField}
                     className={cn(
                       "flex w-full items-center justify-between gap-3 rounded-xl border border-border bg-surface px-3 py-2.5 text-left text-sm transition-colors hover:border-border-strong",
                       file && "pr-10",
+                      dragTarget === "field" && "border-dashed border-gold",
                     )}
                   >
                     <span className="min-w-0 truncate">
                       {file ? (
                         <span className="text-fg">{file.name}</span>
                       ) : (
-                        <span className="text-muted">Choose an audio file…</span>
+                        <span className="text-muted">Choose or drop an audio file…</span>
                       )}
                     </span>
                     {/* De-emphasized hint, not a separate-looking control. */}
