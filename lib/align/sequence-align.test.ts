@@ -4,6 +4,7 @@ import {
   buildGoldWords,
   alignSequences,
   deriveVerseBoundaries,
+  tokenScore,
 } from "./sequence-align";
 
 // Helper: extract matched (goldIndex -> asrIndex) pairs that actually matched.
@@ -77,6 +78,19 @@ describe("alignSequences", () => {
       { goldIndex: 0, asrIndex: null },
       { goldIndex: 1, asrIndex: null },
     ]);
+  });
+});
+
+describe("tokenScore", () => {
+  it("accepts a fused or dropped conjunction and a one-letter slip", () => {
+    expect(tokenScore("وقد", "قد")).toBeGreaterThan(0);
+    expect(tokenScore("للسكاه", "للزكاه")).toBeGreaterThan(0);
+    expect(tokenScore("للسكاه", "للزكاه")).toBeLessThan(tokenScore("للزكاه", "للزكاه"));
+  });
+
+  it("rejects short or clearly different words", () => {
+    expect(tokenScore("من", "ما")).toBeLessThan(0);
+    expect(tokenScore("كتاب", "رحمه")).toBeLessThan(0);
   });
 });
 
@@ -211,5 +225,48 @@ describe("deriveVerseBoundaries", () => {
     }
     // The caller is warned that timings were estimated.
     expect(warnings).toContain("Could not align speech to text — timings estimated");
+  });
+
+  it("starts an ayah before its matched words when the ASR dropped its first word", () => {
+    const goldWords = buildGoldWords(ayahs);
+    // Every word lasts 1s; the first word of ayah 2 (الحمد) was never heard.
+    const dropped = goldWords.findIndex((g) => g.ayah === 2);
+    const asrWords: AlignmentWord[] = goldWords
+      .map((g, i) => ({ text: g.text, startMs: i * 1000, endMs: (i + 1) * 1000 }))
+      .filter((_, i) => i !== dropped);
+    const verses = deriveVerseBoundaries({ ayahs, asrWords });
+    expect(verses[1].startMs).toBe(dropped * 1000);
+    expect(verses[1].words?.[0]).toEqual([1, dropped * 1000, (dropped + 1) * 1000]);
+  });
+
+  describe("with a repeated passage", () => {
+    const repeatAyahs = [
+      { number: 1, verseKey: "9:1", arabic: "سمع بصر علم نور" },
+      { number: 2, verseKey: "9:2", arabic: "هدى رحمة" },
+    ];
+    /** Words 1s long, back to back, from `startMs`. */
+    const heard = (texts: string[], startMs: number) =>
+      texts.map((text, i) => ({ text, startMs: startMs + i * 1000, endMs: startMs + (i + 1) * 1000 }));
+
+    it("keeps an ayah out of a later repeat of other ayahs", () => {
+      // The end of ayah 1 is misheard, then the reciter goes back over earlier ayahs.
+      const asrWords = [
+        ...heard(["سمع", "بصر", "خطا", "غلط"], 0),
+        ...heard(["كتب", "قرا", "فهم", "درس", "حفظ", "كتب", "قرا", "فهم", "درس"], 4000),
+        ...heard(["علم", "نور", "هدى", "رحمه"], 13000),
+      ];
+      const [first] = deriveVerseBoundaries({ ayahs: repeatAyahs, asrWords });
+      expect(first.endMs).toBeLessThanOrEqual(4000);
+    });
+
+    it("keeps a reciter's repeat of part of the same ayah inside it", () => {
+      const asrWords = [
+        ...heard(["سمع", "بصر", "خطا", "غلط"], 0),
+        ...heard(["سمع", "بصر", "سمع", "بصر", "سمع", "بصر", "سمع", "بصر", "سمع"], 4000),
+        ...heard(["علم", "نور", "هدى", "رحمه"], 13000),
+      ];
+      const [first] = deriveVerseBoundaries({ ayahs: repeatAyahs, asrWords });
+      expect(first.endMs).toBe(15000);
+    });
   });
 });

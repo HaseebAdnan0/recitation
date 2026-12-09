@@ -43,8 +43,45 @@ export function buildGoldWords(
 }
 
 const MATCH = 2;
+/** A close but inexact match scores lower, so exact pairings win ties. */
+const NEAR_MATCH = 1;
 const MISMATCH = -1;
 const GAP = -1;
+
+/** Conjunctions the ASR often fuses onto, or drops from, the next word. */
+const CONJUNCTIONS = ["و", "ف"];
+/** Tokens shorter than this must match exactly: one letter changes a short word. */
+const MIN_FUZZY_LENGTH = 3;
+/** Longer tokens may differ by one edit (للزكاه heard as للسكاه); two is a different word. */
+const MAX_FUZZY_EDITS = 1;
+/** A gap this long inside an ayah's matched words may mean it matched a repeat. */
+const MAX_PAUSE_IN_AYAH_MS = 8000;
+
+function editDistance(a: string, b: string): number {
+  let previous = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const current = [i];
+    for (let j = 1; j <= b.length; j++) {
+      const substitution = previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1);
+      current.push(Math.min(substitution, previous[j] + 1, current[j - 1] + 1));
+    }
+    previous = current;
+  }
+  return previous[b.length];
+}
+
+/**
+ * How well an ASR token matches a Qur'an token. Sung recitation is often
+ * misheard by a letter or a fused و, and treating those as mismatches makes an
+ * ayah start or end a whole word late or early.
+ */
+export function tokenScore(asr: string, gold: string): number {
+  if (asr === gold) return MATCH;
+  if (CONJUNCTIONS.some((c) => asr === c + gold || gold === c + asr)) return NEAR_MATCH;
+  const shorter = Math.min(asr.length, gold.length);
+  if (shorter < MIN_FUZZY_LENGTH) return MISMATCH;
+  return editDistance(asr, gold) <= MAX_FUZZY_EDITS ? NEAR_MATCH : MISMATCH;
+}
 
 type Move = "diag" | "up" | "left";
 
@@ -87,8 +124,7 @@ export function alignSequences(
 
   for (let i = 1; i <= n; i++) {
     for (let j = 1; j <= m; j++) {
-      const same = gold[i - 1] === asr[j - 1];
-      const diag = score[i - 1][j - 1] + (same ? MATCH : MISMATCH);
+      const diag = score[i - 1][j - 1] + tokenScore(asr[j - 1], gold[i - 1]);
       const up = score[i - 1][j] + GAP; // gold consumed, asr gap
       const left = score[i][j - 1] + GAP; // asr consumed, gold gap
 
@@ -113,8 +149,8 @@ export function alignSequences(
   let j = m;
   while (i > 0 || j > 0) {
     if (i > 0 && j > 0 && trace[i][j] === "diag") {
-      const same = gold[i - 1] === asr[j - 1];
-      result.push({ goldIndex: i - 1, asrIndex: same ? j - 1 : null });
+      const matched = tokenScore(asr[j - 1], gold[i - 1]) > 0;
+      result.push({ goldIndex: i - 1, asrIndex: matched ? j - 1 : null });
       i--;
       j--;
     } else if (i > 0 && (j === 0 || trace[i][j] === "up")) {
@@ -161,6 +197,7 @@ export function deriveVerseBoundaries(input: {
   for (const { goldIndex, asrIndex } of alignment) {
     matchByGold.set(goldIndex, asrIndex);
   }
+  dropMatchesFromOtherRenditions(gold, matchByGold, asrWords);
 
   // Overall span anchors (fall back to the ASR extent, then to 0).
   const asrStart = asrWords.length ? asrWords[0].startMs : 0;
@@ -219,6 +256,7 @@ export function deriveVerseBoundaries(input: {
 
   // Ordered raw timings (in ayah order as supplied).
   const raws: Raw[] = ayahs.map((a) => byAyah.get(a.number)!);
+  stretchOverMissedEdgeWords(raws, gold, matchByGold, asrWords);
 
   // ── Fill missing starts/ends by interpolation between known anchors. ──
   // First pass: establish a start for every ayah.
@@ -300,6 +338,104 @@ export function deriveVerseBoundaries(input: {
   return attachWordSegments(verses, gold, (goldIndex) => {
     const asrIndex = matchByGold.get(goldIndex);
     return asrIndex === null || asrIndex === undefined ? undefined : asrWords[asrIndex];
+  });
+}
+
+/**
+ * Keep each ayah's matches within one rendition. A long stretch between two
+ * of its matched words, filled mostly with other ayahs' words, means part of
+ * it matched a repeat of the passage: split there and unmatch every cluster
+ * but the largest. A stretch of the ayah's own words is the reciter repeating
+ * part of it, and stays inside it.
+ */
+function dropMatchesFromOtherRenditions(
+  gold: GoldWord[],
+  matchByGold: Map<number, number | null>,
+  asrWords: AlignmentWord[],
+): void {
+  const asrTokens = asrWords.map((w) => normalizeArabic(w.text));
+  const ayahTokens = new Map<number, string[]>();
+  for (const g of gold) ayahTokens.set(g.ayah, [...(ayahTokens.get(g.ayah) ?? []), g.text]);
+  const isOwnWord = (ayah: number, token: string) =>
+    ayahTokens.get(ayah)!.some((own) => tokenScore(token, own) > 0);
+
+  const clustersByAyah = new Map<number, number[][]>();
+  gold.forEach((g, goldIndex) => {
+    const asrIndex = matchByGold.get(goldIndex);
+    if (asrIndex == null) return;
+    const clusters = clustersByAyah.get(g.ayah) ?? [];
+    const current = clusters[clusters.length - 1];
+    if (!current) {
+      clustersByAyah.set(g.ayah, [[goldIndex]]);
+      return;
+    }
+    const previousAsr = matchByGold.get(current[current.length - 1])!;
+    const pause = asrWords[asrIndex].startMs - asrWords[previousAsr].endMs;
+    const between = asrTokens.slice(previousAsr + 1, asrIndex);
+    const foreign = between.filter((token) => !isOwnWord(g.ayah, token)).length;
+    if (pause > MAX_PAUSE_IN_AYAH_MS && foreign * 2 > between.length) clusters.push([goldIndex]);
+    else current.push(goldIndex);
+  });
+  for (const clusters of clustersByAyah.values()) {
+    if (clusters.length < 2) continue;
+    const kept = clusters.reduce((best, c) => (c.length > best.length ? c : best));
+    for (const cluster of clusters) {
+      if (cluster !== kept) cluster.forEach((goldIndex) => matchByGold.set(goldIndex, null));
+    }
+  }
+}
+
+/** Unmatched words at the start and end of each ayah, keyed by ayah number. */
+function missedEdgeWords(
+  gold: GoldWord[],
+  matchByGold: Map<number, number | null>,
+): Map<number, { leading: number; trailing: number }> {
+  const byAyah = new Map<number, boolean[]>();
+  gold.forEach((g, goldIndex) => {
+    const matched = matchByGold.get(goldIndex) != null;
+    byAyah.set(g.ayah, [...(byAyah.get(g.ayah) ?? []), matched]);
+  });
+  const result = new Map<number, { leading: number; trailing: number }>();
+  for (const [ayah, matched] of byAyah) {
+    const leading = matched.indexOf(true);
+    if (leading === -1) continue;
+    result.set(ayah, { leading, trailing: matched.length - 1 - matched.lastIndexOf(true) });
+  }
+  return result;
+}
+
+function medianWordMs(words: AlignmentWord[]): number {
+  const durations = words.map((w) => w.endMs - w.startMs).sort((a, b) => a - b);
+  return durations.length ? durations[Math.floor(durations.length / 2)] : 0;
+}
+
+/**
+ * When the ASR drops an ayah's first or last words, its matched words begin
+ * late or end early. Stretch the ayah over the typical length of the missing
+ * words, without reaching into a neighbouring ayah's matched words.
+ */
+function stretchOverMissedEdgeWords(
+  raws: Array<{ number: number; startMs: number | null; endMs: number | null }>,
+  gold: GoldWord[],
+  matchByGold: Map<number, number | null>,
+  asrWords: AlignmentWord[],
+): void {
+  const missed = missedEdgeWords(gold, matchByGold);
+  const wordMs = medianWordMs(asrWords);
+  const original = raws.map((r) => ({ startMs: r.startMs, endMs: r.endMs }));
+  raws.forEach((raw, i) => {
+    const edges = missed.get(raw.number);
+    if (!edges || raw.startMs === null || raw.endMs === null) return;
+    const previousEnd = original[i - 1]?.endMs ?? null;
+    const nextStart = original[i + 1]?.startMs ?? null;
+    if (edges.leading > 0) {
+      const earliest = previousEnd ?? asrWords[0]?.startMs ?? raw.startMs;
+      raw.startMs = Math.max(earliest, raw.startMs - edges.leading * wordMs);
+    }
+    if (edges.trailing > 0) {
+      const latest = nextStart ?? asrWords[asrWords.length - 1]?.endMs ?? raw.endMs;
+      raw.endMs = Math.min(latest, raw.endMs + edges.trailing * wordMs);
+    }
   });
 }
 
