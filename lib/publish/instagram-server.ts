@@ -1,16 +1,16 @@
-// Instagram API with Instagram Login — SERVER ONLY.
+// Instagram API with Unified Login — SERVER ONLY.
 //
 // The account's access token lives in an encrypted httpOnly cookie, so
 // disconnecting deletes the only copy.
 
 import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
+import { META_APP_ID, META_LOGIN_CONFIG_ID } from "@/lib/publish/apps";
 import { seal, unseal } from "@/lib/publish/sealed";
 import { isR2Configured } from "@/lib/storage/r2";
 
-const GRAPH = "https://graph.instagram.com";
-const GRAPH_VERSIONED = `${GRAPH}/v27.0`;
-const SCOPES = "instagram_business_basic,instagram_business_content_publish";
+const GRAPH = "https://graph.facebook.com/v27.0";
+const TOKEN_TTL_SEC = 60 * 24 * 60 * 60;
 const ACCOUNT_COOKIE = "ig_account";
 const REQUEST_TIMEOUT_MS = 30_000;
 
@@ -26,11 +26,11 @@ export interface InstagramAccount {
 }
 
 export function isInstagramConfigured(): boolean {
-  return Boolean(process.env.INSTAGRAM_APP_ID && process.env.INSTAGRAM_APP_SECRET) && isR2Configured();
+  return Boolean(process.env.META_APP_SECRET) && isR2Configured();
 }
 
 function appSecret(): string {
-  return process.env.INSTAGRAM_APP_SECRET ?? "";
+  return process.env.META_APP_SECRET ?? "";
 }
 
 export function siteOrigin(req: NextRequest): string {
@@ -43,13 +43,17 @@ export function redirectUri(req: NextRequest): string {
 
 export function authorizeUrl(req: NextRequest, state: string): string {
   const params = new URLSearchParams({
-    client_id: process.env.INSTAGRAM_APP_ID ?? "",
+    client_id: META_APP_ID,
+    config_id: META_LOGIN_CONFIG_ID,
     redirect_uri: redirectUri(req),
     response_type: "code",
-    scope: SCOPES,
+    override_default_response_type: "true",
+    display: "popup",
+    // Offers Instagram as well as Facebook, even to someone signed in to Facebook.
+    prompt: "login",
     state,
   });
-  return `https://www.instagram.com/oauth/authorize?${params}`;
+  return `https://www.facebook.com/dialog/oauth?${params}`;
 }
 
 export function cookieOptions(maxAge: number) {
@@ -100,7 +104,7 @@ async function graphGet<T>(url: string, params: Record<string, string>): Promise
 }
 
 async function graphPost<T>(account: InstagramAccount, path: string, body: Record<string, string>): Promise<T> {
-  const res = await fetch(`${GRAPH_VERSIONED}${path}`, {
+  const res = await fetch(`${GRAPH}${path}`, {
     method: "POST",
     headers: { Authorization: `Bearer ${account.token}` },
     body: new URLSearchParams(body),
@@ -109,38 +113,25 @@ async function graphPost<T>(account: InstagramAccount, path: string, body: Recor
   return readJson<T>(res);
 }
 
-/** Trade the sign-in code for a 60-day token and look up the account. */
+/** Trade the sign-in code for an access token and look up the shared account. */
 export async function connectAccount(code: string, redirect: string): Promise<InstagramAccount> {
-  const codeRes = await fetch("https://api.instagram.com/oauth/access_token", {
-    method: "POST",
-    body: new URLSearchParams({
-      client_id: process.env.INSTAGRAM_APP_ID ?? "",
-      client_secret: appSecret(),
-      grant_type: "authorization_code",
-      redirect_uri: redirect,
-      code,
-    }),
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-  });
-  // Meta documents the token inside `data`, yet also returns it at the top level.
-  const reply = await readJson<{ access_token?: string; data?: { access_token: string }[] }>(codeRes);
-  const shortToken = reply.access_token ?? reply.data?.[0]?.access_token;
-  if (!shortToken) throw new InstagramError("Instagram sent no access token.");
-
-  const long = await graphGet<{ access_token: string; expires_in: number }>(`${GRAPH}/access_token`, {
-    grant_type: "ig_exchange_token",
+  const grant = await graphGet<{ access_token: string; expires_in?: number }>(`${GRAPH}/oauth/access_token`, {
+    client_id: META_APP_ID,
     client_secret: appSecret(),
-    access_token: shortToken,
+    redirect_uri: redirect,
+    code,
   });
-  const me = await graphGet<{ user_id: string; username: string }>(`${GRAPH_VERSIONED}/me`, {
-    fields: "user_id,username",
-    access_token: long.access_token,
-  });
+  const accounts = await graphGet<{ data: { id: string; username: string }[] }>(
+    `${GRAPH}/me/assigned_instagram_accounts`,
+    { fields: "id,username", access_token: grant.access_token },
+  );
+  const account = accounts.data[0];
+  if (!account) throw new InstagramError("No Instagram account was shared.");
   return {
-    id: String(me.user_id),
-    username: me.username,
-    token: long.access_token,
-    expiresAt: Date.now() + long.expires_in * 1000,
+    id: account.id,
+    username: account.username,
+    token: grant.access_token,
+    expiresAt: Date.now() + (grant.expires_in ?? TOKEN_TTL_SEC) * 1000,
   };
 }
 
@@ -161,7 +152,7 @@ export async function reelStatus(
   account: InstagramAccount,
   containerId: string,
 ): Promise<{ status_code: ReelStatus; status?: string }> {
-  return graphGet(`${GRAPH_VERSIONED}/${containerId}`, {
+  return graphGet(`${GRAPH}/${containerId}`, {
     fields: "status_code,status",
     access_token: account.token,
   });
@@ -173,7 +164,7 @@ export async function publishReel(account: InstagramAccount, containerId: string
     creation_id: containerId,
   });
   try {
-    const post = await graphGet<{ permalink?: string }>(`${GRAPH_VERSIONED}/${id}`, {
+    const post = await graphGet<{ permalink?: string }>(`${GRAPH}/${id}`, {
       fields: "permalink",
       access_token: account.token,
     });

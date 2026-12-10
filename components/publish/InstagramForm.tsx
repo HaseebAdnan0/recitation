@@ -92,8 +92,8 @@ export function InstagramForm({
     return (
       <div className="space-y-4">
         <p className="text-sm leading-relaxed text-muted">
-          Connect an Instagram Business or Creator account to post this video as a reel. For a personal account, use
-          Share or download the video.
+          Connect an Instagram Business or Creator account from your Meta business portfolio to post this video as a
+          reel. For a personal account, use Share or download the video.
         </p>
         {error && <FormError>{error}</FormError>}
         <div className="flex justify-end gap-2">

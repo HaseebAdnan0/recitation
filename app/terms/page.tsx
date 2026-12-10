@@ -9,9 +9,6 @@ import {
 } from "@/components/legal/LegalPage";
 import { BRAND_NAME } from "@/lib/brand";
 
-// The contact address comes from the server's environment.
-export const dynamic = "force-dynamic";
-
 export const metadata: Metadata = {
   title: "Terms of service",
   description: `The terms for using ${BRAND_NAME}.`,

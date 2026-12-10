@@ -2,9 +2,6 @@ import type { Metadata } from "next";
 import { ContactSection, LegalLink, LegalPage, LegalSection } from "@/components/legal/LegalPage";
 import { BRAND_NAME } from "@/lib/brand";
 
-// The contact address comes from the server's environment.
-export const dynamic = "force-dynamic";
-
 export const metadata: Metadata = {
   title: "Privacy policy",
   description: `What ${BRAND_NAME} collects, why, and how to delete your data.`,
@@ -88,7 +85,7 @@ export default function PrivacyPage() {
           <li>
             <span className="text-fg">Instagram:</span> choose Post to Instagram on a finished video, then Disconnect,
             or clear the cookies for this site. Both delete your Instagram data at once. Also remove AyahTV under
-            Website permissions in your Instagram settings.
+            Integrations, Connected apps in your Meta business settings.
           </li>
           <li>
             <span className="text-fg">YouTube:</span> AyahTV stores no YouTube data. Remove access in your Google
