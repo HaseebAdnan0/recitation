@@ -20,7 +20,7 @@ export default function TermsPage() {
       <LegalSection title="Using AyahTV">
         <p>
           AyahTV is a free tool for making Quran recitation videos. By using the site, you agree to these terms and the{" "}
-          <Link href="/privacy" className={LEGAL_LINK_CLASS}>
+          <Link href="/privacy-policy" className={LEGAL_LINK_CLASS}>
             privacy policy
           </Link>
           .

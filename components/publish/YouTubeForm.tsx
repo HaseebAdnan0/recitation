@@ -155,7 +155,7 @@ export function YouTubeForm({
           </a>
           .{" "}
           See the{" "}
-          <a href="/privacy#youtube" target="_blank" rel="noreferrer" className="underline hover:text-fg">
+          <a href="/privacy-policy#youtube" target="_blank" rel="noreferrer" className="underline hover:text-fg">
             AyahTV privacy policy
           </a>
           .{" "}

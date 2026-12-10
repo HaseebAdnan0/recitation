@@ -22,6 +22,10 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+
+  async redirects() {
+    return [{ source: "/privacy", destination: "/privacy-policy", permanent: true }];
+  },
 };
 
 export default nextConfig;

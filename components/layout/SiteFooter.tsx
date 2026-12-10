@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { BRAND_NAME } from "@/lib/brand";
 
 const LINKS = [
-  { href: "/privacy", label: "Privacy policy" },
+  { href: "/privacy-policy", label: "Privacy policy" },
   { href: "/terms", label: "Terms of service" },
 ];
 

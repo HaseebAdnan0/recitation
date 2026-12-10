@@ -42,7 +42,7 @@ export function AboutSite() {
         uses the permission for one thing: uploading the recitation video you made, with the title and settings you
         entered. Your Google data is never sold, shared, or used to train AI. {BRAND_NAME} does not generate or alter
         pictures or videos of people, and AI-generated intimate imagery of any kind is banned. Read the{" "}
-        <Link href="/privacy" className={LEGAL_LINK_CLASS}>
+        <Link href="/privacy-policy" className={LEGAL_LINK_CLASS}>
           privacy policy
         </Link>{" "}
         and{" "}

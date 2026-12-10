@@ -63,7 +63,7 @@ export function Hero() {
         Short clips: upload a long recitation and AyahTV finds complete passages for reels and shorts.
       </p>
       <p className="mt-3 text-sm text-faint">
-        <Link href="/privacy" className={LEGAL_LINK_CLASS}>
+        <Link href="/privacy-policy" className={LEGAL_LINK_CLASS}>
           Privacy policy
         </Link>{" "}
         and{" "}
