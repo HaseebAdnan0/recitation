@@ -3,6 +3,7 @@ import { Geist } from "next/font/google";
 import "./globals.css";
 import { SessionProvider } from "@/components/auth/SessionProvider";
 import { BRAND_NAME } from "@/lib/brand";
+import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 
 // UI sans via next/font. Arabic + display fonts are loaded by a Google Fonts
@@ -64,6 +65,7 @@ export default function RootLayout({
         <SessionProvider>
           <SiteHeader />
           {children}
+          <SiteFooter />
         </SessionProvider>
       </body>
     </html>
