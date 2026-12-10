@@ -5,8 +5,8 @@ import { usePathname } from "next/navigation";
 import { BRAND_NAME } from "@/lib/brand";
 
 const LINKS = [
-  { href: "/privacy", label: "Privacy" },
-  { href: "/terms", label: "Terms" },
+  { href: "/privacy", label: "Privacy policy" },
+  { href: "/terms", label: "Terms of service" },
 ];
 
 /** Bottom links. Left out of the Studio, which fills the screen. */

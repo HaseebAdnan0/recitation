@@ -154,6 +154,11 @@ export function YouTubeForm({
             YouTube Terms of Service
           </a>
           .{" "}
+          See the{" "}
+          <a href="/privacy#youtube" target="_blank" rel="noreferrer" className="underline hover:text-fg">
+            AyahTV privacy policy
+          </a>
+          .{" "}
           <button type="button" onClick={forgetGoogleAccount} className="underline hover:text-fg">
             Use another account
           </button>
