@@ -1,27 +1,152 @@
 import type { Metadata } from "next";
-import { ContactSection, LegalLink, LegalPage, LegalSection } from "@/components/legal/LegalPage";
-import { BRAND_NAME } from "@/lib/brand";
+import { ContactSection, LEGAL_LINK_CLASS, LegalLink, LegalPage, LegalSection } from "@/components/legal/LegalPage";
+import { BRAND_NAME, CONTACT_EMAIL } from "@/lib/brand";
 
 export const metadata: Metadata = {
   title: "Privacy policy",
-  description: `What ${BRAND_NAME} collects, why, and how to delete your data.`,
+  description: `How ${BRAND_NAME} collects, uses, stores, shares and deletes personal information, including Google user data.`,
 };
 
 export default function PrivacyPage() {
   return (
     <LegalPage title={`${BRAND_NAME} privacy policy`}>
-      <LegalSection title="Summary">
+      <LegalSection title="Introduction">
         <p>
-          This policy explains what data AyahTV collects, how AyahTV uses, stores, shares and deletes your data, and how
-          AyahTV handles data from Google and YouTube. The policy applies to the website ayahtv.com.
+          This privacy policy describes how AyahTV (&quot;AyahTV&quot;, &quot;we&quot;, &quot;us&quot; or
+          &quot;our&quot;) collects, uses, stores, shares and deletes personal information when you visit ayahtv.com,
+          make or download a video, create an account, publish a recitation, upload a video to YouTube, post a reel to
+          Instagram, or contact us (together, the &quot;Services&quot;). In this policy, &quot;you&quot; and
+          &quot;your&quot; mean anyone who uses the Services.
+        </p>
+        <p>
+          AyahTV is a free website for making Quran recitation videos with the Arabic text and a translation of each
+          ayah. Your browser builds each video on your own device. We do not receive a copy unless you post the video to
+          Instagram.
+        </p>
+        <p>
+          Please read this policy with care. If you do not agree with the practices described here, please do not use
+          the Services.
         </p>
       </LegalSection>
 
-      <LegalSection title="What AyahTV does">
+      <LegalSection title="Summary">
+        <ul className="list-disc space-y-2 pl-5">
+          <li>
+            <span className="text-fg">No account needed:</span> you are free to make and download videos without signing
+            in.
+          </li>
+          <li>
+            <span className="text-fg">No selling:</span> we do not sell or rent personal information, and we do not show
+            ads.
+          </li>
+          <li>
+            <span className="text-fg">No AI training:</span> we do not use your data, including data from Google, to
+            train AI models.
+          </li>
+          <li>
+            <span className="text-fg">Google data:</span> we use YouTube access only to upload the video you choose, and
+            we store no Google user data.
+          </li>
+          <li>
+            <span className="text-fg">Your control:</span> you decide what to upload or publish, and you have the right
+            to ask for deletion at any time.
+          </li>
+        </ul>
+      </LegalSection>
+
+      <LegalSection title="Information we collect">
         <p>
-          AyahTV makes Quran recitation videos. Your browser builds each video on your own device, and AyahTV does not
-          receive a copy unless you post the video to Instagram. AyahTV does not sell personal data, show ads, or use
-          your data to train AI models.
+          Personal information means information about an identified or identifiable person. The information we collect
+          depends on how you use the Services.
+        </p>
+        <p>Information you give us directly:</p>
+        <ul className="list-disc space-y-2 pl-5">
+          <li>
+            <span className="text-fg">Account information:</span> your email address when you sign in. We use emailed
+            sign-in links, so we never ask for or store a password.
+          </li>
+          <li>
+            <span className="text-fg">Recitations you publish:</span> the audio file, title, reciter name, surah and
+            ayah range, ayah times, and your choice to appear by account label or anonymously. Published recitations are
+            public. A public one shows a label with your account number instead of your email. Anonymous ones hide the
+            label from visitors, and site admins still see the account.
+          </li>
+          <li>
+            <span className="text-fg">Audio you ask us to time:</span> the recording you submit for automatic ayah
+            detection.
+          </li>
+          <li>
+            <span className="text-fg">Community activity:</span> your upvotes, and any reports you send about a
+            recitation, including the reason and details you write.
+          </li>
+          <li>
+            <span className="text-fg">Messages:</span> your email address and whatever you write when you contact us.
+          </li>
+        </ul>
+        <p>Information collected automatically:</p>
+        <ul className="list-disc space-y-2 pl-5">
+          <li>
+            <span className="text-fg">Technical information:</span> when your browser requests a page, our hosting
+            provider receives your IP address, browser type, the page requested, and the date and time. Every website
+            needs this information to answer requests and block abuse.
+          </li>
+          <li>
+            <span className="text-fg">Account records:</span> the dates when your account and sign-in sessions were
+            created and when they expire.
+          </li>
+          <li>
+            <span className="text-fg">Device storage:</span> which guided tours you have finished, kept in your browser
+            and not sent to us.
+          </li>
+        </ul>
+        <p>Information from other services, only when you connect them:</p>
+        <ul className="list-disc space-y-2 pl-5">
+          <li>
+            <span className="text-fg">Google and YouTube:</span> a temporary access token and the ID of the video you
+            uploaded. See &quot;YouTube and Google user data&quot; below.
+          </li>
+          <li>
+            <span className="text-fg">Instagram:</span> your account ID, username and an access token. See
+            &quot;Instagram data&quot; below.
+          </li>
+        </ul>
+        <p>
+          We do not ask for payment details, government identifiers, precise location, contacts, or biometric
+          identifiers. We do not collect Google passwords or Instagram passwords: you enter those only on the Google or
+          Meta sign-in page.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="How we use information">
+        <p>We use personal information for these purposes:</p>
+        <ul className="list-disc space-y-2 pl-5">
+          <li>
+            <span className="text-fg">To provide the Services:</span> to sign you in, find which ayahs are recited and
+            when, store and play published recitations, and count upvotes.
+          </li>
+          <li>
+            <span className="text-fg">To post videos at your request:</span> to upload a video to your YouTube channel
+            or post a reel to your Instagram account after you press the button.
+          </li>
+          <li>
+            <span className="text-fg">To communicate with you:</span> to send sign-in links and answer your messages. We
+            do not send marketing email.
+          </li>
+          <li>
+            <span className="text-fg">To keep the Services safe:</span> to handle reports, remove content in breach of
+            our terms, and prevent abuse, fraud and security problems.
+          </li>
+          <li>
+            <span className="text-fg">To fix problems:</span> to find and repair faults in the Services.
+          </li>
+          <li>
+            <span className="text-fg">To meet legal duties:</span> to comply with the law, respond to lawful requests,
+            and protect the rights and safety of people who use the Services.
+          </li>
+        </ul>
+        <p>
+          We do not use personal information for advertising, profiling, credit decisions, or automated decisions with
+          legal effects.
         </p>
       </LegalSection>
 
@@ -77,46 +202,165 @@ export default function PrivacyPage() {
         </p>
       </LegalSection>
 
-      <LegalSection title="What AyahTV collects">
+      <LegalSection id="instagram" title="Instagram data">
+        <p>
+          When you connect Instagram, AyahTV receives your account ID, username and an access token. These sit in an
+          encrypted cookie on your device for up to 60 days and are used only to post the reels you choose. AyahTV keeps
+          no copy in a database.
+        </p>
+        <p>
+          Posting a reel places your video in temporary storage at a hard-to-guess web address, where Instagram collects
+          the file. AyahTV deletes the file once Instagram publishes or rejects the reel. Uploads left unfinished for a
+          day are deleted the next time someone posts a reel.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="Legal bases for using information">
+        <p>
+          If you live in the European Economic Area, the United Kingdom, or another place with similar laws, we rely on
+          these legal bases:
+        </p>
         <ul className="list-disc space-y-2 pl-5">
           <li>
-            <span className="text-fg">Email address:</span> when you sign in. AyahTV emails you a sign-in link and keeps
-            a cookie on your device for 30 days.
+            <span className="text-fg">Contract:</span> to provide the features you ask for, such as signing in or
+            publishing a recitation.
           </li>
           <li>
-            <span className="text-fg">Recitations you publish:</span> the audio, title, reciter name, ayah times,
-            upvotes and reports. Published recitations are public. Anonymous ones hide your name from visitors, and
-            site admins still see the account.
+            <span className="text-fg">Consent:</span> to connect your YouTube or Instagram account. You are free to
+            withdraw consent at any time.
           </li>
           <li>
-            <span className="text-fg">Audio you ask AyahTV to time:</span> the recording goes to our server and on to a
-            transcription service, OpenRouter or AssemblyAI, which handle audio under their own policies.
+            <span className="text-fg">Legitimate interests:</span> to keep the Services secure, prevent abuse, and fix
+            problems, where your rights do not override those interests.
           </li>
           <li>
-            <span className="text-fg">Settings:</span> your Studio choices stay in your browser.
+            <span className="text-fg">Legal obligation:</span> to comply with the law.
           </li>
         </ul>
       </LegalSection>
 
-      <LegalSection title="How AyahTV uses this information">
+      <LegalSection title="Cookies and browser storage">
         <p>
-          AyahTV uses your email address to sign you in, published recitations to run the Community page, and uploaded
-          audio to find which ayahs are recited and when. Nothing is used for advertising or profiling. Admins look at
-          accounts and recitations only to run the site, handle reports and stop abuse.
+          We use only the cookies and storage needed for features to work. We use no advertising cookies, analytics
+          cookies or tracking pixels.
+        </p>
+        <ul className="list-disc space-y-2 pl-5">
+          <li>
+            <span className="text-fg">Sign-in cookie:</span> keeps you signed in for 30 days.
+          </li>
+          <li>
+            <span className="text-fg">Instagram cookie:</span> an encrypted cookie with your Instagram connection, kept
+            for up to 60 days.
+          </li>
+          <li>
+            <span className="text-fg">Short-lived security cookies:</span> protect the Instagram connection while you
+            approve access.
+          </li>
+          <li>
+            <span className="text-fg">Browser storage:</span> remembers which guided tours you have finished.
+          </li>
+        </ul>
+        <p>
+          Your browser settings let you block or delete cookies. If you block them, signing in and connecting Instagram
+          will not work, and making videos still will.
         </p>
       </LegalSection>
 
-      <LegalSection id="instagram" title="Instagram data">
+      <LegalSection title="How we share information">
+        <p>We do not sell, rent or trade personal information. We share information only in these situations:</p>
+        <ul className="list-disc space-y-2 pl-5">
+          <li>
+            <span className="text-fg">With service providers:</span> companies who process information so the Services
+            work, listed under &quot;Service providers&quot; below.
+          </li>
+          <li>
+            <span className="text-fg">At your request:</span> with YouTube or Instagram, when you choose to post a video
+            there.
+          </li>
+          <li>
+            <span className="text-fg">With the public:</span> recitations you choose to publish on the Community page,
+            along with your account label unless you publish anonymously.
+          </li>
+          <li>
+            <span className="text-fg">For legal reasons:</span> when the law requires disclosure, or to protect the
+            rights, property or safety of AyahTV, our users, or others.
+          </li>
+          <li>
+            <span className="text-fg">In a transfer of the site:</span> if AyahTV moves to a new owner, information
+            moves under the promises in this policy. Google user data is never transferred this way without your
+            explicit consent.
+          </li>
+        </ul>
         <p>
-          When you connect Instagram, AyahTV receives your account ID, username and an access token. These sit in an
-          encrypted cookie on your device for up to 60 days and are used only to post the reels you choose. AyahTV
-          keeps no copy in a database.
+          These situations do not widen how we use or share Google user data. The stricter rules under &quot;YouTube and
+          Google user data&quot; always apply to Google data.
         </p>
+      </LegalSection>
+
+      <LegalSection title="Service providers">
+        <ul className="list-disc space-y-2 pl-5">
+          <li>
+            <span className="text-fg">Hostinger:</span> hosts the website and database, and sends sign-in emails.
+          </li>
+          <li>
+            <span className="text-fg">Cloudflare:</span> stores published audio, and holds Instagram videos while they
+            wait to be posted.
+          </li>
+          <li>
+            <span className="text-fg">OpenRouter and AssemblyAI:</span> transcribe the audio you submit for automatic
+            ayah detection, under their own policies.
+          </li>
+          <li>
+            <span className="text-fg">
+              Google Fonts, Quran audio providers, the Internet Archive, Pexels and unpkg:
+            </span>{" "}
+            supply fonts, recitations, backgrounds and video software straight to your browser. They see your IP address
+            when your browser contacts them.
+          </li>
+        </ul>
         <p>
-          Posting a reel places your video in temporary storage at a hard-to-guess web address, where Instagram
-          collects the file. AyahTV deletes the file once Instagram publishes or rejects the reel. Uploads left
-          unfinished for a day are deleted the next time someone posts a reel.
+          None of these providers receives Google user data from us. Each one handles information under its own privacy
+          policy.
         </p>
+      </LegalSection>
+
+      <LegalSection title="Third-party websites">
+        <p>
+          The Services link to websites and platforms run by others, including YouTube, Google, Instagram and Facebook.
+          We do not control them and are not responsible for their content or privacy practices. Please read their
+          policies. Information you post publicly on those platforms is visible to others there.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="How long we keep information">
+        <p>We keep personal information only as long as needed for the purposes in this policy:</p>
+        <ul className="list-disc space-y-2 pl-5">
+          <li>
+            <span className="text-fg">Account details:</span> until you ask us to delete the account.
+          </li>
+          <li>
+            <span className="text-fg">Published recitations:</span> until you or an admin removes them.
+          </li>
+          <li>
+            <span className="text-fg">Audio sent for timing:</span> used for the request and not published.
+          </li>
+          <li>
+            <span className="text-fg">Google access token:</span> in the memory of the open page only, until you close
+            or reload the page or the token expires after about an hour.
+          </li>
+          <li>
+            <span className="text-fg">Instagram connection:</span> up to 60 days in your own browser, or until you
+            disconnect.
+          </li>
+          <li>
+            <span className="text-fg">Instagram videos:</span> deleted from temporary storage once Instagram publishes
+            or rejects the reel.
+          </li>
+          <li>
+            <span className="text-fg">Messages:</span> as long as needed to answer you and keep a record of the request.
+          </li>
+        </ul>
+        <p>We keep information longer only when the law requires, or to resolve a dispute or enforce our terms.</p>
       </LegalSection>
 
       <LegalSection id="delete" title="Delete your data">
@@ -131,36 +375,90 @@ export default function PrivacyPage() {
             security settings.
           </li>
           <li>
-            <span className="text-fg">Account and recitations:</span> delete your own recitations on the Community
-            page. To delete your account, contact us.
+            <span className="text-fg">Account and recitations:</span> delete your own recitations on the Community page.
+            To delete your account, contact us.
           </li>
         </ul>
       </LegalSection>
 
-      <LegalSection title="Other services">
+      <LegalSection title="Your rights and choices">
+        <p>Depending on where you live, you have some or all of these rights:</p>
+        <ul className="list-disc space-y-2 pl-5">
+          <li>
+            <span className="text-fg">Access:</span> ask what personal information we hold about you, and get a copy.
+          </li>
+          <li>
+            <span className="text-fg">Correction:</span> ask us to fix wrong information.
+          </li>
+          <li>
+            <span className="text-fg">Deletion:</span> ask us to delete your personal information.
+          </li>
+          <li>
+            <span className="text-fg">Portability:</span> ask for your information in a format you are able to move
+            elsewhere.
+          </li>
+          <li>
+            <span className="text-fg">Objection and restriction:</span> ask us to stop or limit some uses of your
+            information.
+          </li>
+          <li>
+            <span className="text-fg">Withdrawing consent:</span> disconnect YouTube or Instagram whenever you want.
+            Earlier uses stay lawful.
+          </li>
+          <li>
+            <span className="text-fg">Complaints:</span> complain to the data protection authority where you live.
+          </li>
+        </ul>
         <p>
-          Hostinger hosts the site and database, and Cloudflare stores published audio. Your browser also loads fonts
-          from Google, recitations from Quran audio providers and the Internet Archive, and backgrounds from Pexels.
-          These services see your IP address when your browser contacts them.
+          To use any of these rights, email{" "}
+          <a href={`mailto:${CONTACT_EMAIL}`} className={LEGAL_LINK_CLASS}>
+            {CONTACT_EMAIL}
+          </a>
+          . We reply within 30 days, and first check the request comes from the account holder. We will not treat you
+          differently for using your rights.
         </p>
       </LegalSection>
 
-      <LegalSection title="How long AyahTV keeps data">
+      <LegalSection title="Notice for United States residents">
         <p>
-          Account details stay until you ask to delete the account, and published recitations stay until you delete
-          them. Audio sent for timing is used for the request and is not published.
+          Some states, including California, give residents specific privacy rights. In the past 12 months we have
+          collected identifiers (such as email and IP addresses), audio you upload, and activity on the Services, for
+          the purposes described above. We do not sell personal information, and we do not share personal information
+          for cross-context behavioral advertising. With no such sale or sharing, there is nothing to opt out of.
+          Residents, or an agent they authorize, are welcome to send requests to the email address below.
         </p>
       </LegalSection>
 
-      <LegalSection title="Security and children">
+      <LegalSection title="Security">
         <p>
-          Connections to AyahTV are encrypted, and access to the database is limited to the people who run the site.
-          AyahTV is not aimed at children under 13 and does not knowingly collect their data.
+          Connections to AyahTV are encrypted with HTTPS. Sign-in links and sessions are stored only as one-way hashes,
+          the Instagram connection is stored in an encrypted cookie, and access to the database is limited to the people
+          who run the site. No method of sending or storing information is perfectly secure, so we are unable to
+          guarantee absolute security. If a breach affects your information, we will tell you where the law requires.
         </p>
       </LegalSection>
 
-      <LegalSection title="Changes">
-        <p>Updates to this policy appear on this page with a new date.</p>
+      <LegalSection title="International transfers">
+        <p>
+          Our service providers operate in several countries, so your information is sometimes stored and processed
+          outside the country where you live, under different data protection laws. Where the law requires, we rely on
+          recognized safeguards such as standard contractual clauses.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="Children">
+        <p>
+          The Services are not aimed at children under 13, and we do not knowingly collect their personal information.
+          If you believe a child has given us personal information, email us and we will delete the information.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="Changes to this policy">
+        <p>
+          We update this policy when the Services or the law change. Updates appear on this page with a new date. If we
+          change how we use Google user data, we will tell you and ask for your consent before using the data in a new
+          way.
+        </p>
       </LegalSection>
 
       <ContactSection />
