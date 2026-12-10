@@ -1,3 +1,5 @@
+import { CONTACT_EMAIL } from "@/lib/brand";
+
 const UPDATED = "December 10, 2026";
 export const LEGAL_LINK_CLASS = "text-fg underline underline-offset-2 hover:text-emerald";
 
@@ -28,16 +30,13 @@ export function LegalLink({ href, children }: { href: string; children: React.Re
   );
 }
 
-/** How to reach the site owner. Hidden until the server has CONTACT_EMAIL. */
 export function ContactSection() {
-  const email = process.env.CONTACT_EMAIL;
-  if (!email) return null;
   return (
     <LegalSection id="contact" title="Contact">
       <p>
         Email{" "}
-        <a href={`mailto:${email}`} className={LEGAL_LINK_CLASS}>
-          {email}
+        <a href={`mailto:${CONTACT_EMAIL}`} className={LEGAL_LINK_CLASS}>
+          {CONTACT_EMAIL}
         </a>
         .
       </p>
