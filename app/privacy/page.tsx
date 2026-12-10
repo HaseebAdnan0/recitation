@@ -39,19 +39,51 @@ export default function PrivacyPage() {
         </ul>
       </LegalSection>
 
-      <LegalSection id="youtube" title="YouTube and Google data">
+      <LegalSection title="How AyahTV uses this information">
         <p>
-          Upload to YouTube uses YouTube API Services. When you choose to upload, Google asks you to allow AyahTV to
-          add videos to your channel. AyahTV uses the permission only to upload the video you chose, with the title,
-          description and settings you entered.
+          AyahTV uses your email address to sign you in, published recitations to run the Community page, and uploaded
+          audio to find which ayahs are recited and when. Nothing is used for advertising or profiling. Admins look at
+          accounts and recitations only to run the site, handle reports and stop abuse.
         </p>
+      </LegalSection>
+
+      <LegalSection id="youtube" title="YouTube and Google user data">
         <p>
-          The video goes from your browser straight to YouTube. The access token stays in the open page, is never sent
-          to or stored on our server, and disappears when you close or reload the page. AyahTV does not read your
-          channel, videos or Google profile, and shares no Google data with anyone.
+          Upload to YouTube is optional and uses YouTube API Services. This section covers all Google user data AyahTV
+          handles.
         </p>
+        <ul className="list-disc space-y-2 pl-5">
+          <li>
+            <span className="text-fg">Data accessed:</span> when you choose to upload, Google asks you to grant one
+            permission, youtube.upload, which Google describes as &quot;Manage your YouTube videos&quot;. Google then
+            gives your browser a temporary access token. After the upload, YouTube returns the ID of the new video.
+            AyahTV does not read your Google profile, email, contacts, channel details, or other videos.
+          </li>
+          <li>
+            <span className="text-fg">How the data is used:</span> only to upload the video you chose, with the title,
+            description, audience and visibility settings you entered, and to show you a link to the result.
+          </li>
+          <li>
+            <span className="text-fg">Storage and protection:</span> the access token stays in the memory of the open
+            page and travels over an encrypted connection straight to Google. The token and video never reach the AyahTV
+            server, and AyahTV stores no Google user data.
+          </li>
+          <li>
+            <span className="text-fg">Sharing:</span> AyahTV does not sell, rent or share Google user data with anyone.
+            The video and details go only to YouTube, at your request.
+          </li>
+          <li>
+            <span className="text-fg">Retention and deletion:</span> the token disappears when you close or reload the
+            page, and Google expires the token after about an hour. With nothing stored, AyahTV has no Google data to
+            delete. Videos already uploaded stay on your channel until you delete them there.
+          </li>
+          <li>
+            <span className="text-fg">AI:</span> AyahTV does not use Google user data to develop, improve or train AI
+            models, and no person at AyahTV reads the data.
+          </li>
+        </ul>
         <p>
-          AyahTV&apos;s use and transfer of information received from Google APIs adheres to the{" "}
+          AyahTV&apos;s use and transfer to any other app of information received from Google APIs will adhere to the{" "}
           <LegalLink href="https://developers.google.com/terms/api-services-user-data-policy">
             Google API Services User Data Policy
           </LegalLink>
@@ -63,7 +95,7 @@ export default function PrivacyPage() {
           <LegalLink href="https://security.google.com/settings/security/permissions">
             Google security settings
           </LegalLink>
-          . Videos already uploaded stay on your channel until you delete them there.
+          .
         </p>
       </LegalSection>
 
@@ -103,6 +135,20 @@ export default function PrivacyPage() {
           Hostinger hosts the site and database, and Cloudflare stores published audio. Your browser also loads fonts
           from Google, recitations from Quran audio providers and the Internet Archive, and backgrounds from Pexels.
           These services see your IP address when your browser contacts them.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="How long AyahTV keeps data">
+        <p>
+          Account details stay until you ask to delete the account, and published recitations stay until you delete
+          them. Audio sent for timing is used for the request and is not published.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="Security and children">
+        <p>
+          Connections to AyahTV are encrypted, and access to the database is limited to the people who run the site.
+          AyahTV is not aimed at children under 13 and does not knowingly collect their data.
         </p>
       </LegalSection>
 
