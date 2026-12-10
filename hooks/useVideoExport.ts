@@ -25,6 +25,8 @@ export interface UseVideoExport {
   progress: number;
   /** Object URL of the finished MP4 (null until done). */
   resultUrl: string | null;
+  /** The finished MP4 itself (null until done). */
+  resultBlob: Blob | null;
   error: string | null;
   start: (input: ExportInput) => Promise<void>;
   cancel: () => void;
@@ -35,6 +37,7 @@ export function useVideoExport(): UseVideoExport {
   const [status, setStatus] = useState<ExportStatus>("idle");
   const [progress, setProgress] = useState(0);
   const [resultUrl, setResultUrl] = useState<string | null>(null);
+  const [resultBlob, setResultBlob] = useState<Blob | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
@@ -54,6 +57,7 @@ export function useVideoExport(): UseVideoExport {
     runningRef.current = false;
     revokeResult();
     setResultUrl(null);
+    setResultBlob(null);
     setStatus("idle");
     setProgress(0);
     setError(null);
@@ -72,6 +76,7 @@ export function useVideoExport(): UseVideoExport {
       abortRef.current?.abort();
       revokeResult();
       setResultUrl(null);
+      setResultBlob(null);
       setError(null);
       setProgress(0);
       setStatus("preparing");
@@ -93,6 +98,7 @@ export function useVideoExport(): UseVideoExport {
         const url = URL.createObjectURL(blob);
         resultUrlRef.current = url;
         setResultUrl(url);
+        setResultBlob(blob);
         setProgress(1);
         setStatus("done");
       } catch (err) {
@@ -121,5 +127,5 @@ export function useVideoExport(): UseVideoExport {
     };
   }, [revokeResult]);
 
-  return { status, progress, resultUrl, error, start, cancel, reset };
+  return { status, progress, resultUrl, resultBlob, error, start, cancel, reset };
 }

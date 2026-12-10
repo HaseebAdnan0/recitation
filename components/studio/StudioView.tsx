@@ -534,7 +534,7 @@ export function StudioView() {
         />
       )}
 
-      <ExportModal open={exportOpen} onClose={() => setExportOpen(false)} input={exportInput} />
+      <ExportModal open={exportOpen} onClose={() => setExportOpen(false)} input={exportInput} title={title || headingText} />
 
       <GuidedTour
         steps={STUDIO_TOUR_STEPS}

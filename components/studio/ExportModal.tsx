@@ -3,6 +3,7 @@
 import { useEffect, useMemo } from "react";
 import { Modal, Spinner } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
+import { ExportResult } from "@/components/publish/ExportResult";
 import { useVideoExport, type ExportInput } from "@/hooks/useVideoExport";
 import { formatEstimate } from "@/lib/utils";
 
@@ -10,12 +11,15 @@ export function ExportModal({
   open,
   onClose,
   input,
+  title,
 }: {
   open: boolean;
   onClose: () => void;
   input: ExportInput | null;
+  /** Suggested title when publishing the video. */
+  title: string;
 }) {
-  const { status, progress, resultUrl, error, start, cancel, reset } = useVideoExport();
+  const { status, progress, resultUrl, resultBlob, error, start, cancel, reset } = useVideoExport();
 
   // Auto-start when the modal opens with a fresh input.
   useEffect(() => {
@@ -69,7 +73,7 @@ export function ExportModal({
 
   return (
     <Modal open={open} onClose={handleClose} title="Export video">
-      <div className="space-y-5 p-5">
+      <div className="max-h-[calc(100dvh-6rem)] space-y-5 overflow-y-auto p-5">
         {/* ── In progress ──────────────────────────────────────────── */}
         {inProgress && (
           <div className="space-y-4">
@@ -95,49 +99,14 @@ export function ExportModal({
         )}
 
         {/* ── Done ─────────────────────────────────────────────────── */}
-        {status === "done" && resultUrl && (
-          <div className="space-y-4">
-            <div className="overflow-hidden rounded-xl border border-border bg-black">
-              <video
-                src={resultUrl}
-                controls
-                playsInline
-                className="max-h-[50vh] w-full bg-black"
-              />
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <Button variant="secondary" size="md" onClick={handleRenderAgain}>
-                Export again
-              </Button>
-              <div className="flex items-center gap-2">
-                <Button variant="ghost" size="md" onClick={onClose}>
-                  Close
-                </Button>
-                <a
-                  href={resultUrl}
-                  download={fileName}
-                  className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-white px-4 text-sm font-medium text-black outline-none transition-colors hover:bg-white/90 focus-visible:ring-2 focus-visible:ring-emerald/60"
-                >
-                  <svg
-                    width="16"
-                    height="16"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                    <path d="M7 10l5 5 5-5" />
-                    <path d="M12 15V3" />
-                  </svg>
-                  Download MP4
-                </a>
-              </div>
-            </div>
-          </div>
+        {status === "done" && resultUrl && resultBlob && (
+          <ExportResult
+            url={resultUrl}
+            blob={resultBlob}
+            fileName={fileName}
+            title={title}
+            onExportAgain={handleRenderAgain}
+          />
         )}
 
         {/* ── Error ────────────────────────────────────────────────── */}
