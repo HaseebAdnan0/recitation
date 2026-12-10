@@ -54,6 +54,85 @@ export default function PrivacyPage() {
         </ul>
       </LegalSection>
 
+      <LegalSection id="youtube" title="Google user data AyahTV accesses">
+        <p>
+          Connecting Google is optional. Upload to YouTube uses YouTube API Services. When you press Upload to YouTube,
+          Google asks you to grant AyahTV one permission:
+        </p>
+        <ul className="list-disc space-y-2 pl-5">
+          <li>
+            <span className="text-fg">https://www.googleapis.com/auth/youtube.upload</span>, which Google describes as
+            &quot;Manage your YouTube videos&quot;.
+          </li>
+        </ul>
+        <p>With this permission AyahTV accesses only:</p>
+        <ul className="list-disc space-y-2 pl-5">
+          <li>a temporary access token Google gives to your browser, and</li>
+          <li>the ID of the new video, which YouTube returns after the upload.</li>
+        </ul>
+        <p>AyahTV does not access your Google password, profile, email, contacts, channel details, or other videos.</p>
+      </LegalSection>
+
+      <LegalSection title="How AyahTV uses Google user data">
+        <p>
+          AyahTV uses Google user data for one feature: uploading the recitation video you made to your own YouTube
+          channel, with the title, description, audience and visibility you entered, and showing you a link to the
+          result. AyahTV does not use Google user data for advertising of any kind, credit or lending decisions, or any
+          other purpose.
+        </p>
+        <p>
+          AyahTV does not use Google user data, including any data from Google Workspace APIs, to develop, improve or
+          train AI or machine learning models, and no person at AyahTV reads the data.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="How AyahTV shares Google user data">
+        <p>
+          AyahTV does not sell, rent, share, transfer or disclose Google user data to anyone, including data brokers,
+          information resellers, advertisers and AI services. Your browser sends the video and its details straight to
+          YouTube, at your request.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="How AyahTV stores and protects Google user data">
+        <p>
+          AyahTV stores no Google user data on its servers or in a database. The access token stays in the memory of the
+          open page and never reaches the AyahTV server. Every connection to Google is encrypted with HTTPS, and AyahTV
+          asks for the narrowest permission YouTube offers for uploads.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="Retention and deletion of Google user data">
+        <p>
+          AyahTV keeps the access token only while the page is open. Closing or reloading the page deletes the token,
+          and Google expires every token after about an hour. The video ID disappears at the same time. Videos you
+          uploaded stay on your channel until you delete them in YouTube.
+        </p>
+        <p>
+          To remove AyahTV&apos;s access at any time, open your{" "}
+          <LegalLink href="https://security.google.com/settings/security/permissions">
+            Google security settings
+          </LegalLink>
+          . To request deletion or ask about your data, email{" "}
+          <a href={`mailto:${CONTACT_EMAIL}`} className={LEGAL_LINK_CLASS}>
+            {CONTACT_EMAIL}
+          </a>
+          . AyahTV replies within 30 days.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="Google API Services Limited Use">
+        <p>
+          AyahTV&apos;s use and transfer to any other app of information received from Google APIs will adhere to the{" "}
+          <LegalLink href="https://developers.google.com/terms/api-services-user-data-policy">
+            Google API Services User Data Policy
+          </LegalLink>
+          , including the Limited Use requirements. Google handles your data under the{" "}
+          <LegalLink href="https://policies.google.com/privacy">Google Privacy Policy</LegalLink>, and YouTube under the{" "}
+          <LegalLink href="https://www.youtube.com/t/terms">YouTube Terms of Service</LegalLink>.
+        </p>
+      </LegalSection>
+
       <LegalSection title="Information we collect">
         <p>
           Personal information means information about an identified or identifiable person. The information we collect
@@ -103,7 +182,7 @@ export default function PrivacyPage() {
         <ul className="list-disc space-y-2 pl-5">
           <li>
             <span className="text-fg">Google and YouTube:</span> a temporary access token and the ID of the video you
-            uploaded. See &quot;YouTube and Google user data&quot; below.
+            uploaded. See &quot;Google user data AyahTV accesses&quot; above.
           </li>
           <li>
             <span className="text-fg">Instagram:</span> your account ID, username and an access token. See
@@ -147,58 +226,6 @@ export default function PrivacyPage() {
         <p>
           We do not use personal information for advertising, profiling, credit decisions, or automated decisions with
           legal effects.
-        </p>
-      </LegalSection>
-
-      <LegalSection id="youtube" title="YouTube and Google user data">
-        <p>
-          Upload to YouTube is optional and uses YouTube API Services. This section covers all Google user data AyahTV
-          handles.
-        </p>
-        <ul className="list-disc space-y-2 pl-5">
-          <li>
-            <span className="text-fg">Data accessed:</span> when you choose to upload, Google asks you to grant one
-            permission, youtube.upload, which Google describes as &quot;Manage your YouTube videos&quot;. Google then
-            gives your browser a temporary access token. After the upload, YouTube returns the ID of the new video.
-            AyahTV does not read your Google profile, email, contacts, channel details, or other videos.
-          </li>
-          <li>
-            <span className="text-fg">How the data is used:</span> only to upload the video you chose, with the title,
-            description, audience and visibility settings you entered, and to show you a link to the result.
-          </li>
-          <li>
-            <span className="text-fg">Storage and protection:</span> the access token stays in the memory of the open
-            page and travels over an encrypted connection straight to Google. The token and video never reach the AyahTV
-            server, and AyahTV stores no Google user data.
-          </li>
-          <li>
-            <span className="text-fg">Sharing:</span> AyahTV does not sell, rent or share Google user data with anyone.
-            The video and details go only to YouTube, at your request.
-          </li>
-          <li>
-            <span className="text-fg">Retention and deletion:</span> the token disappears when you close or reload the
-            page, and Google expires the token after about an hour. With nothing stored, AyahTV has no Google data to
-            delete. Videos already uploaded stay on your channel until you delete them there.
-          </li>
-          <li>
-            <span className="text-fg">AI:</span> AyahTV does not use Google user data to develop, improve or train AI
-            models, and no person at AyahTV reads the data.
-          </li>
-        </ul>
-        <p>
-          AyahTV&apos;s use and transfer to any other app of information received from Google APIs will adhere to the{" "}
-          <LegalLink href="https://developers.google.com/terms/api-services-user-data-policy">
-            Google API Services User Data Policy
-          </LegalLink>
-          , including the Limited Use requirements. Google handles your data under the{" "}
-          <LegalLink href="https://policies.google.com/privacy">Google Privacy Policy</LegalLink>.
-        </p>
-        <p>
-          To remove AyahTV&apos;s access, open your{" "}
-          <LegalLink href="https://security.google.com/settings/security/permissions">
-            Google security settings
-          </LegalLink>
-          .
         </p>
       </LegalSection>
 
@@ -292,8 +319,7 @@ export default function PrivacyPage() {
           </li>
         </ul>
         <p>
-          These situations do not widen how we use or share Google user data. The stricter rules under &quot;YouTube and
-          Google user data&quot; always apply to Google data.
+          These situations do not widen how we use or share Google user data. The stricter Google sections above always apply to Google data.
         </p>
       </LegalSection>
 
