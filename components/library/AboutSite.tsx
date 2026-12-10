@@ -20,13 +20,13 @@ const FEATURES = [
 /** What the site does and how it treats account data, for visitors and app reviewers. */
 export function AboutSite() {
   return (
-    <section id="about" aria-labelledby="about-heading" className="mt-20 scroll-mt-20 border-t border-border pt-12">
+    <section id="about" aria-labelledby="about-heading" className="mt-16 scroll-mt-20 border-y border-border py-12">
       <h2 id="about-heading" className="font-display text-3xl text-fg">
         What {BRAND_NAME} does
       </h2>
       <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted">
         {BRAND_NAME} is a free website for making Quran recitation videos. Your browser builds each video on your own
-        device. No account is needed to make or download one.
+        device. This page is public, and no account is needed to make or download a video.
       </p>
       <dl className="mt-8 grid gap-8 sm:grid-cols-3">
         {FEATURES.map(({ title, body }) => (

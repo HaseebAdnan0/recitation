@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { LogoMark } from "@/components/layout/Logo";
 import { buttonClass } from "@/components/ui/Button";
+import { BRAND_NAME } from "@/lib/brand";
 import { GuidedTour, HelpTourButton, type TourStep } from "@/components/tour/GuidedTour";
 
 const HOME_TOUR_KEY = "ayahtv-home-tour-v1";
@@ -38,11 +39,11 @@ export function Hero() {
     <header className="flex flex-col items-center text-center">
       <LogoMark className="mb-6 h-16 w-16" />
       <h1 className="max-w-2xl text-balance font-display text-5xl leading-[1.05] tracking-tight text-fg sm:text-6xl">
-        Make Quran recitation videos
+        Make Quran recitation videos with {BRAND_NAME}
       </h1>
       <p className="mt-5 max-w-xl text-pretty text-base leading-relaxed text-muted">
-        Choose a surah and reciter, or upload your own audio. AyahTV shows the Arabic and
-        translation in time with the recitation, then exports a video ready to post.
+        {BRAND_NAME} is a free website. Choose a surah and reciter, or upload your own audio, and get a
+        video with the Arabic and translation in time with the recitation. No sign-in needed.
       </p>
       <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
         <a href="#make-video" className={buttonClass({ variant: "gold", size: "lg" })}>
