@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { GOOGLE_CLIENT_ID } from "@/lib/publish/apps";
 import { connectedAccount, isInstagramConfigured } from "@/lib/publish/instagram-server";
 
 export const runtime = "nodejs";
@@ -9,7 +10,7 @@ export async function GET() {
   const account = await connectedAccount();
   return NextResponse.json(
     {
-      youtubeClientId: process.env.GOOGLE_CLIENT_ID || null,
+      youtubeClientId: GOOGLE_CLIENT_ID,
       instagram: isInstagramConfigured() ? { username: account?.username ?? null } : null,
     },
     { headers: { "Cache-Control": "private, no-store" } },
