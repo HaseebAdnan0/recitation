@@ -41,8 +41,9 @@ export default function TermsPage() {
       <LegalSection title="Respect the Quran">
         <p>
           Check the ayahs, translation and timing before you share a video. Automatic timing makes mistakes. Do not use
-          AyahTV to alter or mock the Quran, deceive people, harass anyone, create intimate imagery of anyone with or without AI, or break the law. Admins remove content that
-          does.
+          AyahTV to alter or mock the Quran, deceive people, harass anyone, or break the law. Creating, uploading or
+          sharing non-consensual intimate imagery (NCII), AI-generated or otherwise, is banned. Admins remove content in
+          breach of these rules.
         </p>
       </LegalSection>
 
