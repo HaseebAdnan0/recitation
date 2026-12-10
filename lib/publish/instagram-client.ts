@@ -1,0 +1,72 @@
+import { INSTAGRAM_CHANNEL, type InstagramResult } from "@/lib/publish/channel";
+import { putVideo, UploadCancelled } from "@/lib/publish/upload";
+
+const POLL_MS = 5000;
+const POLL_LIMIT = 120;
+const POPUP = "popup,width=520,height=720";
+
+/** Open Instagram sign-in. Call straight from a click. Returns a function that stops listening. */
+export function openInstagramSignIn(onResult: (result: InstagramResult) => void): () => void {
+  const channel = new BroadcastChannel(INSTAGRAM_CHANNEL);
+  channel.onmessage = (e: MessageEvent<InstagramResult>) => {
+    channel.close();
+    onResult(e.data);
+  };
+  window.open("/api/instagram/connect", "ayahtv-instagram", POPUP);
+  return () => channel.close();
+}
+
+async function post<T>(path: string, body: unknown, signal: AbortSignal): Promise<T> {
+  const res = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data) throw new Error(data?.error ?? "Posting to Instagram failed. Try again.");
+  return data as T;
+}
+
+function wait(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) return reject(new UploadCancelled());
+    const timer = setTimeout(resolve, ms);
+    const stop = () => {
+      clearTimeout(timer);
+      reject(new UploadCancelled());
+    };
+    signal.addEventListener("abort", stop, { once: true });
+  });
+}
+
+/** Post a video as a reel. Returns the link to the post, when Instagram gives one. */
+export async function postToInstagram(
+  file: Blob,
+  caption: string,
+  options: {
+    onProgress: (fraction: number) => void;
+    onProcessing: () => void;
+    signal: AbortSignal;
+  },
+): Promise<string | null> {
+  const { signal } = options;
+  const { key, putUrl } = await post<{ key: string; putUrl: string }>("/api/instagram/upload", {}, signal);
+
+  const { status } = await putVideo({ url: putUrl, file, onProgress: options.onProgress, signal });
+  if (status >= 300) throw new Error("The upload failed. Try again.");
+
+  options.onProcessing();
+  const { containerId } = await post<{ containerId: string }>("/api/instagram/publish", { key, caption }, signal);
+
+  for (let i = 0; i < POLL_LIMIT; i++) {
+    await wait(POLL_MS, signal);
+    const state = await post<{ done: boolean; permalink?: string | null }>(
+      "/api/instagram/status",
+      { key, containerId },
+      signal,
+    );
+    if (state.done) return state.permalink ?? null;
+  }
+  throw new Error("Instagram is still processing the video. Check your profile before posting again.");
+}

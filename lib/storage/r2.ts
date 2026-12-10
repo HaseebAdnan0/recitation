@@ -12,6 +12,7 @@ import {
   PutObjectCommand,
   HeadObjectCommand,
   DeleteObjectCommand,
+  ListObjectsV2Command,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
@@ -99,4 +100,13 @@ export async function objectSize(key: string): Promise<number | null> {
 /** Permanently remove an object (moderation / owner delete). */
 export async function deleteObject(key: string): Promise<void> {
   await getClient().send(new DeleteObjectCommand({ Bucket: bucket(), Key: key }));
+}
+
+/** Remove objects under `prefix` last written before `before`. */
+export async function deleteObjectsOlderThan(prefix: string, before: Date): Promise<void> {
+  const { Contents = [] } = await getClient().send(
+    new ListObjectsV2Command({ Bucket: bucket(), Prefix: prefix }),
+  );
+  const stale = Contents.filter((o) => o.Key && o.LastModified && o.LastModified < before);
+  await Promise.all(stale.map((o) => deleteObject(o.Key as string)));
 }

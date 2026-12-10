@@ -1,0 +1,42 @@
+import { NextRequest, NextResponse } from "next/server";
+import {
+  connectedAccount,
+  InstagramError,
+  ownsVideo,
+  publishReel,
+  reelStatus,
+} from "@/lib/publish/instagram-server";
+import { deleteObject } from "@/lib/storage/r2";
+
+export const runtime = "nodejs";
+
+/** POST { key, containerId } — publish the reel once Instagram has processed it. */
+export async function POST(req: NextRequest) {
+  const account = await connectedAccount();
+  if (!account) return NextResponse.json({ error: "Connect Instagram first." }, { status: 401 });
+
+  const body = await req.json().catch(() => null);
+  const key = String(body?.key ?? "");
+  const containerId = String(body?.containerId ?? "");
+  if (!ownsVideo(account, key) || !/^\d+$/.test(containerId)) {
+    return NextResponse.json({ error: "Invalid request. Reload the page and try again." }, { status: 400 });
+  }
+
+  try {
+    const { status_code: code, status } = await reelStatus(account, containerId);
+    if (code === "IN_PROGRESS") return NextResponse.json({ done: false });
+
+    if (code === "ERROR" || code === "EXPIRED") {
+      await deleteObject(key).catch(() => undefined);
+      return NextResponse.json({ error: status ?? "Instagram rejected the video." }, { status: 422 });
+    }
+
+    // A retry after a lost response finds the reel already published.
+    const permalink = code === "FINISHED" ? await publishReel(account, containerId) : null;
+    await deleteObject(key).catch(() => undefined);
+    return NextResponse.json({ done: true, permalink });
+  } catch (err) {
+    const reason = err instanceof InstagramError ? err.message : "Instagram did not respond. Check your profile before posting again.";
+    return NextResponse.json({ error: reason }, { status: 502 });
+  }
+}
