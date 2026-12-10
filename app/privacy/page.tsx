@@ -9,41 +9,19 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy policy">
+    <LegalPage title={`${BRAND_NAME} privacy policy`}>
+      <LegalSection title="Summary">
+        <p>
+          This policy explains what data AyahTV collects, how AyahTV uses, stores, shares and deletes your data, and how
+          AyahTV handles data from Google and YouTube. The policy applies to the website ayahtv.com.
+        </p>
+      </LegalSection>
+
       <LegalSection title="What AyahTV does">
         <p>
           AyahTV makes Quran recitation videos. Your browser builds each video on your own device, and AyahTV does not
           receive a copy unless you post the video to Instagram. AyahTV does not sell personal data, show ads, or use
           your data to train AI models.
-        </p>
-      </LegalSection>
-
-      <LegalSection title="What AyahTV collects">
-        <ul className="list-disc space-y-2 pl-5">
-          <li>
-            <span className="text-fg">Email address:</span> when you sign in. AyahTV emails you a sign-in link and keeps
-            a cookie on your device for 30 days.
-          </li>
-          <li>
-            <span className="text-fg">Recitations you publish:</span> the audio, title, reciter name, ayah times,
-            upvotes and reports. Published recitations are public. Anonymous ones hide your name from visitors, and
-            site admins still see the account.
-          </li>
-          <li>
-            <span className="text-fg">Audio you ask AyahTV to time:</span> the recording goes to our server and on to a
-            transcription service, OpenRouter or AssemblyAI, which handle audio under their own policies.
-          </li>
-          <li>
-            <span className="text-fg">Settings:</span> your Studio choices stay in your browser.
-          </li>
-        </ul>
-      </LegalSection>
-
-      <LegalSection title="How AyahTV uses this information">
-        <p>
-          AyahTV uses your email address to sign you in, published recitations to run the Community page, and uploaded
-          audio to find which ayahs are recited and when. Nothing is used for advertising or profiling. Admins look at
-          accounts and recitations only to run the site, handle reports and stop abuse.
         </p>
       </LegalSection>
 
@@ -96,6 +74,35 @@ export default function PrivacyPage() {
             Google security settings
           </LegalLink>
           .
+        </p>
+      </LegalSection>
+
+      <LegalSection title="What AyahTV collects">
+        <ul className="list-disc space-y-2 pl-5">
+          <li>
+            <span className="text-fg">Email address:</span> when you sign in. AyahTV emails you a sign-in link and keeps
+            a cookie on your device for 30 days.
+          </li>
+          <li>
+            <span className="text-fg">Recitations you publish:</span> the audio, title, reciter name, ayah times,
+            upvotes and reports. Published recitations are public. Anonymous ones hide your name from visitors, and
+            site admins still see the account.
+          </li>
+          <li>
+            <span className="text-fg">Audio you ask AyahTV to time:</span> the recording goes to our server and on to a
+            transcription service, OpenRouter or AssemblyAI, which handle audio under their own policies.
+          </li>
+          <li>
+            <span className="text-fg">Settings:</span> your Studio choices stay in your browser.
+          </li>
+        </ul>
+      </LegalSection>
+
+      <LegalSection title="How AyahTV uses this information">
+        <p>
+          AyahTV uses your email address to sign you in, published recitations to run the Community page, and uploaded
+          audio to find which ayahs are recited and when. Nothing is used for advertising or profiling. Admins look at
+          accounts and recitations only to run the site, handle reports and stop abuse.
         </p>
       </LegalSection>
 
