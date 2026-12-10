@@ -1,4 +1,5 @@
 import { getSurahs } from "@/lib/quran/api";
+import { AboutSite } from "@/components/library/AboutSite";
 import { Hero } from "@/components/library/Hero";
 import { PopularPresets } from "@/components/library/PopularPresets";
 import { SurahGrid } from "@/components/library/SurahGrid";
@@ -16,6 +17,8 @@ export default function Home() {
         <ImportRecitationCard />
         <SurahGrid surahs={surahs} />
       </div>
+
+      <AboutSite />
     </main>
   );
 }
