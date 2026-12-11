@@ -32,8 +32,8 @@ export default function PrivacyPage() {
       <LegalSection title="Summary">
         <ul className="list-disc space-y-2 pl-5">
           <li>
-            <span className="text-fg">No account needed:</span> you are free to make and download videos without signing
-            in.
+            <span className="text-fg">Free account:</span> browsing and listening need no account. Making videos needs a
+            free one, which takes only your email address.
           </li>
           <li>
             <span className="text-fg">No selling:</span> we do not sell or rent personal information, and we do not show
@@ -155,6 +155,11 @@ export default function PrivacyPage() {
             detection.
           </li>
           <li>
+            <span className="text-fg">Saved projects and likes:</span> the Studio projects saved to your account, meaning
+            your ayah times and style choices, and the recordings and reciters you like. Audio and video files you add to
+            a project stay in your browser. We also count the minutes of audio you have ayahs found in each month.
+          </li>
+          <li>
             <span className="text-fg">Community activity:</span> your upvotes, and any reports you send about a
             recitation, including the reason and details you write.
           </li>
@@ -201,7 +206,8 @@ export default function PrivacyPage() {
         <ul className="list-disc space-y-2 pl-5">
           <li>
             <span className="text-fg">To provide the Services:</span> to sign you in, find which ayahs are recited and
-            when, store and play published recitations, and count upvotes.
+            when, store and play published recitations, count upvotes and likes, and save
+            your Studio projects.
           </li>
           <li>
             <span className="text-fg">To post videos at your request:</span> to upload a video to your YouTube channel
@@ -284,7 +290,8 @@ export default function PrivacyPage() {
             approve access.
           </li>
           <li>
-            <span className="text-fg">Browser storage:</span> remembers which guided tours you have finished.
+            <span className="text-fg">Browser storage:</span> remembers which guided tours you have finished, and keeps the audio and
+            video files you add to your Studio projects.
           </li>
         </ul>
         <p>

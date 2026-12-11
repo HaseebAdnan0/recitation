@@ -16,9 +16,12 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export function SignInDialog({
   open,
   onClose,
+  reason,
 }: {
   open: boolean;
   onClose: () => void;
+  /** Why signing in is needed here. */
+  reason?: string;
 }) {
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<Status>("idle");
@@ -48,7 +51,7 @@ export function SignInDialog({
       const res = await fetch("/api/auth/request", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: value }),
+        body: JSON.stringify({ email: value, next: window.location.pathname }),
       });
       if (!res.ok) {
         const data = (await res.json().catch(() => null)) as { error?: string } | null;
@@ -87,7 +90,7 @@ export function SignInDialog({
         ) : (
           <form onSubmit={submit} className="space-y-4">
             <p className="text-sm text-muted">
-              Enter your email to get a one-time sign-in link. No password
+              {reason ? `${reason} ` : ""}Enter your email to get a one-time sign-in link. No password
               needed.
             </p>
             {error && (

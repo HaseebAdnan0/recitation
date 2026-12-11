@@ -26,7 +26,7 @@ export function AboutSite() {
       </h2>
       <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted">
         {BRAND_NAME} is a free website for making Quran recitation videos. Your browser builds each video on your own
-        device. This page is public, and no account is needed to make or download a video.
+        device. This page is public, and making videos needs only a free account.
       </p>
       <dl className="mt-8 grid gap-8 sm:grid-cols-3">
         {FEATURES.map(({ title, body }) => (

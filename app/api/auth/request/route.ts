@@ -6,6 +6,7 @@ import {
   recentTokenCount,
   isRateLimited,
 } from "@/lib/auth/server";
+import { safeNextPath } from "@/lib/auth/next-path";
 
 export const runtime = "nodejs";
 
@@ -21,9 +22,11 @@ export async function POST(req: NextRequest) {
   }
 
   let email = "";
+  let next = "/";
   try {
     const body = await req.json();
     email = String(body?.email ?? "").trim().toLowerCase();
+    next = safeNextPath(body?.next);
   } catch {
     return NextResponse.json({ error: "Invalid request. Reload the page and try again." }, { status: 400 });
   }
@@ -42,7 +45,7 @@ export async function POST(req: NextRequest) {
   try {
     const token = await createMagicToken(email);
     const base = (process.env.NEXT_PUBLIC_SITE_URL || req.nextUrl.origin).replace(/\/$/, "");
-    const url = `${base}/api/auth/callback?token=${encodeURIComponent(token)}`;
+    const url = `${base}/api/auth/callback?token=${encodeURIComponent(token)}&next=${encodeURIComponent(next)}`;
     await sendMagicLink(email, url);
   } catch (err) {
     console.error("auth/request failed:", err);

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { BRAND_NAME } from "@/lib/brand";
+import { SignInGate } from "@/components/auth/SignInGate";
 import { ClipFinder } from "@/components/clips/ClipFinder";
 
 export const metadata: Metadata = {
@@ -20,7 +21,9 @@ export default function ClipsPage() {
         </p>
       </header>
       <div className="mt-8">
-        <ClipFinder />
+        <SignInGate title="Sign in to find clips" body="It's free, and your clips save to your account as you edit them.">
+          <ClipFinder />
+        </SignInGate>
       </div>
     </main>
   );

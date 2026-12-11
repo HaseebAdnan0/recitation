@@ -36,6 +36,11 @@ import {
   type PassageIndex,
   type RecitedRun,
 } from "@/lib/align/detect-passage";
+import { requireUser } from "@/lib/auth/require-user";
+import { isDbConfigured } from "@/lib/db/client";
+import { audioSeconds } from "@/lib/usage/audio-length";
+import { quotaMessage } from "@/lib/usage/limits";
+import { reserveAiTime } from "@/lib/usage/server";
 import { tokenizeArabic } from "@/lib/utils";
 
 export const runtime = "nodejs";
@@ -186,7 +191,27 @@ function averageConfidence(words: AlignmentWord[]): number | null {
   return scored.reduce((sum, w) => sum + (w.confidence ?? 0), 0) / scored.length;
 }
 
+const NO_CHARGE = async () => {};
+
+/** Count this audio against the user's month. Returns how to undo that, or the refusal to send. */
+async function chargeForAudio(userId: number | null, files: Blob[]): Promise<(() => Promise<void>) | NextResponse> {
+  if (userId === null) return NO_CHARGE;
+  let seconds: number;
+  try {
+    seconds = await audioSeconds(files);
+  } catch {
+    return badRequest("This audio could not be read. Choose another file.");
+  }
+  const reservation = await reserveAiTime(userId, seconds);
+  if (reservation.ok) return reservation.refund;
+  return NextResponse.json({ error: quotaMessage(reservation.remainingMinutes) }, { status: 429 });
+}
+
 export async function POST(req: NextRequest) {
+  // Without a database there are no accounts to count against, as in local development.
+  const user = isDbConfigured() ? await requireUser("Sign in to find the ayahs in a recording.") : null;
+  if (user instanceof NextResponse) return user;
+
   let form: FormData;
   try {
     form = await req.formData();
@@ -213,6 +238,8 @@ export async function POST(req: NextRequest) {
 
   // ── Transcription path. ──
   if (canTranscribe) {
+    const refund = await chargeForAudio(user?.id ?? null, pieces.map((piece) => piece.audio));
+    if (refund instanceof NextResponse) return refund;
     try {
       const { words: asrWords, provider } = await transcribePieces(pieces, keys);
       const warnings: string[] = [];
@@ -259,6 +286,7 @@ export async function POST(req: NextRequest) {
       };
       return NextResponse.json(result);
     } catch (err) {
+      await refund().catch((refundErr) => console.error("Refunding AI time failed", refundErr));
       const message =
         err instanceof Error ? `Transcription failed (${err.message}). Try again.` : "Transcription failed. Try again.";
       return NextResponse.json({ error: message }, { status: 502 });

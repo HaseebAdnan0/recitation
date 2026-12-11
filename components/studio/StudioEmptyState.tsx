@@ -15,6 +15,9 @@ import { Eyebrow } from "@/components/ui/controls";
 import { Spinner } from "@/components/ui/Modal";
 import { ReciterSelect } from "@/components/ui/ReciterSelect";
 import { ArchiveYearSelect } from "@/components/ui/ArchiveYearSelect";
+import { AiUsageNote } from "@/components/studio/AiUsageNote";
+import { SavedProjects } from "@/components/studio/SavedProjects";
+import { MessageText } from "@/components/ui/MessageText";
 import { GuidedTour, HelpTourButton, type TourStep } from "@/components/tour/GuidedTour";
 
 const LAUNCHER_TOUR_KEY = "ayahtv-launcher-tour-v1";
@@ -138,9 +141,13 @@ export function StudioEmptyState() {
 
       {error && (
         <div className="mt-6 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-300">
-          {error}
+          <MessageText text={error} />
         </div>
       )}
+
+      <div className="mt-8">
+        <SavedProjects heading="Continue a project" />
+      </div>
 
       <div className="mt-8 grid gap-5 md:grid-cols-2">
         {/* Start from surah */}
@@ -242,6 +249,10 @@ export function StudioEmptyState() {
             </Link>
           </div>
         </section>
+      </div>
+
+      <div className="mt-6">
+        <AiUsageNote />
       </div>
 
       <GuidedTour

@@ -119,3 +119,26 @@ CREATE TABLE IF NOT EXISTS recording_likes (
   KEY idx_recording_like_user (user_id),
   CONSTRAINT fk_recording_like_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- A saved Studio project. Audio the user uploaded stays in their browser; only
+-- the edit itself is stored. The app also creates this table.
+CREATE TABLE IF NOT EXISTS studio_projects (
+  id         CHAR(36)        CHARACTER SET ascii NOT NULL,
+  user_id    BIGINT UNSIGNED NOT NULL,
+  title      VARCHAR(160)    NOT NULL,
+  data_json  MEDIUMTEXT      NOT NULL,
+  updated_at TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_project_user (user_id, updated_at),
+  CONSTRAINT fk_project_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Seconds of audio each user has had transcribed in a month (UTC, "2026-12").
+-- The app also creates this table.
+CREATE TABLE IF NOT EXISTS ai_usage (
+  user_id BIGINT UNSIGNED NOT NULL,
+  month   CHAR(7)         CHARACTER SET ascii NOT NULL,
+  seconds INT UNSIGNED    NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, month),
+  CONSTRAINT fk_usage_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

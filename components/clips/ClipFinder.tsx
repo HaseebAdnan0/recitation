@@ -28,6 +28,7 @@ import { Spinner } from "@/components/ui/Modal";
 import { ClipCard, type TranslatedAyah } from "@/components/clips/ClipCard";
 import { RangePicker } from "@/components/clips/RangePicker";
 import { ClipLengthPicker, DEFAULT_CLIP_LENGTH } from "@/components/clips/ClipLengthPicker";
+import { MessageText } from "@/components/ui/MessageText";
 import { GuidedTour, HelpTourButton, type TourStep } from "@/components/tour/GuidedTour";
 
 const CLIPS_TOUR_KEY = "ayahtv-clips-tour-v1";
@@ -286,9 +287,9 @@ export function ClipFinder() {
     if (!verses.some((v) => v.words?.length)) {
       throw new Error("This reciter's recording has no word timings. Choose another reciter.");
     }
-    const recording = await downloadRecitation(proxied(audioUrl), `${surah.nameSimple}.mp3`, (p) =>
-      setProgress((s) => ({ ...s, download: p })),
-    );
+    const recording = await downloadRecitation(proxied(audioUrl), `${surah.nameSimple}.mp3`, {
+      onProgress: (p) => setProgress((s) => ({ ...s, download: p })),
+    });
     setProgress((s) => ({ ...s, download: 1 }));
     loadFile(recording);
     const { track } = await analyseRecitation(recording, (p) => setProgress((s) => ({ ...s, analyse: p })));
@@ -582,7 +583,7 @@ export function ClipFinder() {
         </div>
 
         <div className="flex items-center justify-end gap-3">
-          {error && <p className="mr-auto text-sm text-red-300">{error}</p>}
+          {error && <p className="mr-auto text-sm text-red-300"><MessageText text={error} /></p>}
           {missing && <p className="text-xs text-muted">{missing}</p>}
           <div data-tour="clips-find">
             <Button variant="gold" onClick={analyse} disabled={!!missing || working}>

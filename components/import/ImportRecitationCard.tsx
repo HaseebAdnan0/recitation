@@ -1,5 +1,6 @@
 "use client";
 
+import { MessageText } from "@/components/ui/MessageText";
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type {
@@ -499,7 +500,7 @@ export function ImportRecitationCard() {
             <div className="space-y-5">
               {error && (
                 <div className="rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-300">
-                  {error}
+                  <MessageText text={error} />
                 </div>
               )}
 

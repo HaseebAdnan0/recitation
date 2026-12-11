@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/Button";
 import { Modal, Spinner } from "@/components/ui/Modal";
 import { StudioPreview, type DisplayVerse } from "@/components/studio/StudioPreview";
 import { ControlPanel, type InspectorTab } from "@/components/studio/ControlPanel";
+import { SaveControl } from "@/components/studio/SaveControl";
 import { ExportModal } from "@/components/studio/ExportModal";
 import { STUDIO_GUIDES, STUDIO_TOUR } from "@/components/studio/guides";
 import { TimelineDock } from "@/components/studio/TimelineDock";
@@ -135,6 +136,7 @@ export function StudioView() {
             segments: hydrated,
             title: `${getSurah(surahNumber)?.nameSimple ?? `Surah ${surahNumber}`} · ${loaded.creditLabel}`,
             preserveBackground: true,
+            sameProject: true,
           });
         } catch (err) {
           if (alive) {
@@ -188,6 +190,7 @@ export function StudioView() {
           sources: [source],
           segments: hydrated,
           preserveBackground: true,
+          sameProject: true,
         });
       } catch {
         if (alive) {
@@ -414,6 +417,7 @@ export function StudioView() {
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
+          <SaveControl title={title || headingText} />
           <HelpTourButton onClick={() => setGuidesOpen(true)} label="Guides" />
           <div data-tour="studio-export">
             <Button

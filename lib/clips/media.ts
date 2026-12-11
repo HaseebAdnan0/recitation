@@ -78,10 +78,18 @@ export async function durationMsOf(file: Blob): Promise<number> {
 }
 
 /** Download a remote recitation into memory, reporting progress. */
-export async function downloadRecitation(url: string, name: string, onProgress?: Progress): Promise<File> {
+export async function downloadRecitation(
+  url: string,
+  name: string,
+  { onProgress, maxBytes = Infinity }: { onProgress?: Progress; maxBytes?: number } = {},
+): Promise<File> {
   const response = await fetch(url);
   if (!response.ok || !response.body) throw new Error("Downloading the recitation failed. Try again or choose another reciter.");
   const total = Number(response.headers.get("content-length")) || 0;
+  if (total > maxBytes) {
+    await response.body.cancel();
+    throw new Error("This recording is too long for the Studio. Choose a shorter one.");
+  }
   const report = throttled(onProgress);
   const parts: BlobPart[] = [];
   let received = 0;

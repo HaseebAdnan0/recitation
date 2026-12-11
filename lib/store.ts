@@ -13,6 +13,7 @@ import type {
   VerseTiming,
 } from "@/lib/types";
 import type { Clip } from "@/lib/clips/score";
+import type { StudioProject } from "@/lib/projects/types";
 import { DEFAULT_RECITER_ID, DEFAULT_TRANSLATION_ID } from "@/lib/quran/api";
 import { NO_FADES } from "@/lib/render/audio-fades";
 import { segmentsOfTimings } from "@/lib/quran/segments";
@@ -80,6 +81,11 @@ interface StudioState {
 
   config: StudioConfig;
 
+  /** Identifies the project once it is saved. */
+  projectId: string | null;
+  /** Replace everything with a saved project. */
+  openProject: (id: string, project: StudioProject) => void;
+
   // ── Library / Surah actions ──
   beginSurah: (surahNumber: number) => void;
   toggleAyah: (n: number) => void;
@@ -117,6 +123,8 @@ interface StudioState {
     clipSuggestions?: StoredClipSuggestion[];
     background?: BackgroundAsset | null;
     preserveBackground?: boolean;
+    /** This loads the current project's audio, rather than starting another. */
+    sameProject?: boolean;
   }) => void;
   /** Replace only the active timeline segments (e.g. picking another suggested clip), keeping sources. */
   replaceSegments: (segments: TimelineSegment[], title?: string) => void;
@@ -201,6 +209,23 @@ export const useStudio = create<StudioState>((set) => ({
   history: [],
   future: [],
   config: { ...DEFAULT_CONFIG },
+  projectId: null,
+
+  openProject: (projectId, project) => {
+    const [primary] = Object.values(project.sources);
+    set({
+      ...project,
+      title: project.title,
+      config: { ...DEFAULT_CONFIG, ...project.config },
+      projectId,
+      customAudio: primary?.kind === "custom" ? { kind: "custom", url: primary.url, name: primary.name } : null,
+      customTimings: null,
+      selectedSegmentId: project.segments[0]?.id ?? null,
+      clipSuggestions: [],
+      history: [],
+      future: [],
+    });
+  },
 
   beginSurah: (surahNumber) =>
     set((s) => {
@@ -210,6 +235,7 @@ export const useStudio = create<StudioState>((set) => ({
         return {};
       }
       return {
+        projectId: null,
         surahNumber,
         selectedAyahs: [],
         ...NO_TRIM,
@@ -336,6 +362,7 @@ export const useStudio = create<StudioState>((set) => ({
         endWord: endWord ?? null,
       });
       return {
+        projectId: null,
         surahNumber,
         selectedAyahs: [...ayahs].sort((a, b) => a - b),
         startWord: startWord ?? null,
@@ -364,6 +391,7 @@ export const useStudio = create<StudioState>((set) => ({
     clipSuggestions,
     background,
     preserveBackground,
+    sameProject,
   }) =>
     set((s) => {
       const sourceMap: Record<string, StudioSource> = {};
@@ -376,6 +404,7 @@ export const useStudio = create<StudioState>((set) => ({
             ? s.config.background
             : withoutSyncedVideo(s.config.background);
       return {
+        projectId: sameProject ? s.projectId : null,
         surahNumber,
         selectedAyahs: [...new Set(segments.map((seg) => seg.ayah))].sort((a, b) => a - b),
         ...NO_TRIM,
@@ -595,6 +624,7 @@ export const useStudio = create<StudioState>((set) => ({
 
   reset: () =>
     set({
+      projectId: null,
       surahNumber: null,
       selectedAyahs: [],
       ...NO_TRIM,

@@ -45,7 +45,7 @@ export const STUDIO_TOUR: StudioGuide = {
     {
       target: "studio-export",
       title: "Save your video",
-      body: "Click Export video to download an MP4 ready to post. Click Guides for help with one feature at a time.",
+      body: "Your work saves to your account as you go. Click Export video to download an MP4 ready to post. Click Guides for help with one feature at a time.",
     },
   ],
 };

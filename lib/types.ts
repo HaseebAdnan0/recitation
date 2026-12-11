@@ -137,6 +137,8 @@ export interface StudioSource {
   kind: "reciter" | "custom" | "archive";
   /** Playable URL (local blob URL or CORS-clean proxied URL). */
   url: string;
+  /** Where to load the audio again when `url` is a local copy of it. */
+  remoteUrl?: string;
   name: string;
   reciterId?: number;
   archiveCredit?: {
