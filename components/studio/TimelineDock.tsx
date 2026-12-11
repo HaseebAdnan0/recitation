@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Ayah, StudioSource, TimelineSegment, VerseTiming } from "@/lib/types";
+import type { Ayah, BackgroundAsset, StudioSource, TimelineSegment, VerseTiming } from "@/lib/types";
 import type { CompiledTimeline } from "@/lib/render/audio-fades";
 import { activeEntryAtSceneMs, sourcePositionAtSceneMs } from "@/lib/render/audio-fades";
 import { laneToScene, layoutTimeline, sceneToLane } from "@/lib/render/timeline-layout";
@@ -22,6 +22,8 @@ const TIMING_SLACK_MS = 250;
 const LANE_PX_PER_AYAH = 200;
 /** Where in view the playhead lands when the lane scrolls to it. */
 const PLAYHEAD_SCROLL_SHARE = 0.2;
+/** Moving further than this in one step is a jump, not playback. */
+const PLAYHEAD_JUMP_PX = 40;
 /** An ayah can't be split closer than this to either end. */
 const MIN_SPLIT_MS = 500;
 
@@ -60,6 +62,17 @@ function occurrenceLabels(segments: TimelineSegment[]): Map<string, string | nul
     labels.set(s.id, total > 1 ? `×${count}` : null);
   }
   return labels;
+}
+
+/** Marks an ayah that has a background of its own. */
+function BackgroundThumb({ background }: { background: BackgroundAsset }) {
+  const className = "h-5 w-7 shrink-0 rounded object-cover";
+  const title = "Has its own background";
+  if (background.source === "upload" && background.type === "video") {
+    return <video src={background.url} muted preload="metadata" title={title} className={className} />;
+  }
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={background.previewImage} alt={title} title={title} className={className} />;
 }
 
 export function TimelineDock({
@@ -105,6 +118,7 @@ export function TimelineDock({
 
   const trackRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const lastPlayheadPctRef = useRef(0);
   /** The selected cut, by where it starts in the recording. */
   const [selectedCutMs, setSelectedCutMs] = useState<number | null>(null);
 
@@ -283,9 +297,14 @@ export function TimelineDock({
   useEffect(() => {
     const scroller = scrollRef.current;
     if (!scroller) return;
-    const x = (playheadPct / 100) * scroller.scrollWidth;
-    const isVisible = x >= scroller.scrollLeft && x <= scroller.scrollLeft + scroller.clientWidth;
-    if (!isVisible) scroller.scrollLeft = x - scroller.clientWidth * PLAYHEAD_SCROLL_SHARE;
+    const xOf = (pct: number) => (pct / 100) * scroller.scrollWidth;
+    const isVisible = (x: number) => x >= scroller.scrollLeft && x <= scroller.scrollLeft + scroller.clientWidth;
+    const x = xOf(playheadPct);
+    const before = xOf(lastPlayheadPctRef.current);
+    lastPlayheadPctRef.current = playheadPct;
+    // Someone who scrolled away from the playhead stays there until it jumps.
+    const isFollowed = isVisible(before) || Math.abs(x - before) > PLAYHEAD_JUMP_PX;
+    if (isFollowed && !isVisible(x)) scroller.scrollLeft = x - scroller.clientWidth * PLAYHEAD_SCROLL_SHARE;
   }, [playheadPct]);
 
   const videoStartPct = lanePct(sceneToLane(layout, 0));
@@ -484,6 +503,7 @@ export function TimelineDock({
                               {repeatBadge}
                             </span>
                           )}
+                          {seg.background && <BackgroundThumb background={seg.background} />}
                           {multiClip && (
                             <span className="ml-auto shrink-0 text-xs text-muted">C{clipNum}</span>
                           )}
