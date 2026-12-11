@@ -1,3 +1,5 @@
+import { InstagramAccount } from "@/components/publish/InstagramAccount";
+import { InstagramIcon } from "@/components/publish/InstagramIcon";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { PLATFORMS, platformNote, type Platform } from "@/lib/platforms";
 import type { AspectRatio, StudioConfig } from "@/lib/types";
@@ -10,26 +12,32 @@ const FORMATS: Array<{ value: AspectRatio; label: string; detail: string }> = [
   { value: "4:5", label: "4:5", detail: "Portrait" },
 ];
 
+function Glyph({ children }: { children: React.ReactNode }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden className="shrink-0">
+      {children}
+    </svg>
+  );
+}
+
 const ICONS: Record<Platform["icon"], React.ReactNode> = {
-  instagram: (
-    <g fill="none" stroke="currentColor" strokeWidth="2">
-      <rect x="3" y="3" width="18" height="18" rx="5" />
-      <circle cx="12" cy="12" r="4" />
-      <circle cx="17.2" cy="6.8" r="0.6" fill="currentColor" />
-    </g>
-  ),
+  instagram: <InstagramIcon />,
   youtube: (
-    <path
-      fill="currentColor"
-      fillRule="evenodd"
-      d="M5 5h14a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4H5a4 4 0 0 1-4-4V9a4 4 0 0 1 4-4Zm5 3.8v6.4l5.5-3.2Z"
-    />
+    <Glyph>
+      <path
+        fill="currentColor"
+        fillRule="evenodd"
+        d="M5 5h14a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4H5a4 4 0 0 1-4-4V9a4 4 0 0 1 4-4Zm5 3.8v6.4l5.5-3.2Z"
+      />
+    </Glyph>
   ),
   tiktok: (
-    <path
-      fill="currentColor"
-      d="M13 2h3.2c.2 2.5 1.8 4.2 4.3 4.5v3.3c-1.6 0-3-.5-4.2-1.3v6.8A6.3 6.3 0 1 1 10 9v3.4a3 3 0 1 0 3 2.9Z"
-    />
+    <Glyph>
+      <path
+        fill="currentColor"
+        d="M13 2h3.2c.2 2.5 1.8 4.2 4.3 4.5v3.3c-1.6 0-3-.5-4.2-1.3v6.8A6.3 6.3 0 1 1 10 9v3.4a3 3 0 1 0 3 2.9Z"
+      />
+    </Glyph>
   ),
 };
 
@@ -54,11 +62,7 @@ export function VideoFormat({
             value: id,
             label,
             detail: aspectRatio,
-            icon: (
-              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden className="shrink-0">
-                {ICONS[icon]}
-              </svg>
-            ),
+            icon: ICONS[icon],
           }))}
           value={config.platform}
           onChange={(id) => {
@@ -84,6 +88,7 @@ export function VideoFormat({
           onChange={(resolution) => onChange({ resolution })}
         />
       </div>
+      {config.platform?.startsWith("instagram") && <InstagramAccount look="row" />}
       {note && <p className="text-xs text-gold">{note}</p>}
     </div>
   );

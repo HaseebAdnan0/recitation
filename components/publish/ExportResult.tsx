@@ -29,7 +29,7 @@ export function ExportResult({
   const [view, setView] = useState<View>("result");
   const [facts, setFacts] = useState<VideoFacts | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const { youtubeClientId, instagram, refresh } = usePublishing();
+  const { youtubeClientId, instagram } = usePublishing();
   const file = useMemo(() => new File([blob], fileName, { type: "video/mp4" }), [blob, fileName]);
 
   const back = () => setView("result");
@@ -56,7 +56,6 @@ export function ExportResult({
           file={file}
           facts={facts}
           defaultCaption={title}
-          onAccountChange={refresh}
           onBack={back}
         />
       )}

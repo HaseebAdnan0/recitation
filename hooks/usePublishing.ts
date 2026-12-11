@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { INSTAGRAM_CHANNEL } from "@/lib/publish/channel";
 
 export interface PublishingOptions {
   youtubeClientId: string | null;
@@ -18,20 +19,24 @@ async function fetchOptions(): Promise<PublishingOptions> {
   }
 }
 
-/** The publishing services this server offers. */
-export function usePublishing(): PublishingOptions & { refresh: () => Promise<void> } {
+/** The publishing services this server offers, kept current as Instagram is connected or disconnected. */
+export function usePublishing(): PublishingOptions {
   const [options, setOptions] = useState(NONE);
 
   useEffect(() => {
     let current = true;
-    void fetchOptions().then((next) => {
-      if (current) setOptions(next);
-    });
+    const load = () =>
+      void fetchOptions().then((next) => {
+        if (current) setOptions(next);
+      });
+    load();
+    const channel = new BroadcastChannel(INSTAGRAM_CHANNEL);
+    channel.onmessage = load;
     return () => {
       current = false;
+      channel.close();
     };
   }, []);
 
-  const refresh = useCallback(async () => setOptions(await fetchOptions()), []);
-  return { ...options, refresh };
+  return options;
 }

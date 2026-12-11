@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AuthControl } from "@/components/auth/AuthControl";
 import { useSession } from "@/components/auth/SessionProvider";
+import { InstagramAccount } from "@/components/publish/InstagramAccount";
 import { Logo } from "@/components/layout/Logo";
 import { cn } from "@/lib/utils";
 
@@ -57,7 +58,10 @@ export function SiteHeader() {
             })}
           </nav>
         </div>
-        <AuthControl />
+        <div className="flex items-center gap-1">
+          <InstagramAccount look="icon" />
+          <AuthControl />
+        </div>
       </div>
     </header>
   );

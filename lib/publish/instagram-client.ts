@@ -1,4 +1,4 @@
-import { INSTAGRAM_CHANNEL, type InstagramResult } from "@/lib/publish/channel";
+import { INSTAGRAM_CHANNEL, type InstagramMessage, type InstagramResult } from "@/lib/publish/channel";
 import { putVideo, UploadCancelled } from "@/lib/publish/upload";
 
 const POLL_MS = 5000;
@@ -8,12 +8,23 @@ const POPUP = "popup,width=520,height=720";
 /** Open Instagram sign-in. Call straight from a click. Returns a function that stops listening. */
 export function openInstagramSignIn(onResult: (result: InstagramResult) => void): () => void {
   const channel = new BroadcastChannel(INSTAGRAM_CHANNEL);
-  channel.onmessage = (e: MessageEvent<InstagramResult>) => {
+  channel.onmessage = (e: MessageEvent<InstagramMessage>) => {
+    if (e.data === "disconnected") return;
     channel.close();
     onResult(e.data);
   };
   window.open("/api/instagram/connect", "ayahtv-instagram", POPUP);
   return () => channel.close();
+}
+
+/** Forget the connected account. False when the server could not. */
+export async function disconnectInstagram(): Promise<boolean> {
+  const res = await fetch("/api/instagram/disconnect", { method: "POST" });
+  if (!res.ok) return false;
+  const channel = new BroadcastChannel(INSTAGRAM_CHANNEL);
+  channel.postMessage("disconnected" satisfies InstagramMessage);
+  channel.close();
+  return true;
 }
 
 async function post<T>(path: string, body: unknown, signal: AbortSignal): Promise<T> {

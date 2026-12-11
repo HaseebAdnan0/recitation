@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Field, FIELD_CLASS, FormError, PublishDone, UploadProgress } from "@/components/publish/PublishForm";
-import { openInstagramSignIn, postToInstagram } from "@/lib/publish/instagram-client";
+import { useInstagramConnection } from "@/hooks/useInstagramConnection";
+import { postToInstagram } from "@/lib/publish/instagram-client";
 import { INSTAGRAM_CAPTION_MAX, instagramProblem, type VideoFacts } from "@/lib/publish/limits";
 
 type Stage = "form" | "uploading" | "processing" | "done";
@@ -13,7 +14,6 @@ export function InstagramForm({
   file,
   facts,
   defaultCaption,
-  onAccountChange,
   onBack,
 }: {
   username: string | null;
@@ -21,7 +21,6 @@ export function InstagramForm({
   /** Null until the preview has read the video's size and length. */
   facts: VideoFacts | null;
   defaultCaption: string;
-  onAccountChange: () => Promise<void>;
   onBack: () => void;
 }) {
   const [caption, setCaption] = useState(defaultCaption);
@@ -30,31 +29,9 @@ export function InstagramForm({
   const [link, setLink] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
-  const stopListeningRef = useRef<(() => void) | null>(null);
+  const { error: connectionError, connect, disconnect } = useInstagramConnection();
 
-  useEffect(
-    () => () => {
-      abortRef.current?.abort();
-      stopListeningRef.current?.();
-    },
-    [],
-  );
-
-  function connect() {
-    setError(null);
-    stopListeningRef.current?.();
-    stopListeningRef.current = openInstagramSignIn((result) => {
-      if (result === "connected") void onAccountChange();
-      if (result === "failed") setError("Connecting to Instagram failed. Try again.");
-    });
-  }
-
-  async function disconnect() {
-    setError(null);
-    const res = await fetch("/api/instagram/disconnect", { method: "POST" }).catch(() => null);
-    if (!res?.ok) return setError("Disconnecting failed. Check your connection and try again.");
-    await onAccountChange();
-  }
+  useEffect(() => () => abortRef.current?.abort(), []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -95,7 +72,7 @@ export function InstagramForm({
           Connect an Instagram Business or Creator account from your Meta business portfolio to post this video as a
           reel. For a personal account, use Share or download the video.
         </p>
-        {error && <FormError>{error}</FormError>}
+        {connectionError && <FormError>{connectionError}</FormError>}
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onBack}>
             Back
@@ -108,7 +85,7 @@ export function InstagramForm({
     );
   }
 
-  const message = error ?? (facts && instagramProblem(facts));
+  const message = error ?? connectionError ?? (facts && instagramProblem(facts));
   const unsuitable = Boolean(facts && instagramProblem(facts));
   const busy = stage !== "form";
   return (
@@ -119,7 +96,7 @@ export function InstagramForm({
         </span>
         <button
           type="button"
-          onClick={disconnect}
+          onClick={() => void disconnect()}
           disabled={busy}
           className="shrink-0 text-muted underline hover:text-fg disabled:opacity-60"
         >
