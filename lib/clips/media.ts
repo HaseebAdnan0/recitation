@@ -8,6 +8,7 @@
 //   - `cutClipAudio`        one clip's audio as WAV, for the Studio
 // ─────────────────────────────────────────────────────────────────────────
 
+import { decodeAudioSpan } from "@/lib/clips/audio-span";
 import { FeatureExtractor, type FeatureTrack } from "@/lib/clips/features";
 import { pieceSpans } from "@/lib/align/pieces";
 
@@ -178,30 +179,16 @@ function wavFromMono(samples: Float32Array, sampleRate: number): Blob {
   return new Blob([view.buffer], { type: "audio/wav" });
 }
 
-/**
- * One clip's audio, as a WAV the Studio can decode anywhere. Samples are placed
- * by hand because mediabunny's trimmed conversion rejects cuts that fall
- * between two samples ("Timestamps must be non-negative").
- */
+/** One clip's audio, as a WAV the Studio can decode anywhere. */
 export async function cutClipAudio(file: Blob, startMs: number, endMs: number): Promise<Blob> {
-  const { AudioBufferSink } = await import("mediabunny");
   const input = await openInput(file);
   try {
     const track = await input.getPrimaryAudioTrack();
     if (!track) throw new Error("This file has no audio track.");
-    const startSec = startMs / 1000;
-    const sampleRate = track.sampleRate;
-    const samples = new Float32Array(Math.max(1, Math.round(((endMs - startMs) / 1000) * sampleRate)));
-    for await (const { buffer, timestamp } of new AudioBufferSink(track).buffers(startSec, endMs / 1000)) {
-      const offset = Math.round((timestamp - startSec) * sampleRate);
-      for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
-        buffer.getChannelData(channel).forEach((sample, i) => {
-          const at = offset + i;
-          if (at >= 0 && at < samples.length) samples[at] += sample / buffer.numberOfChannels;
-        });
-      }
-    }
-    return wavFromMono(samples, sampleRate);
+    const { sampleRate, channelData } = await decodeAudioSpan(track, startMs / 1000, endMs / 1000);
+    const mono = new Float32Array(channelData[0].length);
+    for (const samples of channelData) samples.forEach((sample, i) => (mono[i] += sample / channelData.length));
+    return wavFromMono(mono, sampleRate);
   } finally {
     input.dispose();
   }

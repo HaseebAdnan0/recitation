@@ -9,8 +9,8 @@ import { recordingHeading } from "@/lib/recordings/labels";
 import type { Recording, RecordingKind } from "@/lib/recordings/types";
 import { registerLocalMedia } from "@/lib/render/media";
 
-/** Longer recordings take too long to download and transcribe in one go. */
-const MAX_STUDIO_BYTES = 60_000_000;
+/** The whole file is downloaded first, and a longer one would pass the monthly free minutes. */
+const MAX_STUDIO_BYTES = 100_000_000;
 const NOT_RECITATION: RecordingKind[] = ["dua", "sermon", "talk"];
 
 /** Why a recording can't be opened in the Studio, or null if it can. */

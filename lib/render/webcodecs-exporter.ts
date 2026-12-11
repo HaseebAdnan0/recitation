@@ -18,17 +18,20 @@
  * falls back to the realtime path.
  */
 
+import { decodeAudioSpan } from "@/lib/clips/audio-span";
 import { Muxer, ArrayBufferTarget } from "mp4-muxer";
 import { resolveExportDimensions } from "@/lib/utils";
 import { drawBackground, drawTextLayer, ensureFontsReady } from "@/lib/render/draw";
 import { activeIndexAt } from "@/lib/render/timing";
 import {
   assembleTimelinePcm,
+  type AudioSlice,
   sourcePositionAtSceneMs,
   type PlanarPcm,
   type SourcePcm,
 } from "@/lib/render/audio-fades";
 import {
+  localMediaFor,
   resolveBackgroundUrl,
   loadBackgroundImage,
   createBackgroundVideo,
@@ -239,6 +242,48 @@ async function decodeAudio(
   }
 }
 
+/** Decode just the audio each slice plays, as decoding a whole long recording runs out of memory. */
+async function decodeSlices(
+  slices: AudioSlice[],
+  urlOf: (sourceId: string) => string,
+  signal: AbortSignal | undefined,
+): Promise<SourcePcm[]> {
+  const { Input, ALL_FORMATS, BlobSource } = await import("mediabunny");
+  const cuts: SourcePcm[] = new Array(slices.length);
+  for (const sourceId of new Set(slices.map((slice) => slice.sourceId))) {
+    if (signal?.aborted) throw new ExportAbortError();
+    const url = urlOf(sourceId);
+    const blob = localMediaFor(url) ?? (await (await fetch(url, { signal })).blob());
+    const media = new Input({ formats: ALL_FORMATS, source: new BlobSource(blob) });
+    try {
+      const track = await media.getPrimaryAudioTrack().catch(() => null);
+      const whole = track && (await track.canDecode()) ? null : await decodeAudio(url, signal);
+      for (const [i, slice] of slices.entries()) {
+        if (slice.sourceId !== sourceId) continue;
+        const startSec = slice.sourceStartMs / 1000;
+        const endSec = slice.sourceEndMs / 1000;
+        cuts[i] = whole ? cutBuffer(whole, startSec, endSec) : await decodeAudioSpan(track!, startSec, endSec, signal);
+      }
+    } catch (err) {
+      if (signal?.aborted) throw new ExportAbortError();
+      throw err;
+    } finally {
+      media.dispose();
+    }
+  }
+  return cuts;
+}
+
+function cutBuffer(buffer: AudioBuffer, startSec: number, endSec: number): SourcePcm {
+  const { sampleRate } = buffer;
+  const start = Math.floor(startSec * sampleRate);
+  const end = Math.ceil(endSec * sampleRate);
+  const channelData = Array.from({ length: buffer.numberOfChannels }, (_, channel) =>
+    buffer.getChannelData(channel).subarray(start, end),
+  );
+  return { sampleRate, channelData };
+}
+
 /**
  * Decode every audio source referenced by `input` and assemble the final
  * planar PCM (handling multi-clip cuts, silence padding, and fade-in/fade-out).
@@ -249,23 +294,17 @@ export async function prepareExportPcm(
 ): Promise<PlanarPcm> {
   const { compiledTimeline, audioUrl, audioUrls, timeline } = input;
   if (compiledTimeline && compiledTimeline.slices.length > 0) {
-    const neededIds = [...new Set(compiledTimeline.slices.map((s) => s.sourceId))];
-    const decoded = new Map<string, SourcePcm>();
-    let targetSampleRate = 48_000;
-    let targetChannels = 1;
-    for (const id of neededIds) {
-      if (signal?.aborted) throw new ExportAbortError();
-      const url = audioUrls?.[id] ?? audioUrl;
-      const buf = await decodeAudio(url, signal);
-      if (decoded.size === 0) targetSampleRate = buf.sampleRate;
-      targetChannels = Math.max(targetChannels, Math.min(2, buf.numberOfChannels));
-      const chans: Float32Array[] = [];
-      for (let c = 0; c < Math.min(2, buf.numberOfChannels); c++) {
-        chans.push(buf.getChannelData(c));
-      }
-      decoded.set(id, { sampleRate: buf.sampleRate, channelData: chans });
-    }
-    return assembleTimelinePcm(compiledTimeline, decoded, targetSampleRate, targetChannels);
+    const cuts = await decodeSlices(compiledTimeline.slices, (id) => audioUrls?.[id] ?? audioUrl, signal);
+    const channels = Math.max(...cuts.map(({ channelData }) => channelData.length));
+    // Each slice now has audio of its own, starting at zero.
+    const slices = compiledTimeline.slices.map((slice, i) => ({
+      ...slice,
+      sourceId: String(i),
+      sourceStartMs: 0,
+      sourceEndMs: slice.sourceEndMs - slice.sourceStartMs,
+    }));
+    const sources = new Map(cuts.map((cut, i) => [String(i), cut]));
+    return assembleTimelinePcm({ ...compiledTimeline, slices }, sources, cuts[0].sampleRate, channels);
   }
 
   const audioBuffer = await decodeAudio(audioUrl, signal);
