@@ -3,13 +3,9 @@
 import { useEffect, useState } from "react";
 import { useSession } from "@/components/auth/SessionProvider";
 import { Button } from "@/components/ui/Button";
-import {
-  deleteProject,
-  listProjects,
-  loadProject,
-  MissingFileError,
-  replaceMissingFile,
-} from "@/lib/projects/client";
+import { OpenProjectError } from "@/components/studio/OpenProjectError";
+import { useOpenProject } from "@/hooks/useOpenProject";
+import { deleteProject, listProjects } from "@/lib/projects/client";
 import type { ProjectSummary } from "@/lib/projects/types";
 import { useStudio } from "@/lib/store";
 
@@ -33,12 +29,11 @@ export function SavedProjects({
   const { user } = useSession();
   const userId = user?.id;
   const openId = useStudio((s) => s.projectId);
-  const openProject = useStudio((s) => s.openProject);
+  const opener = useOpenProject();
 
   const [projects, setProjects] = useState<ProjectSummary[] | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [missing, setMissing] = useState<{ project: ProjectSummary; key: string } | null>(null);
 
   useEffect(() => {
     if (userId === undefined) return;
@@ -51,64 +46,44 @@ export function SavedProjects({
     };
   }, [userId]);
 
-  async function open(project: ProjectSummary) {
-    setBusyId(project.id);
+  async function open(id: string) {
     setError(null);
-    setMissing(null);
-    try {
-      openProject(project.id, await loadProject(project.id));
-      onOpened?.();
-    } catch (err) {
-      if (err instanceof MissingFileError) setMissing({ project, key: err.key });
-      setError(messageOf(err));
-    } finally {
-      setBusyId(null);
-    }
+    if (await opener.open(id)) onOpened?.();
   }
 
-  async function chooseFile(file: File | undefined) {
-    if (!file || !missing) return;
-    try {
-      await replaceMissingFile(missing.key, file);
-      await open(missing.project);
-    } catch (err) {
-      setError(messageOf(err));
-    }
+  async function chooseFile(file: File) {
+    if (await opener.chooseFile(file)) onOpened?.();
   }
 
   async function remove(project: ProjectSummary) {
     if (!window.confirm(`Delete "${project.title}"? You will not be able to undo this.`)) return;
-    setBusyId(project.id);
+    setDeletingId(project.id);
     try {
       await deleteProject(project.id);
       setProjects((prev) => prev && prev.filter(({ id }) => id !== project.id));
     } catch (err) {
       setError(messageOf(err));
     } finally {
-      setBusyId(null);
+      setDeletingId(null);
     }
   }
 
+  const shownError = opener.error ?? error;
+  const isBusy = opener.busyId !== null || deletingId !== null;
   const others = projects?.filter(({ id }) => id !== openId) ?? [];
-  if (others.length === 0 && !error) {
+  if (others.length === 0 && !shownError) {
     return emptyText && projects ? <p className="text-sm text-muted">{emptyText}</p> : null;
   }
 
   return (
     <section className="space-y-3">
       {heading && <h2 className="text-sm font-medium text-fg">{heading}</h2>}
-      {error && (
-        <div role="alert" className="space-y-2 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-fg">
-          <p>{error}</p>
-          {missing && (
-            <input
-              type="file"
-              accept="audio/*,video/*,image/*"
-              aria-label="Choose the missing file"
-              onChange={(e) => void chooseFile(e.target.files?.[0])}
-            />
-          )}
-        </div>
+      {shownError && (
+        <OpenProjectError
+          error={shownError}
+          isFileMissing={opener.isFileMissing}
+          onChooseFile={(file) => void chooseFile(file)}
+        />
       )}
       <ul className="max-h-80 space-y-2 overflow-y-auto">
         {others.map((project) => (
@@ -121,10 +96,10 @@ export function SavedProjects({
               <div className="text-xs text-muted">{savedAt(project.updatedAt)}</div>
             </div>
             <div className="flex shrink-0 items-center gap-1">
-              <Button size="sm" variant="secondary" disabled={busyId !== null} onClick={() => void open(project)}>
-                {busyId === project.id ? "Opening…" : "Open"}
+              <Button size="sm" variant="secondary" disabled={isBusy} onClick={() => void open(project.id)}>
+                {opener.busyId === project.id ? "Opening…" : "Open"}
               </Button>
-              <Button size="sm" variant="ghost" disabled={busyId !== null} onClick={() => void remove(project)}>
+              <Button size="sm" variant="ghost" disabled={isBusy} onClick={() => void remove(project)}>
                 Delete
               </Button>
             </div>

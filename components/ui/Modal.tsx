@@ -139,3 +139,12 @@ export function Spinner({ className }: { className?: string }) {
     </svg>
   );
 }
+
+/** Shown while a part of a page loads. */
+export function PageSpinner() {
+  return (
+    <div className="flex justify-center py-16 text-muted">
+      <Spinner className="h-6 w-6" />
+    </div>
+  );
+}
