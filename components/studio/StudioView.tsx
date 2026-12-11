@@ -11,6 +11,7 @@ import {
   reciterLabel,
 } from "@/lib/quran/api";
 import { canTrim, trimTimings } from "@/lib/render/timing";
+import { buildPhraseScreens } from "@/lib/render/phrases";
 import { buildScreens } from "@/lib/render/screens";
 import { compileTimeline, type TimelineScreenInput } from "@/lib/render/audio-fades";
 import { backgroundRuns, screenBackgrounds } from "@/lib/render/backgrounds";
@@ -270,6 +271,10 @@ export function StudioView() {
 
   // Build visual screens in exact timeline order (preserves repeats & combined clips).
   const screens = useMemo(() => {
+    if (config.textSplit === "phrase") {
+      const spoken = new Map(Object.values(sources).map((source) => [source.id, source.spoken ?? []]));
+      return buildPhraseScreens(segments, { ayahs: ayahByKey, translations: translationMap, spoken });
+    }
     return buildScreens(
       segments.map((seg) => {
         const ayah = ayahByKey.get(seg.verseKey);
@@ -295,7 +300,7 @@ export function StudioView() {
       }),
       { preserveOrder: true },
     );
-  }, [segments, ayahByKey, translationMap]);
+  }, [segments, sources, config.textSplit, ayahByKey, translationMap]);
 
   const compiledTimeline = useMemo(() => {
     const inputs: TimelineScreenInput[] = screens.map((s) => ({

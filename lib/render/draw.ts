@@ -139,7 +139,7 @@ export function drawTextLayer(
   const arabicLH = arabicPx * config.lineSpacing;
   const translationPx = config.translationSize * scale;
   const translationLH = translationPx * 1.5;
-  const gap = arabicPx * 0.7;
+  const gap = config.showArabic ? arabicPx * 0.7 : 0;
 
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
@@ -147,7 +147,7 @@ export function drawTextLayer(
   // Measure Arabic
   ctx.font = `700 ${arabicPx}px ${ARABIC_FAMILY}`;
   (ctx as CanvasRenderingContext2D & { direction: string }).direction = "rtl";
-  const arabicLines = wrapLines(ctx, arabic, maxWidth);
+  const arabicLines = config.showArabic ? wrapLines(ctx, arabic, maxWidth) : [];
 
   // Measure translation
   let translationLines: string[] = [];

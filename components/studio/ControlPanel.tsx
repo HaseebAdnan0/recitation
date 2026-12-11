@@ -11,7 +11,7 @@ import { PlatformPresets } from "@/components/studio/PlatformPresets";
 import { FadeControls } from "@/components/studio/FadeControls";
 import { StudioClipsPanel } from "@/components/studio/StudioClipsPanel";
 import { cn, formatEstimate, resolveExportDimensions, RESOLUTION_OPTIONS } from "@/lib/utils";
-import type { AspectRatio, ExportResolution, TranslationFont } from "@/lib/types";
+import type { AspectRatio, ExportResolution, TextSplit, TranslationFont } from "@/lib/types";
 
 export type InspectorTab = "style" | "audio" | "clips";
 
@@ -129,26 +129,54 @@ export function ControlPanel({
           </div>
 
           <div data-tour="studio-text" className="space-y-5">
-            {/* Arabic size */}
-            <Slider
-              label="Arabic size"
-              value={config.arabicSize}
-              min={36}
-              max={120}
-              suffix="px"
-              onChange={(v) => updateConfig({ arabicSize: v })}
+            <div className="space-y-2">
+              <Eyebrow>Text on screen</Eyebrow>
+              <Segmented<TextSplit>
+                options={[
+                  { value: "phrase", label: <span className="text-sm">Short phrases</span> },
+                  { value: "ayah", label: <span className="text-sm">Whole ayah</span> },
+                ]}
+                value={config.textSplit}
+                onChange={(v) => updateConfig({ textSplit: v })}
+              />
+              {config.textSplit === "phrase" && (
+                <p className="text-xs text-muted">
+                  Follows the reciter&apos;s pauses and repeats. Translations are split by estimate, so check them before
+                  you post.
+                </p>
+              )}
+            </div>
+
+            <Toggle
+              label="Arabic"
+              checked={config.showArabic}
+              onChange={(v) => updateConfig(v ? { showArabic: true } : { showArabic: false, showTranslation: true })}
             />
 
-            {/* Line spacing */}
-            <Slider
-              label="Arabic line spacing"
-              value={config.lineSpacing}
-              min={1.4}
-              max={3}
-              step={0.1}
-              suffix="×"
-              onChange={(v) => updateConfig({ lineSpacing: v })}
-            />
+            {config.showArabic && (
+              <>
+                {/* Arabic size */}
+                <Slider
+                  label="Arabic size"
+                  value={config.arabicSize}
+                  min={36}
+                  max={120}
+                  suffix="px"
+                  onChange={(v) => updateConfig({ arabicSize: v })}
+                />
+
+                {/* Line spacing */}
+                <Slider
+                  label="Arabic line spacing"
+                  value={config.lineSpacing}
+                  min={1.4}
+                  max={3}
+                  step={0.1}
+                  suffix="×"
+                  onChange={(v) => updateConfig({ lineSpacing: v })}
+                />
+              </>
+            )}
           </div>
 
           {/* Translation */}
@@ -156,7 +184,7 @@ export function ControlPanel({
             <Toggle
               label="Translation"
               checked={config.showTranslation}
-              onChange={(v) => updateConfig({ showTranslation: v })}
+              onChange={(v) => updateConfig(v ? { showTranslation: true } : { showTranslation: false, showArabic: true })}
             />
             {config.showTranslation && (
               <div className="space-y-3 border-l border-border pl-3">
