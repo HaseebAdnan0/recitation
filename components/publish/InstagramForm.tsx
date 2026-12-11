@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Slider, Toggle } from "@/components/ui/controls";
 import { Field, FIELD_CLASS, FormError, PublishDone, UploadProgress } from "@/components/publish/PublishForm";
+import { PostInAppButton } from "@/components/publish/PostInAppButton";
 import { useInstagramConnection } from "@/hooks/useInstagramConnection";
 import { postToInstagram } from "@/lib/publish/instagram-client";
 import { INSTAGRAM_CAPTION_MAX, instagramProblem, type VideoFacts } from "@/lib/publish/limits";
@@ -57,6 +58,7 @@ export function InstagramForm({
   const [progress, setProgress] = useState(0);
   const [link, setLink] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [inAppStatus, setInAppStatus] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const writingRef = useRef<AbortController | null>(null);
   const { error: connectionError, connect, disconnect } = useInstagramConnection();
@@ -235,6 +237,11 @@ export function InstagramForm({
       </fieldset>
 
       {message && <FormError>{message}</FormError>}
+      {inAppStatus && (
+        <p role="status" className="text-sm text-muted">
+          {inAppStatus}
+        </p>
+      )}
       {stage === "uploading" && <UploadProgress label="Uploading" progress={progress} />}
       {stage === "processing" && (
         <UploadProgress label="Instagram is processing the video. Keep this page open." progress={null} />
@@ -250,6 +257,7 @@ export function InstagramForm({
         >
           {busy ? "Cancel" : "Back"}
         </Button>
+        <PostInAppButton file={file} caption={reel.caption} onStatus={setInAppStatus} />
         <Button type="submit" variant="primary" disabled={busy || writing || Boolean(problem)}>
           Post reel
         </Button>
