@@ -58,39 +58,48 @@ function Verdict({
 /**
  * Stop-point warnings for a passage's start and end, with one-click fixes.
  * `canApply` lets a caller hide fixes it cannot honour (e.g. custom audio that
- * has no timings outside the imported ayahs). Holds its height for every verdict.
+ * has no timings outside the imported ayahs). Holds its height for every verdict,
+ * unless `problemsOnly` leaves out the edges that are fine.
  */
 export function PassageWarnings({
   review,
   passage,
   onApply,
   canApply = () => true,
+  problemsOnly = false,
   className,
 }: {
   review: PassageReview | null;
   passage: PassageRange | null;
   onApply?: (range: PassageRange) => void;
   canApply?: (range: PassageRange) => boolean;
+  problemsOnly?: boolean;
   className?: string;
 }) {
   if (!review || !passage) return null;
+  const isShown = ({ severity }: CutVerdict) => !problemsOnly || severity !== "ok";
+  if (!isShown(review.start) && !isShown(review.end)) return null;
   const startFix = review.startFix && canApply(review.startFix) ? review.startFix : undefined;
   const endFix = review.endFix && canApply(review.endFix) ? review.endFix : undefined;
 
   return (
     <div className={className}>
-      <Verdict
-        edge="Start"
-        verdict={review.start}
-        fixLabel={startFix && startFixLabel(startFix, passage)}
-        onFix={startFix && onApply ? () => onApply(startFix) : undefined}
-      />
-      <Verdict
-        edge="End"
-        verdict={review.end}
-        fixLabel={endFix && endFixLabel(endFix, passage)}
-        onFix={endFix && onApply ? () => onApply(endFix) : undefined}
-      />
+      {isShown(review.start) && (
+        <Verdict
+          edge="Start"
+          verdict={review.start}
+          fixLabel={startFix && startFixLabel(startFix, passage)}
+          onFix={startFix && onApply ? () => onApply(startFix) : undefined}
+        />
+      )}
+      {isShown(review.end) && (
+        <Verdict
+          edge="End"
+          verdict={review.end}
+          fixLabel={endFix && endFixLabel(endFix, passage)}
+          onFix={endFix && onApply ? () => onApply(endFix) : undefined}
+        />
+      )}
     </div>
   );
 }

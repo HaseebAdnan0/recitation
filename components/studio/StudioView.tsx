@@ -493,16 +493,14 @@ export function StudioView() {
               sources={Object.values(sources)}
             />
           </div>
-          {review && (
-            <div className="shrink-0 border-t border-border p-3">
-              <PassageWarnings
-                review={review}
-                passage={passage}
-                onApply={setPassage}
-                canApply={hasTimingsFor}
-              />
-            </div>
-          )}
+          <PassageWarnings
+            problemsOnly
+            review={review}
+            passage={passage}
+            onApply={setPassage}
+            canApply={hasTimingsFor}
+            className="shrink-0 border-t border-border px-3 py-1"
+          />
         </aside>
       </div>
 
