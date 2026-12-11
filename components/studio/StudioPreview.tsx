@@ -16,7 +16,7 @@ import {
   resolveBackgroundUrl,
   syncedVideoTime,
 } from "@/lib/render/media";
-import { runAt, type BackgroundRun } from "@/lib/render/backgrounds";
+import { backgroundOpacityAt, backgroundSwitches, runAt, type BackgroundRun } from "@/lib/render/backgrounds";
 import { ASPECT_CSS, ASPECT_DIMENSIONS, clamp, formatTimestamp } from "@/lib/utils";
 import type { BackgroundAsset } from "@/lib/types";
 
@@ -136,10 +136,13 @@ export function StudioPreview({
     drawScene(ctx, canvas.width, canvas.height, {
       config: configRef.current,
       content: versesRef.current[index],
-      // Paused at the start of a screen, mid-fade, nothing would show.
+      // Paused mid-fade, the text or background would be missing.
       state: { word, opacity: playingRef.current ? opacity : 1 },
       background: d?.el ?? null,
       backgroundSize: d?.size ?? null,
+      backgroundOpacity: playingRef.current
+        ? backgroundOpacityAt(backgroundSwitches(runsRef.current), sceneMsRef.current)
+        : 1,
     });
   }, []);
 

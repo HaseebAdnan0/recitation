@@ -1,4 +1,5 @@
 import type { BackgroundClip, BackgroundAsset } from "@/lib/types";
+import { clamp } from "@/lib/utils";
 
 /** A stretch of the video with one background. */
 export interface BackgroundRun {
@@ -15,6 +16,10 @@ export interface PlacedBackground extends BackgroundRun {
 }
 
 export const MIN_CLIP_MS = 500;
+/** How long a background takes to fade out, and the next to fade in. */
+const FADE_MS = 500;
+/** A short background spends at most this much of its time on each fade. */
+const MAX_FADE_SHARE = 0.25;
 const PHOTO_MS = 5000;
 /** For videos whose length is not known. */
 const UNKNOWN_VIDEO_MS = 10_000;
@@ -48,6 +53,31 @@ export function runAt<Run extends BackgroundRun>(runs: Run[], sceneMs: number): 
 
 export function isSameBackground(a: BackgroundAsset, b: BackgroundAsset): boolean {
   return a.source === b.source && a.type === b.type && a.id === b.id;
+}
+
+/** Two backgrounds playing one after the other. */
+export interface BackgroundSwitch {
+  atMs: number;
+  fadeOutMs: number;
+  fadeInMs: number;
+}
+
+/** The moments where a different background takes over. */
+export function backgroundSwitches(runs: BackgroundRun[]): BackgroundSwitch[] {
+  const fadeFor = ({ startMs, endMs }: BackgroundRun) => Math.min(FADE_MS, (endMs - startMs) * MAX_FADE_SHARE);
+  return runs.slice(1).flatMap((run, i) => {
+    const before = runs[i];
+    const isUnchanged = run.background && before.background && isSameBackground(run.background, before.background);
+    return isUnchanged ? [] : [{ atMs: run.startMs, fadeOutMs: fadeFor(before), fadeInMs: fadeFor(run) }];
+  });
+}
+
+/** How visible the background is, from 0 (black) to 1. */
+export function backgroundOpacityAt(switches: BackgroundSwitch[], sceneMs: number): number {
+  return switches.reduce((opacity, { atMs, fadeOutMs, fadeInMs }) => {
+    const fadeMs = Math.max(1, sceneMs < atMs ? fadeOutMs : fadeInMs);
+    return Math.min(opacity, clamp(Math.abs(sceneMs - atMs) / fadeMs, 0, 1));
+  }, 1);
 }
 
 /** Where a clip dropped at `sceneMs` goes among the others. */

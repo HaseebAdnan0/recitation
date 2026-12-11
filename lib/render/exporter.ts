@@ -40,7 +40,7 @@ import {
   prepareExportPcm,
 } from "@/lib/render/webcodecs-exporter";
 import { sourcePositionAtSceneMs } from "@/lib/render/audio-fades";
-import type { BackgroundRun } from "@/lib/render/backgrounds";
+import { backgroundOpacityAt, backgroundSwitches, type BackgroundRun } from "@/lib/render/backgrounds";
 import type { BackgroundAsset } from "@/lib/types";
 import {
   CANVAS_UNAVAILABLE_MESSAGE,
@@ -192,6 +192,7 @@ async function exportVideoRealtime(
   if (!ctx) throw new Error(CANVAS_UNAVAILABLE_MESSAGE);
 
   const runs: BackgroundRun[] = backgroundRuns ?? [{ background, startMs: 0, endMs: Infinity }];
+  const switches = backgroundSwitches(runs);
   const drawables = new Map<string, Drawable>();
   for (const { background: asset } of runs) {
     if (asset && !drawables.has(asset.url)) drawables.set(asset.url, await loadDrawable(asset));
@@ -208,7 +209,11 @@ async function exportVideoRealtime(
       drawable.image.currentTime = syncedVideoTime(run.background, sourceMs / 1000) ?? 0;
     }
     shownRun = run;
-    return { background: drawable?.image ?? null, backgroundSize: drawable?.size ?? null };
+    return {
+      background: drawable?.image ?? null,
+      backgroundSize: drawable?.size ?? null,
+      backgroundOpacity: backgroundOpacityAt(switches, sceneMs),
+    };
   };
   onProgress({ stage: "preparing", progress: 0.5 });
 

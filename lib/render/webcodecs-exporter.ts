@@ -45,6 +45,7 @@ import {
   type ExportInput,
   type ExportOptions,
 } from "@/lib/render/export-shared";
+import { backgroundOpacityAt, backgroundSwitches } from "@/lib/render/backgrounds";
 import { openBackgroundFrames } from "@/lib/render/background-frames";
 import { openSyncedFrames, type SyncedFrames } from "@/lib/render/synced-frames";
 import type {
@@ -538,6 +539,7 @@ export async function exportVideoWebCodecs(
     // the last decoded frame in between.
     const seekStep = Math.max(1, Math.round(FPS / BG_SAMPLE_FPS));
     let lastSeekFrame = -seekStep;
+    const switches = backgroundSwitches(backgroundRuns ?? []);
     if (backgroundRuns && compiledTimeline) {
       runFrames = openBackgroundFrames(backgroundRuns, {
         fps: FPS,
@@ -567,6 +569,7 @@ export async function exportVideoWebCodecs(
         drawBackground(ctx, width, height, {
           background: runFrame,
           backgroundSize: runFrame && { width: runFrame.width, height: runFrame.height },
+          backgroundOpacity: backgroundOpacityAt(switches, sceneSec * 1000),
           overlayOpacity: config.overlayOpacity,
         });
       } else if (staticBg) {
@@ -1120,6 +1123,7 @@ export async function exportVideoWebCodecsWorker(
           bitrate,
           videoCodec,
           overlayOpacity: config.overlayOpacity,
+          backgroundSwitches: backgroundSwitches(backgroundRuns ?? []),
           timeline,
           totalFrames,
           audio: audioPayload,

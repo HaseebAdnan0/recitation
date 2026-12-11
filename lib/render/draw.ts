@@ -54,6 +54,8 @@ export interface SceneInput extends TextLayer {
   background: CanvasImageSource | null;
   /** Natural size of the background source, for cover-fit. */
   backgroundSize?: { width: number; height: number } | null;
+  /** From 0 (black) to 1, for fading from one background to the next. */
+  backgroundOpacity?: number;
 }
 
 /** Ensure the canvas fonts are ready before drawing text. */
@@ -236,20 +238,23 @@ export function drawBackground(
   opts: {
     background: CanvasImageSource | null;
     backgroundSize?: { width: number; height: number } | null;
+    backgroundOpacity?: number;
     overlayOpacity: number;
   },
 ) {
-  const { background, backgroundSize, overlayOpacity } = opts;
+  const { background, backgroundSize, backgroundOpacity = 1, overlayOpacity } = opts;
 
   ctx.clearRect(0, 0, cw, ch);
   ctx.fillStyle = "#07090b";
   ctx.fillRect(0, 0, cw, ch);
   if (background) {
+    ctx.globalAlpha = backgroundOpacity;
     try {
       drawCover(ctx, background, backgroundSize, cw, ch);
     } catch {
       /* tainted/again-later frame — keep base fill */
     }
+    ctx.globalAlpha = 1;
   }
 
   if (overlayOpacity > 0) {
@@ -335,6 +340,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, cw: number, ch: number,
   drawBackground(ctx, cw, ch, {
     background: input.background,
     backgroundSize: input.backgroundSize,
+    backgroundOpacity: input.backgroundOpacity,
     overlayOpacity: input.config.overlayOpacity,
   });
   drawTextLayer(ctx, cw, ch, input);

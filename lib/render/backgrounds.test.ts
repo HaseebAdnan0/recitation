@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dropIndex, placeBackgrounds, runAt } from "@/lib/render/backgrounds";
+import { backgroundOpacityAt, backgroundSwitches, dropIndex, placeBackgrounds, runAt } from "@/lib/render/backgrounds";
 import type { BackgroundClip } from "@/lib/types";
 
 const clip = (id: string, durationSec: number, durationMs?: number): BackgroundClip => ({
@@ -36,6 +36,24 @@ describe("runAt", () => {
     const placed = placeBackgrounds([clip("a", 10), clip("b", 10)], 40_000, true);
     expect(runAt(placed, 10_000)?.clipId).toBe("b");
     expect(runAt([], 0)).toBeNull();
+  });
+});
+
+describe("backgroundOpacityAt", () => {
+  const opacityAt = (clips: BackgroundClip[], ms: number) =>
+    backgroundOpacityAt(backgroundSwitches(placeBackgrounds(clips, 40_000, true)), ms);
+
+  it("fades one background out and the next in", () => {
+    const clips = [clip("a", 10), clip("b", 10)];
+    expect([0, 9500, 9750, 10_000, 10_250, 10_500].map((ms) => opacityAt(clips, ms))).toEqual([1, 1, 0.5, 0, 0.5, 1]);
+  });
+
+  it("shortens the fades of a short clip", () => {
+    expect(opacityAt([clip("a", 10), clip("b", 10, 1000)], 10_250)).toBe(1);
+  });
+
+  it("leaves a background that repeats alone", () => {
+    expect(opacityAt([clip("a", 10, 4000)], 4000)).toBe(1);
   });
 });
 

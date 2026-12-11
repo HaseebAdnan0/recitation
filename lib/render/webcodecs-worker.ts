@@ -19,6 +19,7 @@
  */
 
 import { Muxer, ArrayBufferTarget } from "mp4-muxer";
+import { backgroundOpacityAt } from "./backgrounds";
 import { drawBackground } from "./draw";
 import { textStateAt, textStateKey, type TextState } from "./text-state";
 import type {
@@ -88,6 +89,7 @@ async function run(init: WorkerInitMessage): Promise<void> {
     bitrate,
     videoCodec,
     overlayOpacity,
+    backgroundSwitches,
     timeline,
     totalFrames,
     audio,
@@ -188,6 +190,7 @@ async function run(init: WorkerInitMessage): Promise<void> {
           drawBackground(c2d, width, height, {
             background: streamFrame,
             backgroundSize: { width: streamFrame.width, height: streamFrame.height },
+            backgroundOpacity: backgroundOpacityAt(backgroundSwitches, sceneSec * 1000),
             overlayOpacity,
           });
         } else if (bgFrames) {

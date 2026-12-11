@@ -16,6 +16,7 @@
  * boundary as transferables — zero-copy, no structured-clone duplication.
  */
 
+import type { BackgroundSwitch } from "./backgrounds";
 import type { ExportStage } from "./export-shared";
 import type { TextState } from "./text-state";
 import type { Timeline } from "./timing";
@@ -51,6 +52,7 @@ export interface WorkerInitMessage {
   bitrate: number;
   videoCodec: string;
   overlayOpacity: number;
+  backgroundSwitches: BackgroundSwitch[];
   timeline: Timeline;
   totalFrames: number;
   audio: WorkerAudioPayload | null;
