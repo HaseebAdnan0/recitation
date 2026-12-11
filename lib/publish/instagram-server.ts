@@ -5,7 +5,7 @@
 
 import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
-import { META_APP_ID, META_LOGIN_CONFIG_ID, META_USER_LOGIN_CONFIG_ID } from "@/lib/publish/apps";
+import { META_APP_ID, META_LOGIN_CONFIG_ID } from "@/lib/publish/apps";
 import { reelFields, type ReelOptions } from "@/lib/publish/reel";
 import { seal, unseal } from "@/lib/publish/sealed";
 import { isR2Configured } from "@/lib/storage/r2";
@@ -45,10 +45,9 @@ export function redirectUri(req: NextRequest): string {
 }
 
 export function authorizeUrl(req: NextRequest, state: string): string {
-  const configId = req.nextUrl.searchParams.get("token") === "user" ? META_USER_LOGIN_CONFIG_ID : META_LOGIN_CONFIG_ID;
   const params = new URLSearchParams({
     client_id: META_APP_ID,
-    config_id: configId,
+    config_id: META_LOGIN_CONFIG_ID,
     redirect_uri: redirectUri(req),
     response_type: "code",
     override_default_response_type: "true",
