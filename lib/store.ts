@@ -138,7 +138,10 @@ interface StudioState {
   removeSegment: (id: string) => void;
   addSegment: (segment: Omit<TimelineSegment, "id">, afterId?: string | null) => void;
   duplicateSegment: (id: string) => void;
-  moveSegment: (id: string, direction: -1 | 1) => void;
+  /** Change a segment's place on the timeline. */
+  moveSegment: (id: string, toIndex: number, options?: { sameEdit?: boolean }) => void;
+  /** From `atMs` to its end, a segment becomes another ayah. */
+  splitSegment: (id: string, atMs: number, ayah: Pick<TimelineSegment, "verseKey" | "surah" | "ayah">) => void;
   undo: () => void;
   redo: () => void;
   reset: () => void;
@@ -527,16 +530,36 @@ export const useStudio = create<StudioState>((set) => ({
       };
     }),
 
-  moveSegment: (id, direction) =>
+  splitSegment: (id, atMs, ayah) =>
     set((s) => {
       const idx = s.segments.findIndex((seg) => seg.id === id);
-      const target = idx + direction;
-      if (idx === -1 || target < 0 || target >= s.segments.length) return {};
-      const next = [...s.segments];
-      const [item] = next.splice(idx, 1);
-      next.splice(target, 0, item);
+      const current = s.segments[idx];
+      if (!current || atMs <= current.startMs || atMs >= current.endMs) return {};
+      const created: TimelineSegment = {
+        ...ayah,
+        id: nextSegmentId("seg"),
+        sourceId: current.sourceId,
+        clipId: current.clipId,
+        startMs: atMs,
+        endMs: current.endMs,
+      };
       return {
         history: pushHistory(s.history, s.segments),
+        future: [],
+        segments: [...s.segments.slice(0, idx), { ...current, endMs: atMs }, created, ...s.segments.slice(idx + 1)],
+        selectedSegmentId: created.id,
+      };
+    }),
+
+  moveSegment: (id, toIndex, options) =>
+    set((s) => {
+      const idx = s.segments.findIndex((seg) => seg.id === id);
+      if (idx === -1 || idx === toIndex || toIndex < 0 || toIndex >= s.segments.length) return {};
+      const next = [...s.segments];
+      const [item] = next.splice(idx, 1);
+      next.splice(toIndex, 0, item);
+      return {
+        ...(options?.sameEdit ? {} : { history: pushHistory(s.history, s.segments) }),
         future: [],
         segments: next,
       };

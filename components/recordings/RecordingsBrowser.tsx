@@ -19,8 +19,28 @@ import {
   type RecordingListResponse,
   type RecordingTab,
 } from "@/lib/recordings/types";
+import { GuidedTour, HelpTourButton, type TourStep } from "@/components/tour/GuidedTour";
 import { useStudio } from "@/lib/store";
 import { cn } from "@/lib/utils";
+
+const TOUR_KEY = "ayahtv-recordings-tour-v1";
+const TOUR_STEPS: TourStep[] = [
+  {
+    target: "recordings-tabs",
+    title: "Choose a kind of recording",
+    body: "Highlights are short, special moments. Ramadan has Taraweeh night by night, and Full Quran has complete recitations by year.",
+  },
+  {
+    target: "recordings-filters",
+    title: "Find what you want",
+    body: "Choose a reciter first: the other filters then show what that reciter has. Search works in Arabic and English.",
+  },
+  {
+    target: "recordings-list",
+    title: "Listen, or make a video",
+    body: "Press play to listen. Open in Studio finds the ayahs for you and loads the whole recording, ready to edit. Very long recordings are for listening only.",
+  },
+];
 
 const SEARCH_DELAY_MS = 300;
 const LOAD_ERROR = "The recordings failed to load. Check your connection and try again.";
@@ -92,6 +112,7 @@ export function RecordingsBrowser() {
   const audioRef = useRef<HTMLAudioElement>(null);
 
   const [preparing, setPreparing] = useState<{ id: string; status: string } | null>(null);
+  const [tourOpen, setTourOpen] = useState(false);
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -188,7 +209,16 @@ export function RecordingsBrowser() {
 
   return (
     <div className="space-y-5 pb-20">
-      <div className="overflow-x-auto">
+      <HelpTourButton onClick={() => setTourOpen(true)} label="How recordings work" />
+      <GuidedTour
+        steps={TOUR_STEPS}
+        open={tourOpen}
+        onClose={() => setTourOpen(false)}
+        storageKey={TOUR_KEY}
+        label="Recordings guided tour"
+      />
+
+      <div data-tour="recordings-tabs" className="overflow-x-auto">
         <div className="min-w-[28rem]">
           <Tabs
             options={RECORDING_TABS.map(({ value, label }) => ({ value, label }))}
@@ -198,7 +228,7 @@ export function RecordingsBrowser() {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div data-tour="recordings-filters" className="flex flex-wrap items-center gap-2">
         <input
           type="search"
           value={searchText}
@@ -255,7 +285,7 @@ export function RecordingsBrowser() {
               ? "No recordings match. Try fewer filters."
               : `${loaded.total.toLocaleString("en")} ${loaded.total === 1 ? "recording" : "recordings"}`}
           </p>
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <ul data-tour="recordings-list" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {loaded.results.map((recording) => (
               <RecordingCard
                 key={recording.id}

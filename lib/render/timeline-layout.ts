@@ -12,6 +12,7 @@ const MAX_CUT_SHARE = 0.15;
 
 /** A part of the recording that isn't in the video. */
 export interface TimelineCut {
+  sourceId: string;
   /** Where it is in the recording. */
   startMs: number;
   endMs: number;
@@ -48,7 +49,7 @@ function findCuts(
 
   const cuts: UnplacedCut[] = [];
   if (isRecording(first.sourceId)) {
-    cuts.push({ startMs: 0, endMs: first.sourceStartMs, beforeId: null, afterId: firstIdIn(0), sceneMs: 0 });
+    cuts.push({ sourceId: first.sourceId, startMs: 0, endMs: first.sourceStartMs, beforeId: null, afterId: firstIdIn(0), sceneMs: 0 });
   }
   for (let i = 1; i < slices.length; i++) {
     const before = slices[i - 1];
@@ -56,10 +57,18 @@ function findCuts(
     const [beforeId, afterId] = [lastIdIn(i - 1), firstIdIn(i)];
     const sameClip = beforeId !== null && afterId !== null && clipOf.get(beforeId) === clipOf.get(afterId);
     if (!isRecording(after.sourceId) || before.sourceId !== after.sourceId || !sameClip) continue;
-    cuts.push({ startMs: before.sourceEndMs, endMs: after.sourceStartMs, beforeId, afterId, sceneMs: after.sceneStartMs });
+    cuts.push({
+      sourceId: after.sourceId,
+      startMs: before.sourceEndMs,
+      endMs: after.sourceStartMs,
+      beforeId,
+      afterId,
+      sceneMs: after.sceneStartMs,
+    });
   }
   if (isRecording(last.sourceId)) {
     cuts.push({
+      sourceId: last.sourceId,
       startMs: last.sourceEndMs,
       endMs: sources[last.sourceId].durationMs ?? 0,
       beforeId: lastIdIn(slices.length - 1),
@@ -67,7 +76,10 @@ function findCuts(
       sceneMs: last.sceneEndMs,
     });
   }
-  return cuts.filter((cut) => cut.endMs - cut.startMs >= MIN_CUT_MS);
+  // After reordering, the audio between two neighbours can be playing elsewhere.
+  const playsElsewhere = (cut: UnplacedCut) =>
+    segments.some((s) => s.sourceId === cut.sourceId && Math.min(s.endMs, cut.endMs) - Math.max(s.startMs, cut.startMs) >= MIN_CUT_MS);
+  return cuts.filter((cut) => cut.endMs - cut.startMs >= MIN_CUT_MS && !playsElsewhere(cut));
 }
 
 export function layoutTimeline(

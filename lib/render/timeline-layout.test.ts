@@ -27,6 +27,11 @@ describe("layoutTimeline", () => {
     expect(spans(layoutOf([segment(133, 0, 50_000), segment(134, 52_000, 100_000)]))).toEqual([]);
   });
 
+  it("doesn't call audio cut when it plays elsewhere", () => {
+    const segments = [segment(133, 0, 30_000), segment(135, 60_000, 100_000), segment(134, 30_000, 60_000)];
+    expect(spans(layoutOf(segments))).toEqual([]);
+  });
+
   it("ignores a reciter's file and separate clips", () => {
     expect(spans(layoutOf([segment(133, 5000, 50_000)], { kind: "reciter" }))).toEqual([]);
     expect(spans(layoutOf([segment(133, 0, 40_000, "a"), segment(134, 60_000, 100_000, "b")]))).toEqual([]);

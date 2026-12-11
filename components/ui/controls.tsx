@@ -135,7 +135,7 @@ export function Segmented<T extends string>({
             )}
           >
             {o.label}
-            {o.sub && <span className="text-[10px] text-faint">{o.sub}</span>}
+            {o.sub && <span className="text-xs text-faint">{o.sub}</span>}
           </button>
         );
       })}

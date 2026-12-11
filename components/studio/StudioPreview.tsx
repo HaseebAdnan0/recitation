@@ -495,7 +495,7 @@ export function StudioPreview({
           {formatTimestamp(sceneMs)} / {formatTimestamp(timeline.durationMs)}
         </span>
         {activeVerse && (
-          <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] tabular-nums text-gold">
+          <span className="rounded-full bg-surface-2 px-2 py-0.5 text-xs tabular-nums text-gold">
             {activeVerse.verseKey}
           </span>
         )}

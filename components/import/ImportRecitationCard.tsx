@@ -639,7 +639,7 @@ export function ImportRecitationCard() {
               <div className="space-y-3 rounded-2xl border border-border bg-surface-2 p-4">
                 <div className="flex items-center justify-between">
                   <Eyebrow>Publish to community</Eyebrow>
-                  <span className="text-[11px] text-faint">Public</span>
+                  <span className="text-xs text-faint">Public</span>
                 </div>
 
                 {publishStatus === "done" ? (

@@ -88,7 +88,7 @@ function SimpleFadeBar({
             />
           )}
         </svg>
-        <div className="pointer-events-none absolute inset-x-2 bottom-1 flex justify-between text-[10px] text-muted">
+        <div className="pointer-events-none absolute inset-x-2 bottom-1 flex justify-between text-xs text-muted">
           <span>{kind === "in" ? (outsideMs > 0 ? `Quiet (${formatSec(outsideMs)})` : "") : overlapMs > 0 ? `Voice (${formatSec(overlapMs)})` : ""}</span>
           <span>{kind === "in" ? (overlapMs > 0 ? `Voice (${formatSec(overlapMs)})` : "") : outsideMs > 0 ? `Echo (${formatSec(outsideMs)})` : ""}</span>
         </div>
@@ -163,7 +163,7 @@ function SingleFadeCard({
               )}
             >
               <span className="font-medium">{preset.label}</span>
-              {preset.sub && <span className="text-[10px] tabular-nums text-faint">{preset.sub}</span>}
+              {preset.sub && <span className="text-xs tabular-nums text-faint">{preset.sub}</span>}
             </button>
           );
         })}
@@ -173,7 +173,7 @@ function SingleFadeCard({
       {durationMs > 0 && (
         <div className="space-y-2.5 pt-0.5">
           <div className="space-y-1.5">
-            <span className="text-[11px] text-muted">Where should it fade?</span>
+            <span className="text-xs text-muted">Where should it fade?</span>
             <div className="grid grid-cols-3 gap-1.5">
               {placements.map((opt) => {
                 const active = Math.abs(overlapMs - opt.overlap) <= 25;
@@ -183,7 +183,7 @@ function SingleFadeCard({
                     type="button"
                     onClick={() => onChange({ durationMs, overlapMs: opt.overlap })}
                     className={cn(
-                      "rounded-lg border px-2 py-1.5 text-[11px] font-medium transition-colors",
+                      "rounded-lg border px-2 py-1.5 text-xs font-medium transition-colors",
                       active
                         ? "border-gold/60 bg-gold/12 text-gold"
                         : "border-border bg-surface-2 text-muted hover:text-fg",
@@ -200,7 +200,7 @@ function SingleFadeCard({
         </div>
       )}
 
-      <p className="text-[11px] leading-relaxed text-muted">
+      <p className="text-xs leading-relaxed text-muted">
         {plainSummary(kind, durationMs, overlapMs)}
       </p>
 
@@ -210,7 +210,7 @@ function SingleFadeCard({
           <button
             type="button"
             onClick={() => setShowFineTune((v) => !v)}
-            className="flex w-full items-center justify-between text-[11px] text-faint transition-colors hover:text-fg"
+            className="flex w-full items-center justify-between text-xs text-faint transition-colors hover:text-fg"
           >
             <span>Fine-tune exact timing</span>
             <span>{showFineTune ? "Hide" : "Adjust"}</span>

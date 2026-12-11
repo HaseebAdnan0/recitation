@@ -160,7 +160,7 @@ export function ReportsAdmin() {
                   {r.isAnonymous ? " (posted anonymously)" : ""}
                 </div>
               </div>
-              <span className="shrink-0 rounded-full border border-gold/40 bg-gold/10 px-2.5 py-0.5 text-[11px] font-medium capitalize text-gold">
+              <span className="shrink-0 rounded-full border border-gold/40 bg-gold/10 px-2.5 py-0.5 text-xs font-medium capitalize text-gold">
                 {r.reason}
               </span>
             </div>
@@ -172,7 +172,7 @@ export function ReportsAdmin() {
             )}
 
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] text-faint">
+              <span className="text-xs text-faint">
                 Reported by {r.reporterEmail ?? "unknown"}
               </span>
               <div className="flex items-center gap-2">

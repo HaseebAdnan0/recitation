@@ -272,7 +272,7 @@ export function GuidedTour({
         <div className="mt-3 flex items-center gap-1">
           {steps.map((s, i) => (
             <button
-              key={s.target}
+              key={s.title}
               type="button"
               onClick={() => setIndex(i)}
               aria-label={`Go to step ${i + 1}`}
@@ -285,7 +285,7 @@ export function GuidedTour({
         </div>
 
         <div className="mt-3.5 flex items-center justify-between gap-2">
-          <span className="text-[11px] tabular-nums text-faint">
+          <span className="text-xs tabular-nums text-faint">
             Step {index + 1} of {steps.length}
           </span>
           <div className="flex items-center gap-2">

@@ -126,29 +126,31 @@ export function ControlPanel({
             />
           </div>
 
-          {/* Arabic size */}
-          <Slider
-            label="Arabic size"
-            value={config.arabicSize}
-            min={36}
-            max={120}
-            suffix="px"
-            onChange={(v) => updateConfig({ arabicSize: v })}
-          />
+          <div data-tour="studio-text" className="space-y-5">
+            {/* Arabic size */}
+            <Slider
+              label="Arabic size"
+              value={config.arabicSize}
+              min={36}
+              max={120}
+              suffix="px"
+              onChange={(v) => updateConfig({ arabicSize: v })}
+            />
 
-          {/* Line spacing */}
-          <Slider
-            label="Arabic line spacing"
-            value={config.lineSpacing}
-            min={1.4}
-            max={3}
-            step={0.1}
-            suffix="×"
-            onChange={(v) => updateConfig({ lineSpacing: v })}
-          />
+            {/* Line spacing */}
+            <Slider
+              label="Arabic line spacing"
+              value={config.lineSpacing}
+              min={1.4}
+              max={3}
+              step={0.1}
+              suffix="×"
+              onChange={(v) => updateConfig({ lineSpacing: v })}
+            />
+          </div>
 
           {/* Translation */}
-          <div className="space-y-3">
+          <div data-tour="studio-translation" className="space-y-3">
             <Toggle
               label="Translation"
               checked={config.showTranslation}
@@ -243,7 +245,7 @@ export function ControlPanel({
                         href={src.archiveCredit.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="mt-1 inline-block text-[11px] text-emerald underline-offset-2 hover:underline"
+                        className="mt-1 inline-block text-xs text-emerald underline-offset-2 hover:underline"
                       >
                         Streamed from {src.archiveCredit.label}
                       </a>

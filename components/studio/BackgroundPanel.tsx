@@ -199,7 +199,7 @@ export function BackgroundPanel({
                         className="h-full w-full object-cover transition-transform group-hover:scale-105"
                       />
                       {r.type === "video" && r.durationSec !== undefined && (
-                        <span className="absolute bottom-1 right-1 rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] font-medium text-white">
+                        <span className="absolute bottom-1 right-1 rounded-md bg-black/70 px-1.5 py-0.5 text-xs font-medium text-white">
                           {formatEstimate(r.durationSec * 1000)}
                         </span>
                       )}
@@ -281,7 +281,7 @@ function BackgroundCredit({ value }: { value: BackgroundAsset | null }) {
   );
 
   return (
-    <p className="text-[11px] text-faint">
+    <p className="text-xs text-faint">
       {authorNode ? <>{noun} by {authorNode} on {providerNode}</> : <>{noun} on {providerNode}</>}
     </p>
   );
@@ -331,7 +331,7 @@ function ImportTab({
           </div>
           <div className="min-w-0 flex-1">
             <div className="truncate text-xs text-fg">{value.id.replace(/^upload-/, "")}</div>
-            <div className="text-[10px] text-faint">{value.type === "video" ? "Video" : "Photo"}</div>
+            <div className="text-xs text-faint">{value.type === "video" ? "Video" : "Photo"}</div>
           </div>
           <Button variant="ghost" size="sm" onClick={onClear}>
             Remove background

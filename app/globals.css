@@ -8,12 +8,12 @@
   --color-bg-soft: #0b0e12;
   --color-surface: #0f1217;
   --color-surface-2: #161b21;
-  --color-border: rgba(255, 255, 255, 0.08);
-  --color-border-strong: rgba(255, 255, 255, 0.16);
+  --color-border: rgba(255, 255, 255, 0.12);
+  --color-border-strong: rgba(255, 255, 255, 0.24);
 
   --color-fg: #ededed;
-  --color-muted: rgba(237, 237, 237, 0.56);
-  --color-faint: rgba(237, 237, 237, 0.48);
+  --color-muted: rgba(237, 237, 237, 0.76);
+  --color-faint: rgba(237, 237, 237, 0.62);
 
   --color-emerald: #10b981;
   --color-emerald-dim: #0c6b50;

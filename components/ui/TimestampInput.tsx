@@ -45,7 +45,7 @@ export function TimestampInput({
       onChange={(e) => setDraft(e.target.value)}
       onBlur={commit}
       onKeyDown={onKeyDown}
-      className="w-24 rounded-lg border border-border bg-surface-2 px-2 py-1 text-center text-xs tabular-nums text-fg focus:border-emerald/60 focus:outline-none"
+      className="w-24 rounded-lg border border-border bg-surface-2 px-2 py-1.5 text-center text-sm tabular-nums text-fg focus:border-emerald/60 focus:outline-none"
     />
   );
 }

@@ -20,54 +20,18 @@ import { useManySurahWords } from "@/hooks/useSurahWords";
 import { PassageWarnings } from "@/components/passage/PassageWarnings";
 import { proxied } from "@/lib/proxy-hosts";
 import { Button } from "@/components/ui/Button";
-import { Spinner } from "@/components/ui/Modal";
+import { Modal, Spinner } from "@/components/ui/Modal";
 import { StudioPreview, type DisplayVerse } from "@/components/studio/StudioPreview";
 import { ControlPanel, type InspectorTab } from "@/components/studio/ControlPanel";
 import { ExportModal } from "@/components/studio/ExportModal";
+import { STUDIO_GUIDES, STUDIO_TOUR } from "@/components/studio/guides";
 import { TimelineDock } from "@/components/studio/TimelineDock";
 import { StudioEmptyState } from "@/components/studio/StudioEmptyState";
-import { GuidedTour, HelpTourButton, tourSeen, type TourStep } from "@/components/tour/GuidedTour";
+import { GuidedTour, HelpTourButton, tourSeen } from "@/components/tour/GuidedTour";
 import type { ExportInput } from "@/lib/render/exporter";
 import type { Ayah, PassageRange, StudioSource, VerseTiming } from "@/lib/types";
 
 const STUDIO_TOUR_KEY = "ayahtv-studio-tour-v1";
-const STUDIO_TOUR_STEPS: TourStep[] = [
-  {
-    target: "studio-preview",
-    title: "Watch and listen live",
-    body: "Press Preview at any time to see the Arabic and translation move in time with the recitation.",
-  },
-  {
-    target: "studio-timeline",
-    title: "Your ayah timeline",
-    body: "Each block is one ayah. Click a block to select it, or drag its gold edges to trim or extend back into the full original recording.",
-  },
-  {
-    target: "studio-segment-bar",
-    title: "Adjust timing, repeat, or remove",
-    body: "Nudge the start or end time, tap Use playhead at the exact moment you hear, repeat an ayah, or remove it.",
-  },
-  {
-    target: "studio-add-controls",
-    title: "Add ayahs or join clips",
-    body: "Pull more ayahs from the original recording, pick any ayah in the Quran, or join another clip onto your video.",
-  },
-  {
-    target: "studio-tab-look",
-    title: "Style your video",
-    body: "Choose vertical or wide format, text size, translation, and a photo or video background.",
-  },
-  {
-    target: "studio-fades",
-    title: "Soft start and end fades",
-    body: "Pick Gentle, Smooth, or Slow fades and choose whether they happen before the voice, balanced, or over the voice.",
-  },
-  {
-    target: "studio-export",
-    title: "Save your video",
-    body: "When everything looks and sounds right, click Export video to download an MP4 ready to post. Click Guide anytime to replay this tour.",
-  },
-];
 
 /** The ayah's text, cut to words `from..to` when the segment is trimmed there. */
 function ayahText(ayah: Ayah | undefined, from: number | null | undefined, to: number | null | undefined): string {
@@ -108,6 +72,8 @@ export function StudioView() {
   const [exportOpen, setExportOpen] = useState(false);
   const [exportInput, setExportInput] = useState<ExportInput | null>(null);
   const [tourOpen, setTourOpen] = useState(false);
+  const [guide, setGuide] = useState(STUDIO_TOUR);
+  const [guidesOpen, setGuidesOpen] = useState(false);
 
   const hasProject = segments.length > 0 || surahNumber !== null;
   const isCustom = Object.values(sources).some((s) => s.kind === "custom");
@@ -120,7 +86,7 @@ export function StudioView() {
   }, [segments.length]);
 
   const handleTourStep = useCallback((target: string) => {
-    if (target === "studio-tab-look") setInspectorTab("style");
+    if (["studio-tab-look", "studio-text", "studio-translation"].includes(target)) setInspectorTab("style");
     else if (target === "studio-tab-sound" || target === "studio-fades") setInspectorTab("audio");
     else if (target === "studio-tab-clips") setInspectorTab("clips");
   }, []);
@@ -448,7 +414,7 @@ export function StudioView() {
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
-          <HelpTourButton onClick={() => setTourOpen(true)} />
+          <HelpTourButton onClick={() => setGuidesOpen(true)} label="Guides" />
           <div data-tour="studio-export">
             <Button
               variant="primary"
@@ -536,8 +502,30 @@ export function StudioView() {
 
       <ExportModal open={exportOpen} onClose={() => setExportOpen(false)} input={exportInput} title={title || headingText} />
 
+      <Modal open={guidesOpen} onClose={() => setGuidesOpen(false)} title="Guides">
+        <ul className="space-y-1 p-3">
+          {STUDIO_GUIDES.map((option) => (
+            <li key={option.id}>
+              <button
+                type="button"
+                onClick={() => {
+                  setGuidesOpen(false);
+                  setGuide(option);
+                  setTourOpen(true);
+                }}
+                className="w-full rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-white/[0.06]"
+              >
+                <span className="block text-sm font-medium text-fg">{option.label}</span>
+                <span className="block text-xs text-muted">{option.summary}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </Modal>
+
       <GuidedTour
-        steps={STUDIO_TOUR_STEPS}
+        key={guide.id}
+        steps={guide.steps}
         open={tourOpen}
         onClose={() => setTourOpen(false)}
         onEnterStep={handleTourStep}

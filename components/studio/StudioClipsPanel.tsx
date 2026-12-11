@@ -230,9 +230,9 @@ export function StudioClipsPanel({ primarySource }: { primarySource: StudioSourc
                       {surah?.nameSimple ?? `Surah ${item.clip.surah}`}{" "}
                       {fromAyah === toAyah ? fromAyah : `${fromAyah} to ${toAyah}`}
                     </span>
-                    <span className="shrink-0 text-[11px] tabular-nums text-muted">{durSec}s</span>
+                    <span className="shrink-0 text-xs tabular-nums text-muted">{durSec}s</span>
                   </div>
-                  <div className="text-[11px] tabular-nums text-faint">
+                  <div className="text-xs tabular-nums text-faint">
                     {formatTimestamp(item.clip.startMs)} to {formatTimestamp(item.clip.endMs)}
                   </div>
                   <div className="flex items-center gap-1.5">
@@ -286,7 +286,7 @@ export function StudioClipsPanel({ primarySource }: { primarySource: StudioSourc
             ))}
           </select>
           <div className="grid grid-cols-2 gap-2">
-            <label className="space-y-1 text-[11px] text-muted">
+            <label className="space-y-1 text-xs text-muted">
               From ayah
               <input
                 type="number"
@@ -301,7 +301,7 @@ export function StudioClipsPanel({ primarySource }: { primarySource: StudioSourc
                 className="w-full rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 text-xs text-fg outline-none"
               />
             </label>
-            <label className="space-y-1 text-[11px] text-muted">
+            <label className="space-y-1 text-xs text-muted">
               To ayah
               <input
                 type="number"
@@ -329,7 +329,7 @@ export function StudioClipsPanel({ primarySource }: { primarySource: StudioSourc
 
         <div className="space-y-2 rounded-xl border border-border bg-surface p-3">
           <div className="text-xs font-medium text-fg">Upload and append audio or video</div>
-          <p className="text-[11px] text-muted">
+          <p className="text-xs text-muted">
             Detects ayahs automatically and joins them onto the end of your timeline.
           </p>
           <input
