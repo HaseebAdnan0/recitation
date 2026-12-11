@@ -1,6 +1,8 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ReciterList } from "@/components/recordings/ReciterList";
+import { PageSpinner } from "@/components/ui/Modal";
 
 export const metadata: Metadata = {
   title: "Reciters",
@@ -20,7 +22,9 @@ export default function RecitersPage() {
         </p>
       </header>
       <div className="mt-8">
-        <ReciterList />
+        <Suspense fallback={<PageSpinner />}>
+          <ReciterList />
+        </Suspense>
       </div>
     </main>
   );

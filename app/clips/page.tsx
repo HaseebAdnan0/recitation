@@ -1,7 +1,9 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { BRAND_NAME } from "@/lib/brand";
 import { SignInGate } from "@/components/auth/SignInGate";
 import { ClipFinder } from "@/components/clips/ClipFinder";
+import { PageSpinner } from "@/components/ui/Modal";
 
 export const metadata: Metadata = {
   title: "Clip finder",
@@ -22,7 +24,9 @@ export default function ClipsPage() {
       </header>
       <div className="mt-8">
         <SignInGate title="Sign in to find clips" body="It's free, and your clips save to your account as you edit them.">
-          <ClipFinder />
+          <Suspense fallback={<PageSpinner />}>
+            <ClipFinder />
+          </Suspense>
         </SignInGate>
       </div>
     </main>

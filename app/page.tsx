@@ -1,7 +1,9 @@
+import { Suspense } from "react";
 import { AboutSite } from "@/components/library/AboutSite";
 import { Hero } from "@/components/library/Hero";
 import { ImportRecitationCard } from "@/components/import/ImportRecitationCard";
 import { RecordingsBrowser } from "@/components/recordings/RecordingsBrowser";
+import { PageSpinner } from "@/components/ui/Modal";
 
 export default function Home() {
   return (
@@ -20,7 +22,9 @@ export default function Home() {
             recordings.
           </p>
           <div className="mt-6">
-            <RecordingsBrowser />
+            <Suspense fallback={<PageSpinner />}>
+              <RecordingsBrowser />
+            </Suspense>
           </div>
         </section>
       </div>

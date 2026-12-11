@@ -40,6 +40,7 @@ export function ClipCard({
   onPlay,
   onSeek,
   onOpen,
+  share,
 }: {
   rank: number;
   clip: Clip;
@@ -57,6 +58,8 @@ export function ClipCard({
   onPlay: () => void;
   onSeek: (positionMs: number) => void;
   onOpen: () => void;
+  /** A button that shares this clip. */
+  share?: React.ReactNode;
 }) {
   const softEdges = [clip.start, clip.end].filter((v) => v.severity === "soft");
   const durationMs = clip.endMs - clip.startMs;
@@ -158,6 +161,7 @@ export function ClipCard({
             {selected ? "Selected to combine" : "Select to combine"}
           </Button>
         )}
+        {share}
       </div>
     </article>
   );

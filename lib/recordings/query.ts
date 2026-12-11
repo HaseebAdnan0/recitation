@@ -88,9 +88,10 @@ function countOptions(recordings: Recording[], filter: RecordingFilter): Recordi
   return [...counts].map(([value, count]) => ({ value, count }));
 }
 
-export function queryRecordings(all: Recording[], { filters, search, sort, page, likes }: RecordingQuery): Omit<RecordingListResponse, "likes"> {
+export function queryRecordings(all: Recording[], { id, filters, search, sort, page, likes }: RecordingQuery): Omit<RecordingListResponse, "likes"> {
   const words = searchKey(search ?? "").split(" ").filter(Boolean);
-  const searched = words.length > 0 ? all.filter((r) => matchesSearch(r, words)) : all;
+  const known = id ? all.filter((r) => r.id === id) : all;
+  const searched = words.length > 0 ? known.filter((r) => matchesSearch(r, words)) : known;
 
   const matches = searched.filter((r) => matchesFilters(r, filters));
   // A complete Quran is already in surah order.

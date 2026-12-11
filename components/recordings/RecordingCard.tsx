@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { LikeButton } from "@/components/recordings/LikeButton";
 import { Button } from "@/components/ui/Button";
+import { ShareLink } from "@/components/ui/ShareLink";
 import { Spinner } from "@/components/ui/Modal";
 import { recordingHeading, recordingOccasion, sourceTitle } from "@/lib/recordings/labels";
 import { studioLimit } from "@/lib/recordings/open-in-studio";
@@ -95,6 +96,7 @@ export function RecordingCard({
           >
             Source
           </a>
+          <ShareLink title={heading} path={() => `/?${new URLSearchParams({ recording: recording.id })}#library`} />
           {like && <LikeButton like={like} name={heading} onToggle={onToggleLike} />}
         </div>
       </div>

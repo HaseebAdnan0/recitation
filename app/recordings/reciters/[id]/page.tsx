@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -5,6 +6,7 @@ import { ReciterHeader } from "@/components/recordings/ReciterHeader";
 import { RecordingsBrowser } from "@/components/recordings/RecordingsBrowser";
 import { isReciter } from "@/lib/recordings/reciters";
 import { RECORDING_RECITERS } from "@/lib/recordings/types";
+import { PageSpinner } from "@/components/ui/Modal";
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -27,7 +29,9 @@ export default async function ReciterPage({ params }: Props) {
       </Link>
       <ReciterHeader id={id} />
       <div className="mt-8">
-        <RecordingsBrowser key={id} reciter={id} />
+        <Suspense fallback={<PageSpinner />}>
+          <RecordingsBrowser key={id} reciter={id} />
+        </Suspense>
       </div>
     </main>
   );

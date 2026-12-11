@@ -17,6 +17,7 @@ export async function GET(req: NextRequest) {
 
   const likes = await loadLikes();
   const list = queryRecordings(CATALOG, {
+    id: params.get("recording") || undefined,
     filters,
     search: params.get("search") || undefined,
     sort: params.get("sort") === "popular" ? "popular" : "newest",

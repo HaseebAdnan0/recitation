@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useUrlParams } from "@/hooks/useUrlParams";
 import { useStudio } from "@/lib/store";
 import { getSurah } from "@/lib/quran/api";
 import { cn, formatDuration, range } from "@/lib/utils";
@@ -9,6 +10,8 @@ import { useSession } from "@/components/auth/SessionProvider";
 import { SignInDialog } from "@/components/auth/SignInDialog";
 import { ReportDialog } from "@/components/community/ReportDialog";
 import { Button } from "@/components/ui/Button";
+import { Dropdown } from "@/components/ui/Dropdown";
+import { ShareLink } from "@/components/ui/ShareLink";
 import { Spinner } from "@/components/ui/Modal";
 import type {
   CommunityRecitation,
@@ -16,14 +19,22 @@ import type {
   CommunitySort,
 } from "@/lib/community/types";
 
+async function fetchOne(id: string): Promise<{ results: CommunityRecitation[]; hasMore: boolean; disabled?: boolean }> {
+  const res = await fetch(`/api/recitations/${encodeURIComponent(id)}`, { cache: "no-store" });
+  const { recitation } = (await res.json()) as { recitation?: CommunityRecitationDetail };
+  return { results: recitation ? [recitation] : [], hasMore: false };
+}
+
 export function CommunityBrowser() {
   const router = useRouter();
   const { user } = useSession();
   const canModerate = user?.role === "admin";
   const setCustomProject = useStudio((s) => s.setCustomProject);
 
-  const [sort, setSort] = useState<CommunitySort>("top");
-  const [reciter, setReciter] = useState<string>("");
+  const [params, setParams] = useUrlParams();
+  const sort: CommunitySort = params.get("sort") === "new" ? "new" : "top";
+  const reciter = params.get("reciter") ?? "";
+  const recitationId = params.get("recitation");
   const [reciters, setReciters] = useState<string[]>([]);
 
   const [items, setItems] = useState<CommunityRecitation[]>([]);
@@ -54,14 +65,11 @@ export function CommunityBrowser() {
       if (reciter) qs.set("reciter", reciter);
 
       try {
-        const res = await fetch(`/api/recitations?${qs.toString()}`, {
-          cache: "no-store",
-        });
-        const data = (await res.json()) as {
+        const data = recitationId ? await fetchOne(recitationId) : ((await (await fetch(`/api/recitations?${qs.toString()}`, { cache: "no-store" })).json()) as {
           results: CommunityRecitation[];
           hasMore: boolean;
           disabled?: boolean;
-        };
+        });
         if (token !== reqRef.current) return;
         setDisabled(Boolean(data.disabled));
         setHasMore(data.hasMore);
@@ -77,7 +85,7 @@ export function CommunityBrowser() {
         }
       }
     },
-    [sort, reciter],
+    [sort, reciter, recitationId],
   );
 
   // Reload when sort or reciter changes.
@@ -216,7 +224,7 @@ export function CommunityBrowser() {
             <button
               key={s}
               type="button"
-              onClick={() => setSort(s)}
+              onClick={() => setParams({ sort: s === "top" ? null : s, recitation: null })}
               className={cn(
                 "rounded-lg px-3 py-1.5 text-xs font-medium capitalize transition-colors",
                 sort === s ? "bg-white/15 text-fg" : "text-muted hover:text-fg",
@@ -227,18 +235,25 @@ export function CommunityBrowser() {
           ))}
         </div>
 
-        <select
-          value={reciter}
-          onChange={(e) => setReciter(e.target.value)}
-          className="h-9 rounded-xl border border-border bg-surface px-3 text-sm text-fg outline-none transition-colors focus:border-border-strong"
-        >
-          <option value="">All reciters</option>
-          {reciters.map((r) => (
-            <option key={r} value={r}>
-              {r}
-            </option>
-          ))}
-        </select>
+        <div className="flex flex-wrap items-center gap-2">
+          {recitationId && (
+            <Button size="sm" variant="secondary" onClick={() => setParams({ recitation: null })}>
+              Show all recitations
+            </Button>
+          )}
+          <ShareLink path={() => window.location.pathname + window.location.search} />
+          <Dropdown
+            label="Reciter"
+            align="right"
+            className="w-44"
+            options={[
+              { value: "", label: "All reciters" },
+              ...[...new Set([...reciters, ...(reciter ? [reciter] : [])])].map((name) => ({ value: name, label: name })),
+            ]}
+            value={reciter}
+            onChange={(next) => setParams({ reciter: next, recitation: null })}
+          />
+        </div>
       </div>
 
       {/* Shared, hidden audio element for previews. */}
@@ -385,6 +400,7 @@ function RecitationCard({
           {opening ? <Spinner className="h-4 w-4" /> : "Open in Studio"}
         </Button>
         <div className="flex items-center gap-1">
+          <ShareLink title={item.title} path={() => `/community?recitation=${item.id}`} />
           {canReport && (
             <Button size="sm" variant="ghost" onClick={onReport}>
               Report

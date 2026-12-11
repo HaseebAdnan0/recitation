@@ -1,5 +1,7 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { CommunityBrowser } from "@/components/community/CommunityBrowser";
+import { PageSpinner } from "@/components/ui/Modal";
 
 export const metadata: Metadata = {
   title: "Community recitations",
@@ -18,7 +20,9 @@ export default function CommunityPage() {
         </p>
       </header>
       <div className="mt-8">
-        <CommunityBrowser />
+        <Suspense fallback={<PageSpinner />}>
+          <CommunityBrowser />
+        </Suspense>
       </div>
     </main>
   );

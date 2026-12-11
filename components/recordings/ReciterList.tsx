@@ -1,16 +1,18 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import { SignInDialog } from "@/components/auth/SignInDialog";
 import { LikeButton } from "@/components/recordings/LikeButton";
+import { ShareLink } from "@/components/ui/ShareLink";
 import { Spinner } from "@/components/ui/Modal";
+import { useUrlParams } from "@/hooks/useUrlParams";
 import { useReciters } from "@/hooks/useReciters";
 import { reciterPath, RECORDING_RECITERS } from "@/lib/recordings/types";
 
 export function ReciterList() {
   const { reciters, error, toggleLike, signInOpen, closeSignIn } = useReciters();
-  const [search, setSearch] = useState("");
+  const [params, setParams] = useUrlParams();
+  const search = params.get("search") ?? "";
 
   const wanted = search.trim().toLowerCase();
   const nameOf = (id: string) => RECORDING_RECITERS[id] ?? id;
@@ -18,14 +20,17 @@ export function ReciterList() {
 
   return (
     <div className="space-y-5">
-      <input
-        type="search"
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        placeholder="Find a reciter"
-        aria-label="Find a reciter"
-        className="h-10 w-full max-w-sm rounded-xl border border-border bg-surface px-3 text-sm text-fg outline-none transition-colors focus:border-border-strong"
-      />
+      <div className="flex items-center gap-3">
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setParams({ search: e.target.value })}
+          placeholder="Find a reciter"
+          aria-label="Find a reciter"
+          className="h-10 w-full max-w-sm rounded-xl border border-border bg-surface px-3 text-sm text-fg outline-none transition-colors focus:border-border-strong"
+        />
+        <ShareLink path={() => window.location.pathname + window.location.search} />
+      </div>
       {error && (
         <p role="alert" className="text-sm text-red-300">
           {error}

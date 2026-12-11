@@ -167,6 +167,8 @@ export interface RecordingLike {
 }
 
 export interface RecordingQuery {
+  /** Just this recording. */
+  id?: string;
   filters: RecordingFilters;
   search?: string;
   sort?: RecordingSort;

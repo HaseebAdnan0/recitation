@@ -25,6 +25,9 @@ import { clamp, cn, range } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
 import { Eyebrow, Segmented } from "@/components/ui/controls";
 import { Spinner } from "@/components/ui/Modal";
+import { pathWithParams, useUrlParams } from "@/hooks/useUrlParams";
+import { ShareLink } from "@/components/ui/ShareLink";
+import { ShareClipAudio } from "@/components/clips/ShareClipAudio";
 import { ClipCard, type TranslatedAyah } from "@/components/clips/ClipCard";
 import { RangePicker } from "@/components/clips/RangePicker";
 import { ClipLengthPicker, DEFAULT_CLIP_LENGTH } from "@/components/clips/ClipLengthPicker";
@@ -114,6 +117,16 @@ interface ClipSpan {
 
 const clipKey = (clip: ClipSpan) => `${clip.startMs}-${clip.endMs}`;
 
+/** The reciter and ayahs a link asks for. */
+function searchFromParams(params: URLSearchParams) {
+  const surah = getSurah(Number(params.get("surah")));
+  const reciter = getReciters().find(({ id }) => id === Number(params.get("reciter")));
+  if (!surah || !reciter) return null;
+  const from = clamp(Number(params.get("from")) || 1, 1, surah.versesCount);
+  const to = clamp(Number(params.get("to")) || surah.versesCount, from, surah.versesCount);
+  return { reciterId: reciter.id, surah: surah.number, from, to };
+}
+
 /** Upload a long recitation, find its strongest moments, and open them as clips. */
 export function ClipFinder() {
   const router = useRouter();
@@ -122,13 +135,15 @@ export function ClipFinder() {
   const surahs = getSurahs();
   const reciters = getReciters();
 
-  const [source, setSource] = useState<Source>("upload");
-  const [reciterId, setReciterId] = useState(DEFAULT_RECITER_ID);
+  const [params, setParams] = useUrlParams();
+  const [shared] = useState(() => searchFromParams(params));
+  const [source, setSource] = useState<Source>(shared ? "reciter" : "upload");
+  const [reciterId, setReciterId] = useState(shared?.reciterId ?? DEFAULT_RECITER_ID);
   const [file, setFile] = useState<File | null>(null);
   const [fileUrl, setFileUrl] = useState<string | null>(null);
-  const [surahChoice, setSurahChoice] = useState(DETECT_SURAH);
-  const [from, setFrom] = useState(1);
-  const [to, setTo] = useState(1);
+  const [surahChoice, setSurahChoice] = useState(shared?.surah ?? DETECT_SURAH);
+  const [from, setFrom] = useState(shared?.from ?? 1);
+  const [to, setTo] = useState(shared?.to ?? 1);
   const [length, setLength] = useState<ClipLength>(DEFAULT_CLIP_LENGTH);
 
   const [working, setWorking] = useState(false);
@@ -157,6 +172,16 @@ export function ClipFinder() {
       if (fileUrl && !handedOffRef.current) URL.revokeObjectURL(fileUrl);
     };
   }, [fileUrl]);
+
+  // An uploaded file can't be put in a link, so only a reciter's recording is.
+  const isShareable = source === "reciter" && surahChoice !== DETECT_SURAH;
+  useEffect(() => {
+    setParams(
+      isShareable
+        ? { reciter: String(reciterId), surah: String(surahChoice), from: String(from), to: String(to) }
+        : { reciter: null, surah: null, from: null, to: null },
+    );
+  }, [isShareable, reciterId, surahChoice, from, to, setParams]);
 
   const surahWords = useManySurahWords(analysis?.passages.map((p) => p.surah) ?? []);
   const suggestions = useMemo<Clip[]>(() => {
@@ -588,6 +613,7 @@ export function ClipFinder() {
         <div className="flex items-center justify-end gap-3">
           {error && <p className="mr-auto text-sm text-red-300"><MessageText text={error} /></p>}
           {missing && <p className="text-xs text-muted">{missing}</p>}
+          {isShareable && <ShareLink path={() => window.location.pathname + window.location.search} />}
           <div data-tour="clips-find">
             <Button variant="gold" onClick={analyse} disabled={!!missing || working}>
               {working && <Spinner />}
@@ -695,6 +721,17 @@ export function ClipFinder() {
                       onPlay={() => togglePlay(key, clip)}
                       onSeek={(positionMs) => seek(key, clip, positionMs)}
                       onOpen={() => openInStudio(index, clip)}
+                      share={
+                        isShareable ? (
+                          <ShareLink
+                            path={() =>
+                              pathWithParams({ from: String(clip.passage.fromAyah), to: String(clip.passage.toAyah) })
+                            }
+                          />
+                        ) : (
+                          file && <ShareClipAudio file={file} clip={clip} />
+                        )
+                      }
                     />
                   );
                 })}

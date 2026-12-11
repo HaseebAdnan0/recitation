@@ -9,12 +9,15 @@ import { SurahPicker } from "@/components/library/SurahPicker";
 import { RecordingCard } from "@/components/recordings/RecordingCard";
 import { RecordingFilterSidebar } from "@/components/recordings/RecordingFilterSidebar";
 import { Button } from "@/components/ui/Button";
+import { ShareLink } from "@/components/ui/ShareLink";
+import { useUrlParams } from "@/hooks/useUrlParams";
 import { MessageText } from "@/components/ui/MessageText";
 import { Spinner } from "@/components/ui/Modal";
 import { recordingHeading, recordingOccasion } from "@/lib/recordings/labels";
 import { LIKE_ERROR, NO_LIKES, sendLike, toggledLike } from "@/lib/recordings/send-like";
 import { prepareForStudio } from "@/lib/recordings/open-in-studio";
 import {
+  RECORDING_FILTERS,
   RECORDING_RECITERS,
   type Recording,
   type RecordingFilter,
@@ -32,6 +35,12 @@ const SORTS: Array<{ value: RecordingSort; label: string }> = [
 ];
 const SEARCH_DELAY_MS = 300;
 const LOAD_ERROR = "The recordings failed to load. Check your connection and try again.";
+
+/** The search on screen. The home page has more above the library, so its links go to it. */
+function shareSearchPath(): string {
+  const { pathname, search } = window.location;
+  return `${pathname}${search}${pathname === "/" ? "#library" : ""}`;
+}
 
 interface Loaded extends RecordingListResponse {
   /** The query these results answer. */
@@ -52,10 +61,16 @@ export function RecordingsBrowser({ reciter }: { reciter?: string }) {
 
   const { user, signInAvailable } = useSession();
   const [signInOpen, setSignInOpen] = useState(false);
-  const [sort, setSort] = useState<RecordingSort>("newest");
-  const [filters, setFilters] = useState<RecordingFilters>({});
-  const [searchText, setSearchText] = useState("");
-  const [search, setSearch] = useState("");
+  const [params, setParams] = useUrlParams();
+  const sort: RecordingSort = params.get("sort") === "popular" ? "popular" : "newest";
+  const search = params.get("search") ?? "";
+  const recordingId = params.get("recording");
+  const filters: RecordingFilters = {};
+  for (const name of RECORDING_FILTERS) {
+    const value = params.get(name);
+    if (value && !(reciter && name === "reciter")) filters[name] = value;
+  }
+  const [searchText, setSearchText] = useState(search);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -77,11 +92,19 @@ export function RecordingsBrowser({ reciter }: { reciter?: string }) {
   }, []);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setSearch(searchText.trim()), SEARCH_DELAY_MS);
+    const wanted = searchText.trim();
+    if (wanted === search) return;
+    const timer = window.setTimeout(() => setParams({ search: wanted, recording: null }), SEARCH_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [searchText]);
+  }, [searchText, search, setParams]);
 
-  const key = new URLSearchParams({ sort, ...filters, ...(reciter && { reciter }), ...(search && { search }) }).toString();
+  const key = new URLSearchParams({
+    sort,
+    ...filters,
+    ...(reciter && { reciter }),
+    ...(search && { search }),
+    ...(recordingId && { recording: recordingId }),
+  }).toString();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -99,7 +122,7 @@ export function RecordingsBrowser({ reciter }: { reciter?: string }) {
   const ready = loaded?.key === key;
   const surahNumber = filters.surah ? Number(filters.surah) : undefined;
   // Choosing a reciter, year or type is looking for a recording, not a surah.
-  const showSurahs = !reciter && Object.keys(filters).every((name) => name === "surah");
+  const showSurahs = !reciter && !recordingId && Object.keys(filters).every((name) => name === "surah");
   const activeFilters = Object.keys(filters).length;
 
   async function loadMore() {
@@ -123,17 +146,12 @@ export function RecordingsBrowser({ reciter }: { reciter?: string }) {
 
   function chooseFilter(name: RecordingFilter, value: string) {
     setError(null);
-    setFilters((prev) => {
-      const next = { ...prev };
-      if (value) next[name] = value;
-      else delete next[name];
-      return next;
-    });
+    setParams({ [name]: value, recording: null });
   }
 
   function clearFilters() {
     setError(null);
-    setFilters({});
+    setParams(Object.fromEntries(RECORDING_FILTERS.map((name) => [name, null])));
   }
 
   function showLike(id: string, like: RecordingLike) {
@@ -205,7 +223,7 @@ export function RecordingsBrowser({ reciter }: { reciter?: string }) {
       <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:gap-8">
         <aside
           data-tour="recordings-filters"
-          className="space-y-4 rounded-2xl border border-border bg-surface p-4 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-11rem)] lg:w-72 lg:shrink-0 lg:overflow-y-auto"
+          className="space-y-4 rounded-2xl border border-border bg-surface p-4 lg:sticky lg:top-20 lg:z-10 lg:w-72 lg:shrink-0"
         >
           <input
             type="search"
@@ -274,28 +292,36 @@ export function RecordingsBrowser({ reciter }: { reciter?: string }) {
                     ? "No recordings match. Try fewer filters."
                     : `${loaded.total.toLocaleString("en")} ${loaded.total === 1 ? "recording" : "recordings"}`}
                 </p>
-                {loaded.likes && (
-                  <div
-                    role="group"
-                    aria-label="Sort"
-                    className="flex items-center gap-1 rounded-xl border border-border bg-surface p-1"
-                  >
-                    {SORTS.map(({ value, label }) => (
-                      <button
-                        key={value}
-                        type="button"
-                        aria-pressed={sort === value}
-                        onClick={() => setSort(value)}
-                        className={cn(
-                          "rounded-lg px-3 py-1.5 text-xs font-medium transition-colors",
-                          sort === value ? "bg-white/15 text-fg" : "text-muted hover:text-fg",
-                        )}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  {recordingId && (
+                    <Button size="sm" variant="secondary" onClick={() => setParams({ recording: null })}>
+                      Show all recordings
+                    </Button>
+                  )}
+                  <ShareLink path={shareSearchPath} />
+                  {loaded.likes && (
+                    <div
+                      role="group"
+                      aria-label="Sort"
+                      className="flex items-center gap-1 rounded-xl border border-border bg-surface p-1"
+                    >
+                      {SORTS.map(({ value, label }) => (
+                        <button
+                          key={value}
+                          type="button"
+                          aria-pressed={sort === value}
+                          onClick={() => setParams({ sort: value === "newest" ? null : value })}
+                          className={cn(
+                            "rounded-lg px-3 py-1.5 text-xs font-medium transition-colors",
+                            sort === value ? "bg-white/15 text-fg" : "text-muted hover:text-fg",
+                          )}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
               <ul data-tour="recordings-list" className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-4">
                 {loaded.results.map((recording) => (
