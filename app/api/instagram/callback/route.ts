@@ -3,6 +3,7 @@ import { INSTAGRAM_CHANNEL, type InstagramResult } from "@/lib/publish/channel";
 import {
   accountCookie,
   connectAccount,
+  connectedAccount,
   cookieOptions,
   isInstagramConfigured,
   redirectUri,
@@ -40,7 +41,8 @@ export async function GET(req: NextRequest) {
   if (!isInstagramConfigured() || !code || !expected || state !== expected) return popupResponse("failed");
 
   try {
-    const account = await connectAccount(code, redirectUri(req));
+    const previous = await connectedAccount();
+    const account = await connectAccount(code, redirectUri(req), previous?.id);
     const res = popupResponse("connected");
     res.cookies.set(...accountCookie(account));
     return res;
