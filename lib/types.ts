@@ -235,6 +235,8 @@ export interface StudioConfig {
   showTranslation: boolean;
   /** Color the word being said. */
   highlightWords: boolean;
+  /** Hex color of the word being said. */
+  highlightColor: string;
   /** Show the surah and ayah number in the footer. */
   showReference: boolean;
   translationId: number;

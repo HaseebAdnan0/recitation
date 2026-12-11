@@ -9,8 +9,12 @@ export const TRANSLATION_FAMILY: Record<TranslationFont, string> = {
   cinzel: '"Cinzel", serif',
 };
 
-/** The gold of the site. */
-const HIGHLIGHT_COLOR = "#e0b063";
+/** The gold and black of the site. */
+const BRAND_GOLD = "#cf9f52";
+const BRAND_DARK = "#07090b";
+const BRAND_OPACITY = 0.9;
+const LOGO_PX = 46;
+const LOGO_GAP_PX = 12;
 const FOOTER_PX = 26;
 const FOOTER_OPACITY = 0.75;
 const FOOTER_SHADOW = { shadowOpacity: 0.55, shadowBlur: 10 };
@@ -107,7 +111,14 @@ function setDirection(ctx: Canvas2DContext, direction: "rtl" | "ltr") {
 }
 
 /** Draw a centered line of Arabic with one of its words, if any, in the highlight color. */
-function drawArabicLine(ctx: Canvas2DContext, words: string[], highlighted: number, centerX: number, y: number, color: string, spread: number) {
+function drawArabicLine(
+  ctx: Canvas2DContext,
+  words: string[],
+  highlighted: number,
+  centerX: number,
+  y: number,
+  { textColor: color, highlightColor, shadowSpread: spread }: StudioConfig,
+) {
   // A canvas shadow has no spread, so an outline in the shadow's color widens it.
   if (spread > 0) ctx.strokeText(words.join(" "), centerX, y);
   ctx.fillStyle = color;
@@ -119,7 +130,7 @@ function drawArabicLine(ctx: Canvas2DContext, words: string[], highlighted: numb
   ctx.textAlign = "right";
   words.forEach((word, i) => {
     const before = i > 0 ? ctx.measureText(`${words.slice(0, i).join(" ")} `).width : 0;
-    ctx.fillStyle = i === highlighted ? HIGHLIGHT_COLOR : color;
+    ctx.fillStyle = i === highlighted ? highlightColor : color;
     ctx.fillText(word, rightX - before, y);
   });
   ctx.textAlign = "center";
@@ -135,17 +146,81 @@ function setShadow(
   ctx.shadowOffsetY = SHADOW_OFFSET_PX * scale;
 }
 
-/** Where the footer sits, as a share of the height. Apps cover the bottom of a tall video with buttons. */
-function footerY(cw: number, ch: number): number {
-  return ch / cw > TALL_RATIO ? ch * 0.84 : ch * 0.95;
+interface Corner {
+  /** Share of the width left empty on the right. */
+  right: number;
+  /** Share of the height above the logo's middle. */
+  top: number;
 }
 
-function drawFooter(ctx: Canvas2DContext, cw: number, ch: number, scale: number, reference: string | undefined) {
+/** Reels, TikTok and Shorts put buttons over the top of a tall video, and down the lower right. */
+const BRAND_CORNER_TALL: Corner = { right: 0.06, top: 0.155 };
+const BRAND_CORNER: Corner = { right: 0.04, top: 0.065 };
+const FOOTER_TOP_TALL = 0.84;
+const FOOTER_TOP = 0.95;
+
+const isTall = (cw: number, ch: number) => ch / cw > TALL_RATIO;
+
+/** The logo mark of components/layout/Logo.tsx, centered on a point. */
+function drawLogoMark(ctx: Canvas2DContext, centerX: number, centerY: number, size: number) {
+  const unit = size / 52;
+  const circle = (x: number, y: number, radius: number) => {
+    ctx.moveTo(centerX + (x + radius) * unit, centerY + y * unit);
+    ctx.arc(centerX + x * unit, centerY + y * unit, radius * unit, 0, Math.PI * 2);
+  };
+  ctx.fillStyle = BRAND_GOLD;
+  ctx.beginPath();
+  circle(0, 0, 20);
+  for (let petal = 0; petal < 8; petal++) {
+    const angle = (petal * Math.PI) / 4;
+    circle(18 * Math.cos(angle), 18 * Math.sin(angle), 8);
+  }
+  ctx.fill();
+
+  ctx.shadowColor = "transparent";
+  ctx.strokeStyle = BRAND_DARK;
+  ctx.fillStyle = BRAND_DARK;
+  ctx.lineWidth = 1.75 * unit;
+  ctx.beginPath();
+  circle(0, 0, 18);
+  ctx.stroke();
+  ctx.lineWidth = 2 * unit;
+  ctx.beginPath();
+  ctx.moveTo(centerX - 5 * unit, centerY - 9.5 * unit);
+  ctx.lineTo(centerX + 11 * unit, centerY);
+  ctx.lineTo(centerX - 5 * unit, centerY + 9.5 * unit);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+}
+
+/** The logo and site address, in the top right corner. */
+function drawBrand(ctx: Canvas2DContext, cw: number, ch: number, scale: number) {
+  const { right, top } = isTall(cw, ch) ? BRAND_CORNER_TALL : BRAND_CORNER;
+  const rightX = cw * (1 - right);
+  const centerY = ch * top;
+  ctx.globalAlpha = BRAND_OPACITY;
+  setShadow(ctx, scale, FOOTER_SHADOW);
+  ctx.font = `600 ${FOOTER_PX * scale}px ${TRANSLATION_FAMILY.sans}`;
+  ctx.fillStyle = "#ffffff";
+  setDirection(ctx, "ltr");
+  ctx.textAlign = "right";
+  ctx.textBaseline = "middle";
+  ctx.fillText(BRAND_SITE, rightX, centerY);
+  const textWidth = ctx.measureText(BRAND_SITE).width;
+  drawLogoMark(ctx, rightX - textWidth - (LOGO_GAP_PX + LOGO_PX / 2) * scale, centerY, LOGO_PX * scale);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+  ctx.globalAlpha = 1;
+}
+
+function drawFooter(ctx: Canvas2DContext, cw: number, ch: number, scale: number, reference: string) {
   ctx.globalAlpha = FOOTER_OPACITY;
+  setShadow(ctx, scale, FOOTER_SHADOW);
   ctx.fillStyle = "#ffffff";
   ctx.font = `600 ${FOOTER_PX * scale}px ${TRANSLATION_FAMILY.sans}`;
   setDirection(ctx, "ltr");
-  ctx.fillText([reference, BRAND_SITE].filter(Boolean).join("   |   "), cw / 2, footerY(cw, ch));
+  ctx.fillText(reference, cw / 2, ch * (isTall(cw, ch) ? FOOTER_TOP_TALL : FOOTER_TOP));
   ctx.globalAlpha = 1;
 }
 
@@ -228,7 +303,7 @@ export function drawTextLayer(ctx: Canvas2DContext, cw: number, ch: number, { co
   let firstOfLine = 0;
   for (const line of arabicLines) {
     const highlighted = state.word === null ? -1 : state.word - firstOfLine;
-    drawArabicLine(ctx, line, highlighted, cw / 2, y + arabicPx, config.textColor, config.shadowSpread);
+    drawArabicLine(ctx, line, highlighted, cw / 2, y + arabicPx, config);
     firstOfLine += line.length;
     y += arabicLH;
   }
@@ -243,8 +318,8 @@ export function drawTextLayer(ctx: Canvas2DContext, cw: number, ch: number, { co
     y += translationLH;
   }
 
-  setShadow(ctx, scale, FOOTER_SHADOW);
-  drawFooter(ctx, cw, ch, scale, config.showReference ? content?.reference : undefined);
+  if (config.showReference && content?.reference) drawFooter(ctx, cw, ch, scale, content.reference);
+  drawBrand(ctx, cw, ch, scale);
 
   ctx.shadowColor = "transparent";
   ctx.shadowBlur = 0;

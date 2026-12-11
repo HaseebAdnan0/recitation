@@ -135,11 +135,19 @@ export function ControlPanel({
             )}
           </div>
 
-          <Toggle
-            label="Highlight each word"
-            checked={config.highlightWords}
-            onChange={(v) => updateConfig({ highlightWords: v })}
-          />
+          <div className="flex items-center gap-3">
+            <Eyebrow className="flex-1">Highlight each word</Eyebrow>
+            {config.highlightWords && (
+              <input
+                type="color"
+                aria-label="Highlight color"
+                value={config.highlightColor}
+                onChange={(e) => updateConfig({ highlightColor: e.target.value })}
+                className="h-7 w-9 cursor-pointer rounded-lg border border-border bg-transparent"
+              />
+            )}
+            <Toggle checked={config.highlightWords} onChange={(v) => updateConfig({ highlightWords: v })} />
+          </div>
           <Toggle
             label="Surah and ayah number"
             checked={config.showReference}

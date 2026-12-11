@@ -39,6 +39,7 @@ export const DEFAULT_CONFIG: StudioConfig = {
   showArabic: true,
   showTranslation: true,
   highlightWords: true,
+  highlightColor: "#e0b063",
   showReference: true,
   translationId: DEFAULT_TRANSLATION_ID,
   translationSize: 32,
