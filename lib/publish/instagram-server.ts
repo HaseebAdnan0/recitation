@@ -99,12 +99,12 @@ export class InstagramError extends Error {
   }
 }
 
-async function readJson<T>(res: Response): Promise<T> {
+async function readJson<T>(res: Response, step: string): Promise<T> {
   const data = await res.json().catch(() => null);
   if (!res.ok || !data) {
     const reason = data?.error?.error_user_msg ?? data?.error?.message ?? data?.error_message;
     const { code, error_subcode: subcode, is_transient: isTransient, fbtrace_id: trace } = data?.error ?? {};
-    console.error("instagram request failed:", { status: res.status, code, subcode, trace, reason });
+    console.error("instagram request failed:", { step, status: res.status, code, subcode, trace, reason });
     const label = [code, subcode].filter(Boolean).join("/");
     throw new InstagramError(
       `${reason ?? `Instagram answered with status ${res.status}.`}${label ? ` (Instagram error ${label})` : ""}`,
@@ -114,12 +114,12 @@ async function readJson<T>(res: Response): Promise<T> {
   return data as T;
 }
 
-async function graphGet<T>(url: string, params: Record<string, string>): Promise<T> {
+async function graphGet<T>(url: string, params: Record<string, string>, step: string): Promise<T> {
   const res = await fetch(`${url}?${new URLSearchParams(params)}`, {
     cache: "no-store",
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
-  return readJson<T>(res);
+  return readJson<T>(res, step);
 }
 
 async function graphPost<T>(account: InstagramAccount, path: string, body: Record<string, string>): Promise<T> {
@@ -129,7 +129,7 @@ async function graphPost<T>(account: InstagramAccount, path: string, body: Recor
     body: new URLSearchParams(body),
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
-  return readJson<T>(res);
+  return readJson<T>(res, path.slice(path.lastIndexOf("/") + 1));
 }
 
 /** Trade the sign-in code for an access token and look up the shared account. */
@@ -139,10 +139,11 @@ export async function connectAccount(code: string, redirect: string): Promise<In
     client_secret: appSecret(),
     redirect_uri: redirect,
     code,
-  });
+  }, "access_token");
   const accounts = await graphGet<{ data: { id: string; username: string }[] }>(
     `${GRAPH}/me/assigned_instagram_accounts`,
     { fields: "id,username", access_token: grant.access_token },
+    "assigned_instagram_accounts",
   );
   const account = accounts.data[0];
   if (!account) throw new InstagramError("No Instagram account was shared.");
@@ -178,10 +179,7 @@ export async function reelStatus(
   account: InstagramAccount,
   containerId: string,
 ): Promise<{ status_code: ReelStatus; status?: string }> {
-  return graphGet(`${GRAPH}/${containerId}`, {
-    fields: "status_code,status",
-    access_token: account.token,
-  });
+  return graphGet(`${GRAPH}/${containerId}`, { fields: "status_code,status", access_token: account.token }, "status");
 }
 
 /** Publish a processed reel. Returns the link to the post when Instagram gives one. */
@@ -190,10 +188,11 @@ export async function publishReel(account: InstagramAccount, containerId: string
     creation_id: containerId,
   });
   try {
-    const post = await graphGet<{ permalink?: string }>(`${GRAPH}/${id}`, {
-      fields: "permalink",
-      access_token: account.token,
-    });
+    const post = await graphGet<{ permalink?: string }>(
+      `${GRAPH}/${id}`,
+      { fields: "permalink", access_token: account.token },
+      "permalink",
+    );
     return post.permalink ?? null;
   } catch {
     return null;

@@ -2,6 +2,7 @@
 
 import { Button, buttonClass } from "@/components/ui/Button";
 import { Spinner } from "@/components/ui/Modal";
+import { cn } from "@/lib/utils";
 
 export const FIELD_CLASS =
   "w-full rounded-xl border border-border bg-surface px-3 py-2.5 text-sm text-fg outline-none transition-colors placeholder:text-faint focus:border-border-strong disabled:opacity-60";
@@ -34,7 +35,10 @@ export function UploadProgress({ label, progress }: { label: string; progress: n
       </div>
       <div className="h-2 overflow-hidden rounded-full bg-white/10">
         <div
-          className="h-full rounded-full bg-emerald transition-[width] duration-200"
+          className={cn(
+            "h-full rounded-full bg-emerald transition-[width] duration-200",
+            progress === null && "animate-pulse opacity-60",
+          )}
           style={{ width: `${(progress ?? 1) * 100}%` }}
         />
       </div>
