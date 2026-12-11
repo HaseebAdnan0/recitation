@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { ContactSection, LEGAL_LINK_CLASS, LegalLink, LegalPage, LegalSection } from "@/components/legal/LegalPage";
-import { BRAND_NAME, CONTACT_EMAIL } from "@/lib/brand";
+import { BRAND_NAME, BRAND_OPERATOR, CONTACT_EMAIL } from "@/lib/brand";
 
 export const metadata: Metadata = {
   title: "Privacy policy",
@@ -12,7 +12,8 @@ export default function PrivacyPage() {
     <LegalPage title={`${BRAND_NAME} privacy policy`}>
       <LegalSection title="Introduction">
         <p>
-          This privacy policy describes how AyahTV (&quot;AyahTV&quot;, &quot;we&quot;, &quot;us&quot; or
+          This privacy policy describes how AyahTV, operated by {BRAND_OPERATOR} (&quot;AyahTV&quot;, &quot;we&quot;,
+          &quot;us&quot; or
           &quot;our&quot;) collects, uses, stores, shares and deletes personal information when you visit ayahtv.com,
           make or download a video, create an account, publish a recitation, upload a video to YouTube, post a reel to
           Instagram, or contact us (together, the &quot;Services&quot;). In this policy, &quot;you&quot; and
