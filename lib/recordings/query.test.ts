@@ -1,0 +1,70 @@
+import { describe, expect, it } from "vitest";
+import { PAGE_SIZE, queryRecordings, searchKey } from "@/lib/recordings/query";
+import type { Recording, RecordingQuery } from "@/lib/recordings/types";
+
+function recording(patch: Partial<Recording>): Recording {
+  return {
+    id: "taraweeh/1",
+    reciter: "yasser-al-dosari",
+    kind: "highlight",
+    title: "تلاوة",
+    surahs: [],
+    verses: null,
+    year: null,
+    month: null,
+    day: null,
+    night: null,
+    prayer: null,
+    feels: [],
+    set: null,
+    audioUrl: "https://media.altilawat.com/1.mp3",
+    bytes: null,
+    pageUrl: "https://yaldosry.com/taraweeh/1",
+    ...patch,
+  };
+}
+
+const ids = (all: Recording[], patch: Partial<RecordingQuery> = {}) =>
+  queryRecordings(all, { tab: "highlights", page: 1, ...patch }).results.map((r) => r.id);
+
+describe("searchKey", () => {
+  it("ignores diacritics and alef forms", () => {
+    expect(searchKey("{ إِنَّ الْحَسَنَاتِ }")).toBe("ان الحسنات");
+  });
+});
+
+describe("queryRecordings", () => {
+  it("keeps each tab to its own kinds", () => {
+    const all = [recording({ id: "a" }), recording({ id: "b", kind: "prayer" })];
+    expect(ids(all)).toEqual(["a"]);
+    expect(ids(all, { tab: "prayers" })).toEqual(["b"]);
+  });
+
+  it("filters by reciter", () => {
+    const all = [recording({ id: "a" }), recording({ id: "b", reciter: "someone-else" })];
+    expect(ids(all, { reciter: "someone-else" })).toEqual(["b"]);
+  });
+
+  it("finds a surah among several and by English name", () => {
+    const all = [recording({ id: "a", surahs: [95, 113] }), recording({ id: "b", surahs: [3] })];
+    expect(ids(all, { surah: 113 })).toEqual(["a"]);
+    expect(ids(all, { search: "imran" })).toEqual(["b"]);
+  });
+
+  it("puts the newest year first and the nights of a year in order", () => {
+    const all = [
+      recording({ id: "old", year: 1430, night: 1 }),
+      recording({ id: "n9", year: 1442, night: 9 }),
+      recording({ id: "none", year: 1442 }),
+      recording({ id: "n2", year: 1442, night: 2 }),
+    ];
+    expect(ids(all)).toEqual(["n2", "n9", "none", "old"]);
+  });
+
+  it("pages through the matches", () => {
+    const all = Array.from({ length: PAGE_SIZE + 1 }, (_, i) => recording({ id: String(i) }));
+    const first = queryRecordings(all, { tab: "highlights", page: 1 });
+    expect(first).toMatchObject({ total: PAGE_SIZE + 1, hasMore: true });
+    expect(ids(all, { page: 2 })).toEqual([String(PAGE_SIZE)]);
+  });
+});

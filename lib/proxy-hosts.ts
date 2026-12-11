@@ -10,6 +10,8 @@ export const PROXY_HOST_SUFFIXES = [
   "tarteel.ai",
   // Haramain Taraweeh recordings streamed with credit from Internet Archive
   "archive.org",
+  // yaldosry.com recordings, streamed with the owner's permission
+  "altilawat.com",
   // Pexels
   "pexels.com",
   // Vimeo (Pexels video files are sometimes served here)
