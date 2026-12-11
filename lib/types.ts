@@ -71,6 +71,9 @@ export interface Ayah {
   translation?: string;
 }
 
+/** A word as it was recited, repeats included: verse key, 1-based word position, start and end (ms). */
+export type SpokenWord = [verseKey: string, position: number, startMs: number, endMs: number];
+
 /** Timing for one ayah against an audio track. */
 export interface VerseTiming {
   verseKey: string;
@@ -105,6 +108,8 @@ export type AspectRatio = "16:9" | "9:16" | "1:1" | "4:5";
 
 /** Output resolution tier (vertical-pixel class of the 16:9 reference). */
 export type ExportResolution = "720p" | "1080p" | "1440p";
+
+export type TextSplit = "ayah" | "phrase";
 
 export type TranslationFont = "sans" | "cinzel";
 
@@ -153,6 +158,8 @@ export interface StudioSource {
   durationMs?: number;
   /** All known/detected ayah timings in the full original recording. */
   availableTimings: VerseTiming[];
+  /** Every word heard, in order, when the recording was transcribed. */
+  spoken?: SpokenWord[];
 }
 
 /**
@@ -216,6 +223,9 @@ export interface StudioConfig {
   arabicSize: number;
   /** Arabic line height, as a multiple of `arabicSize`. */
   lineSpacing: number;
+  /** How much text is on screen at once: a whole ayah, or what is said between two pauses. */
+  textSplit: TextSplit;
+  showArabic: boolean;
   showTranslation: boolean;
   translationId: number;
   translationSize: number;
@@ -280,6 +290,8 @@ export interface AlignmentResult {
    */
   passages?: RecitedPassage[];
   provider: "openrouter" | "assemblyai" | "mock";
+  /** Every Quran word heard, in order, repeats included. */
+  spoken?: SpokenWord[];
   /** Raw ASR words (debugging / manual adjustment). */
   raw?: AlignmentWord[];
   /** Low-confidence / fallback notices to surface to the user. */

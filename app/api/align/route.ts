@@ -21,11 +21,13 @@ import type {
   AlignmentResult,
   AlignmentWord,
   RecitedPassage,
+  SpokenWord,
   VerseTiming,
 } from "@/lib/types";
 import { getAllVerses } from "@/lib/quran/api";
 import { ayahCount, parseVerseKey, type AyahSegment } from "@/lib/quran/segments";
 import { transcribePieces, type AudioPiece } from "@/lib/align/transcribe";
+import { followReciter } from "@/lib/align/spoken-words";
 import { deriveVerseBoundaries } from "@/lib/align/sequence-align";
 import {
   anchorsIn,
@@ -106,6 +108,7 @@ function alignAyahs(
   span: { wordStart: number; wordEnd: number; anchors?: RecitedRun["anchors"] },
   asrWords: AlignmentWord[],
   warnings: string[],
+  spoken: SpokenWord[],
 ): VerseTiming[] {
   if (ayahs.length === 0) return [];
   const anchors =
@@ -116,13 +119,12 @@ function alignAyahs(
     );
   const run = { ...span, anchors, fromAyah: ayahs[0].number, toAyah: ayahs[ayahs.length - 1].number };
   const wordsPerAyah = new Map(ayahs.map((a) => [a.number, tokenizeArabic(a.arabic).length]));
-  return chunkRun(run, wordsPerAyah, CHUNK_MAX_WORDS).flatMap((chunk) =>
-    deriveVerseBoundaries({
-      ayahs: ayahs.filter((a) => a.number >= chunk.fromAyah && a.number <= chunk.toAyah),
-      asrWords: asrWords.slice(chunk.wordStart, chunk.wordEnd + 1),
-      warnings,
-    }),
-  );
+  return chunkRun(run, wordsPerAyah, CHUNK_MAX_WORDS).flatMap((chunk) => {
+    const chunkAyahs = ayahs.filter((a) => a.number >= chunk.fromAyah && a.number <= chunk.toAyah);
+    const heard = asrWords.slice(chunk.wordStart, chunk.wordEnd + 1);
+    spoken.push(...followReciter(chunkAyahs, heard));
+    return deriveVerseBoundaries({ ayahs: chunkAyahs, asrWords: heard, warnings });
+  });
 }
 
 /** Timings for one detected run of a surah. */
@@ -130,9 +132,10 @@ async function alignRun(
   run: RecitedRun,
   asrWords: AlignmentWord[],
   warnings: string[],
+  spoken: SpokenWord[],
 ): Promise<RecitedPassage> {
   const { surah, fromAyah, toAyah } = run;
-  return { surah, fromAyah, toAyah, verses: alignAyahs(await loadSegment(run), run, asrWords, warnings) };
+  return { surah, fromAyah, toAyah, verses: alignAyahs(await loadSegment(run), run, asrWords, warnings, spoken) };
 }
 
 /**
@@ -243,6 +246,7 @@ export async function POST(req: NextRequest) {
     try {
       const { words: asrWords, provider } = await transcribePieces(pieces, keys);
       const warnings: string[] = [];
+      const spoken: SpokenWord[] = [];
 
       let passages: RecitedPassage[];
       if (segments === null) {
@@ -254,11 +258,11 @@ export async function POST(req: NextRequest) {
           );
         }
         const words = rejoinOpenings(asrWords, runs);
-        passages = await Promise.all(runs.map((run) => alignRun(run, words, warnings)));
+        passages = await Promise.all(runs.map((run) => alignRun(run, words, warnings, spoken)));
       } else {
         const texts = await Promise.all(segments.map(loadSegment));
         const whole = { wordStart: 0, wordEnd: asrWords.length - 1 };
-        passages = timeSegments(segments, texts, (ayahs) => alignAyahs(ayahs, whole, asrWords, warnings));
+        passages = timeSegments(segments, texts, (ayahs) => alignAyahs(ayahs, whole, asrWords, warnings, spoken));
       }
       const [primary] = passages;
       if (primary.verses.length === 0) return badRequest("The chosen range has no ayahs. Choose another range.");
@@ -280,6 +284,7 @@ export async function POST(req: NextRequest) {
         passage: { surah: primary.surah, fromAyah: primary.fromAyah, toAyah: primary.toAyah },
         passages,
         provider,
+        spoken: spoken.sort(([, , a], [, , b]) => a - b),
         raw: asrWords,
         // Chunks can repeat the same notice.
         warnings: warnings.length ? [...new Set(warnings)] : undefined,

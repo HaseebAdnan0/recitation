@@ -80,7 +80,7 @@ export function StudioEmptyState() {
     try {
       const url = URL.createObjectURL(file);
       registerLocalMedia(url, file);
-      const { timings, durationMs } = await detectAyahs(file);
+      const { timings, spoken, durationMs } = await detectAyahs(file);
       if (timings.length === 0) throw new Error("No Quran ayahs were detected in that recording.");
 
       const sourceId = nextSegmentId("src");
@@ -91,6 +91,7 @@ export function StudioEmptyState() {
         name: file.name,
         durationMs,
         availableTimings: timings,
+        spoken,
       };
       const segments = timingsToSegments(timings, sourceId, { clipId: nextSegmentId("clip") });
       let background = undefined;

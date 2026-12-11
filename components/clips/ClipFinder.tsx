@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { AlignmentResult, BackgroundAsset, RecitedPassage, StudioSource, SurahMeta } from "@/lib/types";
+import type { AlignmentResult, BackgroundAsset, RecitedPassage, SpokenWord, StudioSource, SurahMeta } from "@/lib/types";
 import type { FeatureTrack } from "@/lib/clips/features";
 import { findClips, type Clip, type ClipLength } from "@/lib/clips/score";
 import { spanAllowed, type RangeMode, type TimeRange } from "@/lib/clips/ranges";
@@ -83,6 +83,7 @@ const STEP_LABEL: Record<Step, string> = {
 interface Analysis {
   /** Every passage recited, in recording order. */
   passages: RecitedPassage[];
+  spoken?: SpokenWord[];
   track: FeatureTrack;
   warnings: string[];
   /** Why no clips can be cut, when word timings are missing. */
@@ -268,6 +269,7 @@ export function ClipFinder() {
     if (passages.length === 0) throw new Error("No surah matches this recitation. Choose the surah and ayahs yourself, then try again.");
     return {
       passages,
+      spoken: aligned.spoken,
       track,
       warnings: aligned.warnings ?? [],
       unavailable:
@@ -427,6 +429,7 @@ export function ClipFinder() {
         reciterId: source === "reciter" ? reciterId : undefined,
         durationMs: durationMs > 0 ? durationMs : undefined,
         availableTimings: analysis.passages.flatMap((p) => p.verses),
+        spoken: analysis.spoken,
       };
 
       const segments = chosen.flatMap((clip) => {

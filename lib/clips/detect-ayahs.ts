@@ -1,12 +1,14 @@
 "use client";
 
-import type { AlignmentResult, VerseTiming } from "@/lib/types";
+import type { AlignmentResult, SpokenWord, VerseTiming } from "@/lib/types";
 import { coverRecording } from "@/lib/clips/cover-recording";
 import { durationMsOf, extractSpeechPieces } from "@/lib/clips/media";
 
 export interface DetectedAyahs {
   /** Back to back over the whole recording; empty when none were found. */
   timings: VerseTiming[];
+  /** Every Quran word heard, in order. */
+  spoken?: SpokenWord[];
   durationMs: number;
 }
 
@@ -25,5 +27,5 @@ export async function detectAyahs(file: File): Promise<DetectedAyahs> {
   }
   const aligned = (await res.json()) as AlignmentResult;
   const verses = aligned.passages?.flatMap((p) => p.verses) ?? aligned.verses;
-  return { timings: coverRecording(verses, aligned.raw ?? [], durationMs), durationMs };
+  return { timings: coverRecording(verses, aligned.raw ?? [], durationMs), spoken: aligned.spoken, durationMs };
 }

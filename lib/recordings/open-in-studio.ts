@@ -38,7 +38,7 @@ async function prepareTimed(recording: Recording): Promise<StudioRecording> {
 function studioRecording(
   recording: Recording,
   timings: VerseTiming[],
-  audio: Pick<StudioSource, "url" | "remoteUrl" | "durationMs">,
+  audio: Pick<StudioSource, "url" | "remoteUrl" | "spoken" | "durationMs">,
 ): StudioRecording {
   const title = recordingHeading(recording);
   const sourceId = nextSegmentId("src");
@@ -68,8 +68,8 @@ export async function prepareForStudio(
   const file = await downloadRecitation(remoteUrl, `${recordingHeading(recording)}.mp3`, { maxBytes: MAX_STUDIO_BYTES });
 
   onStatus("Finding ayahs…");
-  const { timings, durationMs } = await detectAyahs(file);
+  const { timings, spoken, durationMs } = await detectAyahs(file);
   const url = URL.createObjectURL(file);
   registerLocalMedia(url, file);
-  return studioRecording(recording, timings, { url, remoteUrl, durationMs });
+  return studioRecording(recording, timings, { url, remoteUrl, spoken, durationMs });
 }

@@ -8,6 +8,7 @@ import type {
   BackgroundAsset,
   PassageRange,
   StudioConfig,
+  SpokenWord,
   StudioSource,
   TimelineSegment,
   VerseTiming,
@@ -33,6 +34,8 @@ export const DEFAULT_CONFIG: StudioConfig = {
   resolution: "1080p",
   arabicSize: 72,
   lineSpacing: 2.1,
+  textSplit: "phrase",
+  showArabic: true,
   showTranslation: true,
   translationId: DEFAULT_TRANSLATION_ID,
   translationSize: 32,
@@ -111,6 +114,7 @@ interface StudioState {
     /** Full original recording timings (defaults to `timings`). */
     availableTimings?: VerseTiming[];
     durationMs?: number;
+    spoken?: SpokenWord[];
     title?: string;
     startWord?: number;
     endWord?: number;
@@ -218,7 +222,8 @@ export const useStudio = create<StudioState>((set) => ({
     set({
       ...project,
       title: project.title,
-      config: { ...DEFAULT_CONFIG, ...project.config },
+      // Projects from before phrases showed whole ayahs.
+      config: { ...DEFAULT_CONFIG, ...project.config, textSplit: project.config.textSplit ?? "ayah" },
       projectId,
       customAudio: primary?.kind === "custom" ? { kind: "custom", url: primary.url, name: primary.name } : null,
       customTimings: null,
@@ -344,6 +349,7 @@ export const useStudio = create<StudioState>((set) => ({
     timings,
     availableTimings,
     durationMs,
+    spoken,
     title,
     startWord,
     endWord,
@@ -357,6 +363,7 @@ export const useStudio = create<StudioState>((set) => ({
         name: audio.name ?? title ?? "Imported recitation",
         durationMs,
         availableTimings: availableTimings ?? timings,
+        spoken,
       };
       const segments = timingsToSegments(timings, sourceId, {
         clipId: nextSegmentId("clip"),

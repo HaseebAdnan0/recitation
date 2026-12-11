@@ -173,7 +173,7 @@ export function StudioClipsPanel({ primarySource }: { primarySource: StudioSourc
       const objectUrl = URL.createObjectURL(file);
       registerLocalMedia(objectUrl, file);
 
-      const { timings, durationMs } = await detectAyahs(file);
+      const { timings, spoken, durationMs } = await detectAyahs(file);
       if (timings.length === 0) throw new Error("No Quran ayahs were detected in that audio.");
 
       const sourceId = nextSegmentId("src");
@@ -184,6 +184,7 @@ export function StudioClipsPanel({ primarySource }: { primarySource: StudioSourc
         name: file.name,
         durationMs,
         availableTimings: timings,
+        spoken,
       };
       const added = timingsToSegments(timings, sourceId, { clipId: nextSegmentId("clip") });
       appendClip({ source: newSource, segments: added });

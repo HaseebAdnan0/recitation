@@ -7,6 +7,7 @@ import type {
   AlignmentResult,
   AudioSource,
   VerseTiming,
+  SpokenWord,
 } from "@/lib/types";
 import { getChapterVerses } from "@/lib/quran/api";
 import {
@@ -151,6 +152,7 @@ export function ImportRecitationCard() {
 
   // Alignment result + review state.
   const [verses, setVerses] = useState<VerseTiming[]>([]);
+  const [spoken, setSpoken] = useState<SpokenWord[] | undefined>();
   const [warnings, setWarnings] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   /** Arabic text of the recited ayahs by verse key (for the review screen). */
@@ -293,6 +295,7 @@ export function ImportRecitationCard() {
       const texts = await Promise.all(recitedSurahs.map((n) => getChapterVerses(n, {}).catch(() => [])));
       setArabicByKey(new Map(texts.flat().map((v) => [v.verseKey, v.arabic])));
       setVerses(timings);
+      setSpoken(data.spoken);
       setWarnings(data.warnings ?? []);
       setStep("review");
     } catch (err) {
@@ -391,6 +394,7 @@ export function ImportRecitationCard() {
       ayahs: range(first.fromAyah, first.toAyah),
       audio,
       timings: verses,
+      spoken,
       durationMs: durationMs > 0 ? durationMs : undefined,
       title: title.trim() || undefined,
     });
