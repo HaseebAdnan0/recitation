@@ -11,7 +11,13 @@ import { VideoFormat } from "@/components/studio/VideoFormat";
 import { FadeControls } from "@/components/studio/FadeControls";
 import { StudioClipsPanel } from "@/components/studio/StudioClipsPanel";
 import { cn, formatEstimate } from "@/lib/utils";
-import type { TextSplit, TranslationFont } from "@/lib/types";
+import type { ArabicScript, TextSplit, TranslationFont } from "@/lib/types";
+
+const ARABIC_SCRIPT_OPTIONS: Array<{ value: ArabicScript; label: string }> = [
+  { value: "uthmani", label: "Uthmani" },
+  { value: "indopak", label: "Indo-Pak" },
+  { value: "mushaf", label: "Mushaf" },
+];
 
 export type InspectorTab = "style" | "audio" | "clips";
 
@@ -111,6 +117,15 @@ export function ControlPanel({
 
             {config.showArabic && (
               <>
+                <div className="space-y-2">
+                  <Eyebrow>Script</Eyebrow>
+                  <Segmented<ArabicScript>
+                    options={ARABIC_SCRIPT_OPTIONS}
+                    value={config.arabicScript}
+                    onChange={(v) => updateConfig({ arabicScript: v })}
+                  />
+                </div>
+
                 {/* Arabic size */}
                 <Slider
                   label="Arabic size"
