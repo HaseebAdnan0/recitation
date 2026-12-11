@@ -429,6 +429,12 @@ export function TimelineDock({
                       {formatTimestamp(tick.ms)}
                     </span>
                   ))}
+                  <span
+                    className="pointer-events-none absolute top-0 z-10 rounded bg-emerald px-1.5 py-0.5 text-xs font-semibold tabular-nums text-bg"
+                    style={{ left: `${playheadPct}%`, transform: `translateX(-${playheadPct}%)` }}
+                  >
+                    {formatTimestamp(sceneMs)}
+                  </span>
                 </div>
 
                 {/* Track lane */}
