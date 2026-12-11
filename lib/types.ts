@@ -305,16 +305,3 @@ export interface AlignmentResult {
   /** Low-confidence / fallback notices to surface to the user. */
   warnings?: string[];
 }
-
-// ─── API request/response payloads ─────────────────────────────────────────
-
-/** Normalised background search hit returned by our proxy routes. */
-export type BackgroundSearchResult = BackgroundAsset;
-
-export interface BackgroundSearchResponse {
-  results: BackgroundSearchResult[];
-  page: number;
-  hasMore: boolean;
-  /** Present when a provider is disabled (missing key). */
-  disabled?: boolean;
-}

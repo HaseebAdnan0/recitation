@@ -15,7 +15,7 @@ custom uploaded audio.
   (126 translations across ~67 languages — default *Saheeh International*).
 - **Studio**: reciter, video format (16:9 / 9:16 / 1:1 / 4:5), output resolution
   (720p / 1080p / 1440p), Arabic & translation size/font/colour, dark overlay, and
-  **stock backgrounds** (Pexels) or your own uploaded image/video.
+  **built-in backgrounds** (Pexels) or your own uploaded image/video.
 - **Stop-point checks everywhere**: every passage (surah view, Studio, import,
   clip finder) is judged against the waqf signs. Ending on, or starting right
   after, a لا sign (including the لا that the Indo-Pak script prints on ayah ends,
@@ -66,7 +66,6 @@ npm run dev                  # http://localhost:3000
 
 | Var | Used for | Without it |
 | --- | --- | --- |
-| `PEXELS_API_KEY` | Pexels background videos/photos | Background search disabled |
 | `ASSEMBLYAI_API_KEY` | AI auto-timestamping of custom audio | Mock (even) timings to review |
 | `NEXT_PUBLIC_SITE_URL` | `metadataBase` for OG/Twitter card URLs | Falls back to `http://localhost:3000` |
 | `NEXT_PUBLIC_FFMPEG_CORE_BASE` | Override the ffmpeg-core base URL for MP4 export | Falls back to the unpkg CDN (see below) |
@@ -101,7 +100,6 @@ app/                     # routes
   surah/[id]/page.tsx    # ayah selection
   studio/page.tsx        # studio + export
   api/proxy/route.ts     # CORS media proxy (audio/video for canvas capture)
-  api/pexels/*           # background search proxies (videos + photos)
   api/align/route.ts     # AssemblyAI alignment
   api/auth/*             # passwordless magic-link auth (request/callback/me/signout)
   api/recitations/*      # publish (create-upload + finalize), feed, detail,
@@ -152,7 +150,7 @@ On the host:
    and `public/` → `.next/standalone/public/` via the `postbuild` script (Next's
    standalone output doesn't bundle these). Re-run it manually with
    `node scripts/copy-standalone.mjs` if you ever rebuild static assets alone.
-3. Set the env vars (`PEXELS_API_KEY`, etc.) in the host's Node app settings.
+3. Set the env vars (`OPENROUTER_API_KEY`, etc.) in the host's Node app settings.
 4. The server listens on `process.env.PORT` (Hostinger provides it).
 
 For a VPS, the same `node .next/standalone/server.js` works behind a reverse proxy
@@ -172,10 +170,8 @@ npm test     # vitest — alignment, passage detection, waqf rules, trims, clip 
 
 ## Notes & attribution
 
-- Background media: **Pexels** (free licence). A prominent "Photos/Videos
-  provided by Pexels" link is shown wherever results appear, and a visible credit
-  ("Photo by … on Pexels", linked to the photographer's Pexels profile) is shown
-  on the **selected background** — per the Pexels API attribution guidelines.
+- Background media: **Pexels** (free licence), a fixed library in `data/backgrounds.json`.
+  Every entry was looked at by hand. There is no search, so look at anything new before adding it.
 - Quran text, translations, audio + timing: **Quran.com / Tarteel QUL**.
 - Client-side rendering captures in real time, so a clip takes roughly its own
   length to export, plus a short MP4 encode.

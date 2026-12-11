@@ -1,22 +1,21 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import type {
-  AspectRatio,
-  BackgroundAsset,
-  BackgroundClip,
-  BackgroundSearchResult,
-} from "@/lib/types";
+import { useEffect, useMemo, useState } from "react";
+import type { AspectRatio, BackgroundAsset, BackgroundClip } from "@/lib/types";
 import { cn, formatEstimate } from "@/lib/utils";
 import {
-  orientationForAspect,
-  searchBackgrounds,
-  type BackgroundType,
-} from "@/lib/backgrounds";
+  BACKGROUND_CATEGORIES,
+  chooseBackgrounds,
+  loadBackgroundLibrary,
+  mixCategories,
+  type BackgroundCategory,
+  type LibraryBackground,
+} from "@/lib/background-library";
 import { startBackgroundDrag } from "@/lib/background-drag";
 import { importBackground } from "@/lib/backgrounds-import";
 import { isSameBackground } from "@/lib/render/backgrounds";
 import { Button } from "@/components/ui/Button";
+import { Dropdown } from "@/components/ui/Dropdown";
 import { Tabs } from "@/components/ui/controls";
 import { Spinner } from "@/components/ui/Modal";
 
@@ -28,7 +27,12 @@ const MAIN_TABS: Array<{ value: MainTab; label: string }> = [
   { value: "import", label: "Import" },
 ];
 
-const PEXELS_URL = "https://www.pexels.com";
+const PAGE_SIZE = 18;
+const ALL = "all";
+const CATEGORY_OPTIONS = [
+  { value: ALL, label: "All backgrounds" },
+  ...Object.entries(BACKGROUND_CATEGORIES).map(([value, label]) => ({ value, label })),
+];
 
 export function BackgroundPanel({
   aspectRatio,
@@ -43,59 +47,28 @@ export function BackgroundPanel({
   onRemove: (background: BackgroundAsset) => void;
 }) {
   const [tab, setTab] = useState<MainTab>("videos");
-  const [query, setQuery] = useState("nature");
-  const [page, setPage] = useState(1);
-  const [results, setResults] = useState<BackgroundSearchResult[]>([]);
-  const [hasMore, setHasMore] = useState(false);
-  const [disabled, setDisabled] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [searched, setSearched] = useState(false);
+  const [category, setCategory] = useState(ALL);
+  const [shownCount, setShownCount] = useState(PAGE_SIZE);
+  const [library, setLibrary] = useState<LibraryBackground[] | null>(null);
 
-  // Token to guard against out-of-order responses when filters change rapidly.
-  const reqRef = useRef(0);
-
-  const mediaType: BackgroundType = tab === "photos" ? "photo" : "video";
-
-  const runSearch = useCallback(
-    async (nextPage: number, append: boolean, q: string) => {
-      if (tab === "import") return;
-      const token = ++reqRef.current;
-      if (append) setLoadingMore(true);
-      else setLoading(true);
-
-      const res = await searchBackgrounds(mediaType, {
-        q,
-        page: nextPage,
-        orientation: orientationForAspect(aspectRatio),
-      });
-
-      if (token !== reqRef.current) return; // stale
-
-      setDisabled(Boolean(res.disabled));
-      setHasMore(res.hasMore);
-      setPage(res.page);
-      setResults((prev) => (append ? [...prev, ...res.results] : res.results));
-      setSearched(true);
-      setLoading(false);
-      setLoadingMore(false);
-    },
-    [aspectRatio, mediaType, tab],
-  );
-
-  // Re-run search when the media tab or aspect orientation changes.
   useEffect(() => {
-    if (tab === "import") return;
-    setResults([]);
-    setSearched(false);
-    runSearch(1, false, query);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, aspectRatio]);
+    let current = true;
+    void loadBackgroundLibrary().then((loaded) => {
+      if (current) setLibrary(loaded);
+    });
+    return () => {
+      current = false;
+    };
+  }, []);
 
-  const onSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    runSearch(1, false, query);
-  };
+  const results = useMemo(() => {
+    const found = chooseBackgrounds(library ?? [], {
+      type: tab === "photos" ? "photo" : "video",
+      category: category === ALL ? null : (category as BackgroundCategory),
+      aspectRatio,
+    });
+    return category === ALL ? mixCategories(found) : found;
+  }, [library, tab, category, aspectRatio]);
 
   const onImportFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = [...(e.target.files ?? [])];
@@ -109,71 +82,37 @@ export function BackgroundPanel({
 
   return (
     <div className="space-y-4">
-      <Tabs options={MAIN_TABS} value={tab} onChange={setTab} />
+      <Tabs
+        options={MAIN_TABS}
+        value={tab}
+        onChange={(next) => {
+          setTab(next);
+          setShownCount(PAGE_SIZE);
+        }}
+      />
 
       {tab === "import" ? (
         <ImportTab onImportFiles={onImportFiles} />
       ) : (
         <div className="space-y-4">
-          {/* Prominent Pexels attribution (required for unlimited API use). */}
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs text-faint">
-              {tab === "photos" ? "Photos" : "Videos"} provided by{" "}
-              <a
-                href={PEXELS_URL}
-                target="_blank"
-                rel="noreferrer"
-                className="font-medium text-muted underline-offset-2 hover:text-fg hover:underline"
-              >
-                Pexels
-              </a>
-            </span>
-          </div>
+          <Dropdown
+            label="Kind of background"
+            options={CATEGORY_OPTIONS}
+            value={category}
+            onChange={(next) => {
+              setCategory(next);
+              setShownCount(PAGE_SIZE);
+            }}
+          />
 
-          {/* Search box */}
-          <form onSubmit={onSubmit} className="flex items-center gap-2">
-            <div className="relative flex-1">
-              <input
-                type="text"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search backgrounds…"
-                className={cn(
-                  "h-10 w-full rounded-xl border border-border bg-surface pl-3 pr-10 text-sm text-fg",
-                  "placeholder:text-faint outline-none transition-colors",
-                  "focus:border-border-strong",
-                )}
-              />
-              <button
-                type="submit"
-                aria-label="Search backgrounds"
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-muted transition-colors hover:text-fg"
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="11" cy="11" r="7" />
-                  <path d="m20 20-3.5-3.5" />
-                </svg>
-              </button>
-            </div>
-          </form>
-
-          {/* Disabled provider note */}
-          {disabled ? (
-            <div className="rounded-xl border border-border bg-surface px-3 py-3 text-xs text-faint">
-              Add PEXELS_API_KEY to show stock backgrounds.
-            </div>
-          ) : loading ? (
+          {!library ? (
             <div className="flex items-center justify-center py-10 text-muted">
               <Spinner />
-            </div>
-          ) : searched && results.length === 0 ? (
-            <div className="rounded-xl border border-border bg-surface px-3 py-6 text-center text-xs text-faint">
-              No results. Try another search.
             </div>
           ) : (
             <>
               <div className="grid grid-cols-3 gap-2">
-                {results.map((r) => {
+                {results.slice(0, shownCount).map((r) => {
                   const place = placeOf(r);
                   const selected = place > 0;
                   return (
@@ -184,7 +123,7 @@ export function BackgroundPanel({
                       draggable
                       onDragStart={(e) => startBackgroundDrag(e.dataTransfer, r)}
                       aria-pressed={selected}
-                      title={r.author ? `By ${r.author}` : undefined}
+                      title={r.author ? `By ${r.author} on Pexels` : undefined}
                       className={cn(
                         "group relative aspect-square overflow-hidden rounded-xl border bg-surface-2 transition-all",
                         selected
@@ -219,79 +158,24 @@ export function BackgroundPanel({
                 })}
               </div>
 
-              {hasMore && (
+              {results.length > shownCount && (
                 <div className="flex justify-center pt-1">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    disabled={loadingMore}
-                    onClick={() => runSearch(page + 1, true, query)}
-                  >
-                    {loadingMore ? <Spinner className="h-4 w-4" /> : "Load more"}
+                  <Button variant="secondary" size="sm" onClick={() => setShownCount((count) => count + PAGE_SIZE)}>
+                    Load more
                   </Button>
                 </div>
               )}
+              <p className="text-xs text-faint">
+                From{" "}
+                <a href="https://www.pexels.com" target="_blank" rel="noreferrer" className="hover:text-fg hover:underline">
+                  Pexels
+                </a>
+              </p>
             </>
           )}
         </div>
       )}
-
-      {clips
-        .filter(({ background }, i) => placeOf(background) === i + 1)
-        .map(({ id, background }) => (
-          <BackgroundCredit key={id} value={background} />
-        ))}
     </div>
-  );
-}
-
-/**
- * Pexels attribution required by their API guidelines: credit the photographer
- * (linked to their Pexels profile) and link back to Pexels. Shown whenever a
- * Pexels background is selected. Any link whose URL is missing is plain text.
- */
-function BackgroundCredit({ value }: { value: BackgroundAsset | null }) {
-  if (!value || value.source !== "pexels") {
-    return null;
-  }
-
-  const sourceUrl = value.sourceUrl;
-  const providerLabel = "Pexels";
-  const noun = value.type === "video" ? "Video" : "Photo";
-  const author = value.author;
-
-  const authorNode = author ? (
-    value.authorUrl ? (
-      <a
-        href={value.authorUrl}
-        target="_blank"
-        rel="noreferrer"
-        className="text-muted underline-offset-2 hover:text-fg hover:underline"
-      >
-        {author}
-      </a>
-    ) : (
-      <span className="text-muted">{author}</span>
-    )
-  ) : null;
-
-  const providerNode = sourceUrl ? (
-    <a
-      href={sourceUrl}
-      target="_blank"
-      rel="noreferrer"
-      className="text-muted underline-offset-2 hover:text-fg hover:underline"
-    >
-      {providerLabel}
-    </a>
-  ) : (
-    <span className="text-muted">{providerLabel}</span>
-  );
-
-  return (
-    <p className="text-xs text-faint">
-      {authorNode ? <>{noun} by {authorNode} on {providerNode}</> : <>{noun} on {providerNode}</>}
-    </p>
   );
 }
 
