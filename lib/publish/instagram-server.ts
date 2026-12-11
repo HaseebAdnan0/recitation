@@ -10,7 +10,7 @@ import { reelFields, type ReelOptions } from "@/lib/publish/reel";
 import { seal, unseal } from "@/lib/publish/sealed";
 import { isR2Configured } from "@/lib/storage/r2";
 
-const GRAPH = "https://graph.facebook.com/v24.0";
+const GRAPH = "https://graph.facebook.com/v27.0";
 const TOKEN_TTL_SEC = 60 * 24 * 60 * 60;
 const ACCOUNT_COOKIE = "ig_account";
 const REQUEST_TIMEOUT_MS = 30_000;
