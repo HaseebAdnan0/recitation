@@ -3,6 +3,8 @@
 // source's own server; we only hold the links.
 // ─────────────────────────────────────────────────────────────────────────
 
+import mp3quranReciters from "@/data/recordings/mp3quran-reciters.json";
+
 export type RecordingKind =
   | "highlight"
   | "full-night"
@@ -40,12 +42,15 @@ export interface Recording {
   /** Which complete Quran a `mushaf` recording belongs to. */
   set: string | null;
   audioUrl: string;
+  /** Set when mp3quran.net publishes when each ayah starts: its id for this Quran. */
+  timingsId?: number;
   bytes: number | null;
   /** The recording's page on the source site. */
   pageUrl: string;
 }
 
 export const RECORDING_RECITERS: Record<string, string> = {
+  ...mp3quranReciters,
   "yasser-al-dosari": "Yasser Al-Dosari",
   "makkah-imams": "Imams of Makkah",
   "madinah-imams": "Imams of Madinah",
@@ -128,6 +133,30 @@ export const PRAYER_LABELS: Record<RecordingPrayer, string> = {
 export const RECORDING_FILTERS = ["type", "reciter", "year", "prayer", "surah", "set"] as const;
 export type RecordingFilter = (typeof RECORDING_FILTERS)[number];
 export type RecordingFilters = Partial<Record<RecordingFilter, string>>;
+
+/** Reciters are liked like recordings, under an id of their own. */
+const RECITER_LIKE_PREFIX = "reciter/";
+
+export function reciterLikeId(reciter: string): string {
+  return `${RECITER_LIKE_PREFIX}${reciter}`;
+}
+
+/** The reciter a like is for, or null when it is for a recording. */
+export function likedReciter(likeId: string): string | null {
+  return likeId.startsWith(RECITER_LIKE_PREFIX) ? likeId.slice(RECITER_LIKE_PREFIX.length) : null;
+}
+
+export function reciterPath(reciter: string): string {
+  return `/recordings/reciters/${reciter}`;
+}
+
+/** A reciter in the list of all reciters. */
+export interface ReciterSummary {
+  id: string;
+  recordings: number;
+  /** Null when likes are unavailable. */
+  like: RecordingLike | null;
+}
 
 export type RecordingSort = "newest" | "popular";
 

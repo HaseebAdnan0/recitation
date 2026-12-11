@@ -12,6 +12,8 @@ export const PROXY_HOST_SUFFIXES = [
   "archive.org",
   // yaldosry.com recordings, streamed with the owner's permission
   "altilawat.com",
+  // Complete Qurans, streamed from mp3quran.net
+  "mp3quran.net",
   // Pexels
   "pexels.com",
   // Vimeo (Pexels video files are sometimes served here)

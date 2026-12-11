@@ -18,6 +18,10 @@ export default function RecordingsPage() {
           video. Audio from{" "}
           <a href="https://yaldosry.com" target="_blank" rel="noreferrer" className="underline hover:text-fg">
             yaldosry.com
+          </a>
+          ,{" "}
+          <a href="https://mp3quran.net" target="_blank" rel="noreferrer" className="underline hover:text-fg">
+            mp3quran.net
           </a>{" "}
           and{" "}
           <a href="https://archive.org" target="_blank" rel="noreferrer" className="underline hover:text-fg">

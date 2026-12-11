@@ -1,9 +1,11 @@
-// Likes on library recordings: SERVER ONLY.
+// Likes on library recordings and reciters: SERVER ONLY.
 
-import { dbExecute, dbQuery } from "@/lib/db/client";
+import { getSessionUser } from "@/lib/auth/server";
+import { dbExecute, dbQuery, isDbConfigured } from "@/lib/db/client";
+import { ensureTable } from "@/lib/db/ensure-table";
 import type { RecordingLike } from "@/lib/recordings/types";
 
-// Mirrors lib/db/schema.sql, so a deploy needs no manual migration.
+// Mirrors lib/db/schema.sql.
 const CREATE_TABLE = `CREATE TABLE IF NOT EXISTS recording_likes (
   recording_id VARCHAR(255)    CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
   user_id      BIGINT UNSIGNED NOT NULL,
@@ -13,19 +15,9 @@ const CREATE_TABLE = `CREATE TABLE IF NOT EXISTS recording_likes (
   CONSTRAINT fk_recording_like_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
 
-let tableReady: Promise<unknown> | null = null;
-
-function ensureTable(): Promise<unknown> {
-  tableReady ??= dbExecute(CREATE_TABLE).catch((err) => {
-    tableReady = null;
-    throw err;
-  });
-  return tableReady;
-}
-
-/** Likes for every recording that has any. */
-export async function likesByRecording(viewerId: number | null): Promise<Map<string, RecordingLike>> {
-  await ensureTable();
+/** Every recording or reciter with likes. */
+async function allLikes(viewerId: number | null): Promise<Map<string, RecordingLike>> {
+  await ensureTable(CREATE_TABLE);
   const rows = await dbQuery<{ recording_id: string; likes: number; mine: number | string }>(
     `SELECT recording_id, COUNT(*) AS likes, SUM(user_id = ?) AS mine
        FROM recording_likes GROUP BY recording_id`,
@@ -34,18 +26,30 @@ export async function likesByRecording(viewerId: number | null): Promise<Map<str
   return new Map(rows.map((r) => [r.recording_id, { count: Number(r.likes), mine: Number(r.mine) > 0 }]));
 }
 
-/** Set whether a user likes a recording, and return the fresh state. */
-export async function setLike(recordingId: string, userId: number, liked: boolean): Promise<RecordingLike> {
-  await ensureTable();
+/** Likes as the current viewer sees them, or null: the library works without them, so a database problem only turns them off. */
+export async function loadLikes(): Promise<Map<string, RecordingLike> | null> {
+  if (!isDbConfigured()) return null;
+  try {
+    const user = await getSessionUser();
+    return await allLikes(user?.id ?? null);
+  } catch (err) {
+    console.error("Loading recording likes failed", err);
+    return null;
+  }
+}
+
+/** Set whether a user likes a recording or reciter, and return the fresh state. */
+export async function setLike(likeId: string, userId: number, liked: boolean): Promise<RecordingLike> {
+  await ensureTable(CREATE_TABLE);
   await dbExecute(
     liked
       ? "INSERT IGNORE INTO recording_likes (recording_id, user_id) VALUES (?, ?)"
       : "DELETE FROM recording_likes WHERE recording_id = ? AND user_id = ?",
-    [recordingId, userId],
+    [likeId, userId],
   );
   const [row] = await dbQuery<{ likes: number }>(
     "SELECT COUNT(*) AS likes FROM recording_likes WHERE recording_id = ?",
-    [recordingId],
+    [likeId],
   );
   return { count: Number(row.likes), mine: liked };
 }

@@ -1,5 +1,6 @@
 import {
   RECORDING_FILTERS,
+  RECORDING_RECITERS,
   RECORDING_TYPES,
   type Recording,
   type RecordingFilter,
@@ -27,9 +28,19 @@ export function searchKey(text: string): string {
     .trim();
 }
 
-function matchesSearch(recording: Recording, words: string[]): boolean {
+const searchKeys = new WeakMap<Recording, string>();
+
+function searchKeyOf(recording: Recording): string {
+  const known = searchKeys.get(recording);
+  if (known !== undefined) return known;
   const surahNames = recording.surahs.map((n) => getSurah(n)?.nameSimple ?? "").join(" ");
-  const haystack = searchKey(`${recording.title} ${surahNames}`);
+  const key = searchKey(`${recording.title} ${surahNames} ${RECORDING_RECITERS[recording.reciter] ?? ""}`);
+  searchKeys.set(recording, key);
+  return key;
+}
+
+function matchesSearch(recording: Recording, words: string[]): boolean {
+  const haystack = searchKeyOf(recording);
   return words.every((word) => haystack.includes(word));
 }
 

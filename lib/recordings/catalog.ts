@@ -1,11 +1,35 @@
 import archiveOrg from "@/data/recordings/archive-org.json";
+import mp3quran from "@/data/recordings/mp3quran.json";
 import yasserAlDosari from "@/data/recordings/yasser-al-dosari.json";
 import type { Recording } from "@/lib/recordings/types";
 
-export const CATALOG = [yasserAlDosari, archiveOrg].flat() as unknown as Recording[];
+const SURAH_FILE_DIGITS = 3;
 
-const IDS = new Set(CATALOG.map((r) => r.id));
+const MP3QURAN: Recording[] = mp3quran.flatMap(({ id, reciter, set, folderUrl, surahs, timingsId }) =>
+  surahs.map((surah) => ({
+    id: `mp3quran/${id}/${surah}`,
+    reciter,
+    kind: "mushaf" as const,
+    title: set,
+    surahs: [surah],
+    verses: null,
+    year: null,
+    month: null,
+    day: null,
+    night: null,
+    prayer: null,
+    set,
+    audioUrl: `${folderUrl}${String(surah).padStart(SURAH_FILE_DIGITS, "0")}.mp3`,
+    timingsId: timingsId ?? undefined,
+    bytes: null,
+    pageUrl: "https://www.mp3quran.net/eng",
+  })),
+);
 
-export function isRecordingId(value: unknown): value is string {
-  return typeof value === "string" && IDS.has(value);
+export const CATALOG = [yasserAlDosari, MP3QURAN, archiveOrg].flat() as unknown as Recording[];
+
+const BY_ID = new Map(CATALOG.map((r) => [r.id, r]));
+
+export function findRecording(id: unknown): Recording | undefined {
+  return typeof id === "string" ? BY_ID.get(id) : undefined;
 }

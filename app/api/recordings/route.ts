@@ -1,27 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionUser } from "@/lib/auth/server";
-import { isDbConfigured } from "@/lib/db/client";
 import { CATALOG } from "@/lib/recordings/catalog";
-import { likesByRecording } from "@/lib/recordings/likes";
+import { loadLikes } from "@/lib/recordings/likes";
 import { queryRecordings } from "@/lib/recordings/query";
+import { byPopularity } from "@/lib/recordings/reciters";
 import {
   RECORDING_FILTERS,
   type RecordingFilters,
-  type RecordingLike,
   type RecordingListResponse,
 } from "@/lib/recordings/types";
-
-/** The library works without likes, so a database problem only turns them off. */
-async function loadLikes(): Promise<Map<string, RecordingLike> | null> {
-  if (!isDbConfigured()) return null;
-  try {
-    const user = await getSessionUser();
-    return await likesByRecording(user?.id ?? null);
-  } catch (err) {
-    console.error("Loading recording likes failed", err);
-    return null;
-  }
-}
 
 /** GET /api/recordings: one page of the recordings library, filtered. */
 export async function GET(req: NextRequest) {
@@ -37,6 +23,9 @@ export async function GET(req: NextRequest) {
     page: Math.max(1, Math.floor(Number(params.get("page"))) || 1),
     likes: likes ?? undefined,
   });
+  const popularFirst = byPopularity(likes ?? new Map());
+  list.options.reciter.sort((a, b) => popularFirst(a.value, b.value));
+
   const response: RecordingListResponse = {
     ...list,
     likes: likes && Object.fromEntries(list.results.flatMap(({ id }) => {

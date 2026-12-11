@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Eyebrow } from "@/components/ui/controls";
 import { getSurah } from "@/lib/quran/api";
@@ -17,6 +18,9 @@ import { cn } from "@/lib/utils";
 
 const TYPE_ORDER = Object.keys(RECORDING_TYPES);
 
+/** A list longer than this gets its own search box. */
+const SEARCHABLE_CHOICES = 12;
+
 interface Choice extends RecordingOption {
   label: string;
 }
@@ -32,7 +36,8 @@ const CHOICE_LABELS: Record<RecordingFilter, (value: string) => string> = {
 
 const CHOICE_ORDER: Record<RecordingFilter, (a: Choice, b: Choice) => number> = {
   type: (a, b) => TYPE_ORDER.indexOf(a.value) - TYPE_ORDER.indexOf(b.value),
-  reciter: (a, b) => a.label.localeCompare(b.label),
+  // The server sends the most popular first.
+  reciter: () => 0,
   year: (a, b) => Number(b.value) - Number(a.value),
   prayer: (a, b) => b.count - a.count,
   surah: (a, b) => Number(a.value) - Number(b.value),
@@ -48,10 +53,23 @@ interface FilterProps {
 }
 
 function FilterList({ title, allLabel, choices, selected, onChoose }: FilterProps) {
-  const rows = [{ value: "", label: allLabel, count: null }, ...choices];
+  const [search, setSearch] = useState("");
+  const wanted = search.trim().toLowerCase();
+  const found = choices.filter(({ label }) => label.toLowerCase().includes(wanted));
+  const rows = [...(wanted ? [] : [{ value: "", label: allLabel, count: null }]), ...found];
   return (
     <div className="space-y-1.5">
       <Eyebrow>{title}</Eyebrow>
+      {choices.length > SEARCHABLE_CHOICES && (
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder={`Find a ${title.toLowerCase()}`}
+          aria-label={`Find a ${title.toLowerCase()}`}
+          className="h-9 w-full rounded-xl border border-border bg-surface-2 px-3 text-sm text-fg outline-none transition-colors focus:border-border-strong"
+        />
+      )}
       <div role="group" aria-label={title} className="max-h-96 space-y-0.5 overflow-y-auto">
         {rows.map(({ value, label, count }) => (
           <button
@@ -101,7 +119,7 @@ const FILTERS = [
   { name: "year", title: "Year", allLabel: "All years", Control: FilterSelect },
   { name: "prayer", title: "Prayer", allLabel: "All prayers", Control: FilterSelect },
   { name: "surah", title: "Surah", allLabel: "All surahs", Control: FilterSelect },
-  { name: "set", title: "Quran set", allLabel: "All sets", Control: FilterSelect },
+  { name: "set", title: "Quran set or riwayah", allLabel: "All sets", Control: FilterSelect },
 ] as const satisfies ReadonlyArray<{ name: RecordingFilter; [key: string]: unknown }>;
 
 function choicesFor(filter: RecordingFilter, options: RecordingOption[], selected: string): Choice[] {
@@ -115,11 +133,14 @@ function choicesFor(filter: RecordingFilter, options: RecordingOption[], selecte
 export function RecordingFilterSidebar({
   options,
   filters,
+  hidden,
   onChoose,
   onClear,
 }: {
   options: RecordingListResponse["options"];
   filters: RecordingFilters;
+  /** A filter to leave out. */
+  hidden?: RecordingFilter;
   onChoose: (filter: RecordingFilter, value: string) => void;
   onClear: () => void;
 }) {
@@ -128,7 +149,7 @@ export function RecordingFilterSidebar({
       {FILTERS.map(({ name, title, allLabel, Control }) => {
         const selected = filters[name] ?? "";
         const choices = choicesFor(name, options[name], selected);
-        if (choices.length === 0) return null;
+        if (choices.length === 0 || name === hidden) return null;
         return (
           <Control
             key={name}

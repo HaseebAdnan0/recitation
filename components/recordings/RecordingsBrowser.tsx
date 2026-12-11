@@ -1,14 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSession } from "@/components/auth/SessionProvider";
 import { SignInDialog } from "@/components/auth/SignInDialog";
 import { RecordingCard } from "@/components/recordings/RecordingCard";
 import { RecordingFilterSidebar } from "@/components/recordings/RecordingFilterSidebar";
 import { Button } from "@/components/ui/Button";
+import { MessageText } from "@/components/ui/MessageText";
 import { Spinner } from "@/components/ui/Modal";
 import { recordingHeading, recordingOccasion } from "@/lib/recordings/labels";
+import { LIKE_ERROR, NO_LIKES, sendLike, toggledLike } from "@/lib/recordings/send-like";
 import { prepareForStudio } from "@/lib/recordings/open-in-studio";
 import type { Recording, RecordingFilter, RecordingFilters, RecordingLike, RecordingListResponse, RecordingSort } from "@/lib/recordings/types";
 import { GuidedTour, HelpTourButton, type TourStep } from "@/components/tour/GuidedTour";
@@ -33,8 +36,6 @@ const SORTS: Array<{ value: RecordingSort; label: string }> = [
   { value: "newest", label: "Newest" },
   { value: "popular", label: "Most liked" },
 ];
-const NO_LIKES: RecordingLike = { count: 0, mine: false };
-const LIKE_ERROR = "Your like was not saved. Try again.";
 const SEARCH_DELAY_MS = 300;
 const LOAD_ERROR = "The recordings failed to load. Check your connection and try again.";
 
@@ -50,11 +51,12 @@ async function fetchRecordings(key: string, page: number, signal?: AbortSignal):
   return { ...((await res.json()) as RecordingListResponse), key, page };
 }
 
-export function RecordingsBrowser() {
+/** The library, or one reciter's part of it. */
+export function RecordingsBrowser({ reciter }: { reciter?: string }) {
   const router = useRouter();
   const setTimelineProject = useStudio((s) => s.setTimelineProject);
 
-  const { user } = useSession();
+  const { user, signInAvailable } = useSession();
   const [signInOpen, setSignInOpen] = useState(false);
   const [sort, setSort] = useState<RecordingSort>("newest");
   const [filters, setFilters] = useState<RecordingFilters>({});
@@ -86,7 +88,7 @@ export function RecordingsBrowser() {
     return () => window.clearTimeout(timer);
   }, [searchText]);
 
-  const key = new URLSearchParams({ sort, ...filters, ...(search && { search }) }).toString();
+  const key = new URLSearchParams({ sort, ...filters, ...(reciter && { reciter }), ...(search && { search }) }).toString();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -149,16 +151,10 @@ export function RecordingsBrowser() {
     }
     setError(null);
     const before = loaded?.likes?.[id] ?? NO_LIKES;
-    const liked = !before.mine;
-    showLike(id, { count: before.count + (liked ? 1 : -1), mine: liked });
+    const after = toggledLike(before);
+    showLike(id, after);
     try {
-      const res = await fetch("/api/recordings/like", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, liked }),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      showLike(id, (await res.json()) as RecordingLike);
+      showLike(id, await sendLike(id, after.mine));
     } catch {
       showLike(id, before);
       setError(LIKE_ERROR);
@@ -180,6 +176,10 @@ export function RecordingsBrowser() {
   }
 
   async function openInStudio(recording: Recording) {
+    if (!user && signInAvailable) {
+      setSignInOpen(true);
+      return;
+    }
     setError(null);
     setPreparing({ id: recording.id, status: "Starting…" });
     try {
@@ -198,7 +198,14 @@ export function RecordingsBrowser() {
 
   return (
     <div className="space-y-5 pb-20">
-      <HelpTourButton onClick={() => setTourOpen(true)} label="How recordings work" />
+      <div className="flex flex-wrap items-center gap-3">
+        <HelpTourButton onClick={() => setTourOpen(true)} label="How recordings work" />
+        {!reciter && (
+          <Link href="/recordings/reciters" className="text-sm text-muted underline underline-offset-2 hover:text-fg">
+            All reciters
+          </Link>
+        )}
+      </div>
       <GuidedTour
         steps={TOUR_STEPS}
         open={tourOpen}
@@ -234,6 +241,7 @@ export function RecordingsBrowser() {
               <RecordingFilterSidebar
                 options={loaded.options}
                 filters={filters}
+                hidden={reciter ? "reciter" : undefined}
                 onChoose={chooseFilter}
                 onClear={clearFilters}
               />
@@ -247,7 +255,9 @@ export function RecordingsBrowser() {
               role="alert"
               className="flex items-center justify-between gap-3 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-fg"
             >
-              {error}
+              <span>
+                <MessageText text={error} />
+              </span>
               {!ready && (
                 <Button size="sm" onClick={() => setAttempt((n) => n + 1)}>
                   Try again

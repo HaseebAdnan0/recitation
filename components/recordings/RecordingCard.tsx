@@ -1,8 +1,10 @@
+import Link from "next/link";
+import { LikeButton } from "@/components/recordings/LikeButton";
 import { Button } from "@/components/ui/Button";
 import { Spinner } from "@/components/ui/Modal";
 import { recordingHeading, recordingOccasion } from "@/lib/recordings/labels";
 import { studioLimit } from "@/lib/recordings/open-in-studio";
-import { KIND_LABELS, RECORDING_RECITERS, type Recording, type RecordingLike } from "@/lib/recordings/types";
+import { KIND_LABELS, RECORDING_RECITERS, reciterPath, type Recording, type RecordingLike } from "@/lib/recordings/types";
 import { cn } from "@/lib/utils";
 
 export function RecordingCard({
@@ -28,7 +30,7 @@ export function RecordingCard({
 }) {
   const heading = recordingHeading(recording);
   const limit = studioLimit(recording);
-  const details = [RECORDING_RECITERS[recording.reciter], recordingOccasion(recording)];
+  const occasion = recordingOccasion(recording);
 
   return (
     <li
@@ -51,7 +53,12 @@ export function RecordingCard({
         <div className="min-w-0 flex-1">
           <div className="text-xs text-gold">{KIND_LABELS[recording.kind]}</div>
           <div className="truncate text-sm font-medium text-fg">{heading}</div>
-          <div className="mt-0.5 text-xs text-muted">{details.filter(Boolean).join(", ")}</div>
+          <div className="mt-0.5 text-xs text-muted">
+            <Link href={reciterPath(recording.reciter)} className="underline-offset-2 hover:text-fg hover:underline">
+              {RECORDING_RECITERS[recording.reciter]}
+            </Link>
+            {occasion && `, ${occasion}`}
+          </div>
           {recording.title !== heading && (
             <p dir="auto" title={recording.title} className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted">
               {recording.title}
@@ -83,33 +90,7 @@ export function RecordingCard({
           >
             Source
           </a>
-          {like && (
-            <button
-              type="button"
-              onClick={onToggleLike}
-              aria-pressed={like.mine}
-              aria-label={`Like ${heading}`}
-              className={cn(
-                "flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs tabular-nums transition-colors",
-                like.mine
-                  ? "border-emerald/60 bg-emerald/10 text-emerald"
-                  : "border-border text-muted hover:border-border-strong hover:text-fg",
-              )}
-            >
-              <svg
-                width="15"
-                height="15"
-                viewBox="0 0 24 24"
-                fill={like.mine ? "currentColor" : "none"}
-                stroke="currentColor"
-                strokeWidth="2"
-                aria-hidden
-              >
-                <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21.2l8.8-8.8a5.5 5.5 0 0 0 0-7.8z" />
-              </svg>
-              {like.count}
-            </button>
-          )}
+          {like && <LikeButton like={like} name={heading} onToggle={onToggleLike} />}
         </div>
       </div>
     </li>
