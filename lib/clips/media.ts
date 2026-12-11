@@ -71,6 +71,12 @@ async function convert(
   return new Blob([buffer], { type: format === "ogg" ? "audio/ogg" : "audio/wav" });
 }
 
+/** Length of an audio or video file. */
+export async function durationMsOf(file: Blob): Promise<number> {
+  const input = await openInput(file);
+  return (await input.computeDuration().finally(() => input.dispose())) * 1000;
+}
+
 /** Download a remote recitation into memory, reporting progress. */
 export async function downloadRecitation(url: string, name: string, onProgress?: Progress): Promise<File> {
   const response = await fetch(url);
@@ -101,8 +107,7 @@ export interface SpeechPiece {
  */
 export async function extractSpeechPieces(file: Blob, onProgress?: Progress): Promise<SpeechPiece[]> {
   const { canEncodeAudio } = await import("mediabunny");
-  const input = await openInput(file);
-  const durationMs = (await input.computeDuration().finally(() => input.dispose())) * 1000;
+  const durationMs = await durationMsOf(file);
   const opus = await canEncodeAudio("opus");
   const spans = pieceSpans(durationMs);
   const pieces: SpeechPiece[] = [];

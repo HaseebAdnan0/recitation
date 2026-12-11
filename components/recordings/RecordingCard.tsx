@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/Button";
 import { Spinner } from "@/components/ui/Modal";
 import { recordingHeading, recordingOccasion } from "@/lib/recordings/labels";
-import { canOpenInStudio } from "@/lib/recordings/open-in-studio";
+import { studioLimit } from "@/lib/recordings/open-in-studio";
 import { RECORDING_RECITERS, type Recording } from "@/lib/recordings/types";
 import { cn } from "@/lib/utils";
 
@@ -22,6 +22,7 @@ export function RecordingCard({
   onOpen: () => void;
 }) {
   const heading = recordingHeading(recording);
+  const limit = studioLimit(recording);
   const details = [RECORDING_RECITERS[recording.reciter], recordingOccasion(recording)];
 
   return (
@@ -45,14 +46,16 @@ export function RecordingCard({
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-medium text-fg">{heading}</div>
           <div className="mt-0.5 text-xs text-muted">{details.filter(Boolean).join(", ")}</div>
-          <p dir="rtl" lang="ar" title={recording.title} className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted">
-            {recording.title}
-          </p>
+          {recording.title !== heading && (
+            <p dir="auto" title={recording.title} className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted">
+              {recording.title}
+            </p>
+          )}
         </div>
       </div>
 
       <div className="flex items-center justify-between gap-2">
-        {canOpenInStudio(recording) ? (
+        {limit === null ? (
           <Button size="sm" variant="secondary" onClick={onOpen} disabled={studioBusy}>
             {studioStatus ? (
               <>
@@ -63,7 +66,7 @@ export function RecordingCard({
             )}
           </Button>
         ) : (
-          <span />
+          <span className="text-xs text-faint">{limit}</span>
         )}
         <a
           href={recording.pageUrl}

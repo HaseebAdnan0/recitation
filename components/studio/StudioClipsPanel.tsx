@@ -1,10 +1,11 @@
 "use client";
 
 import { useRef, useState } from "react";
-import type { AlignmentResult, StudioSource } from "@/lib/types";
+import type { StudioSource } from "@/lib/types";
 import { useStudio, type StoredClipSuggestion } from "@/lib/store";
 import { findClips, type ClipLength } from "@/lib/clips/score";
-import { analyseRecitation, downloadRecitation, extractSpeechPieces } from "@/lib/clips/media";
+import { detectAyahs } from "@/lib/clips/detect-ayahs";
+import { analyseRecitation, downloadRecitation } from "@/lib/clips/media";
 import { clipToSegments, nextSegmentId, timingsToSegments } from "@/lib/clips/to-segments";
 import {
   DEFAULT_RECITER_ID,
@@ -172,19 +173,7 @@ export function StudioClipsPanel({ primarySource }: { primarySource: StudioSourc
       const objectUrl = URL.createObjectURL(file);
       registerLocalMedia(objectUrl, file);
 
-      const pieces = await extractSpeechPieces(file);
-      const body = new FormData();
-      for (const piece of pieces) {
-        body.append("audio", piece.audio);
-        body.append("offsetMs", String(piece.offsetMs));
-      }
-      const res = await fetch("/api/align", { method: "POST", body });
-      if (!res.ok) {
-        const data = (await res.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(data?.error ?? "Automatic transcription failed. Try again.");
-      }
-      const aligned = (await res.json()) as AlignmentResult;
-      const timings = aligned.passages?.flatMap((p) => p.verses) ?? aligned.verses;
+      const { timings, durationMs } = await detectAyahs(file);
       if (timings.length === 0) throw new Error("No Quran ayahs were detected in that audio.");
 
       const sourceId = nextSegmentId("src");
@@ -193,6 +182,7 @@ export function StudioClipsPanel({ primarySource }: { primarySource: StudioSourc
         kind: "custom",
         url: objectUrl,
         name: file.name,
+        durationMs,
         availableTimings: timings,
       };
       const added = timingsToSegments(timings, sourceId, { clipId: nextSegmentId("clip") });

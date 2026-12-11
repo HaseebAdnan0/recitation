@@ -1,7 +1,8 @@
 "use client";
 
-import type { AlignmentResult, StudioSource, TimelineSegment, VerseTiming } from "@/lib/types";
-import { downloadRecitation, extractSpeechPieces } from "@/lib/clips/media";
+import type { StudioSource, TimelineSegment } from "@/lib/types";
+import { detectAyahs } from "@/lib/clips/detect-ayahs";
+import { downloadRecitation } from "@/lib/clips/media";
 import { nextSegmentId, timingsToSegments } from "@/lib/clips/to-segments";
 import { isAllowedProxyHost, proxied } from "@/lib/proxy-hosts";
 import { recordingHeading } from "@/lib/recordings/labels";
@@ -12,8 +13,11 @@ import { registerLocalMedia } from "@/lib/render/media";
 const MAX_STUDIO_BYTES = 60_000_000;
 const NOT_RECITATION: RecordingKind[] = ["dua", "sermon", "talk"];
 
-export function canOpenInStudio({ kind, bytes, audioUrl }: Recording): boolean {
-  return !NOT_RECITATION.includes(kind) && (bytes ?? 0) <= MAX_STUDIO_BYTES && isAllowedProxyHost(audioUrl);
+/** Why a recording can't be opened in the Studio, or null if it can. */
+export function studioLimit({ kind, bytes, audioUrl }: Recording): string | null {
+  if (NOT_RECITATION.includes(kind)) return "Listen only";
+  if ((bytes ?? 0) > MAX_STUDIO_BYTES) return "Too long for Studio";
+  return isAllowedProxyHost(audioUrl) ? null : "Listen only";
 }
 
 export interface StudioRecording {
@@ -21,21 +25,6 @@ export interface StudioRecording {
   source: StudioSource;
   segments: TimelineSegment[];
   title: string;
-}
-
-async function detectTimings(file: File): Promise<VerseTiming[]> {
-  const body = new FormData();
-  for (const piece of await extractSpeechPieces(file)) {
-    body.append("audio", piece.audio);
-    body.append("offsetMs", String(piece.offsetMs));
-  }
-  const res = await fetch("/api/align", { method: "POST", body });
-  if (!res.ok) {
-    const data = (await res.json().catch(() => null)) as { error?: string } | null;
-    throw new Error(data?.error ?? "Finding the ayahs failed. Try again.");
-  }
-  const aligned = (await res.json()) as AlignmentResult;
-  return aligned.passages?.flatMap((p) => p.verses) ?? aligned.verses;
 }
 
 /** Fetch a recording and find which ayahs are recited in it, and when. */
@@ -49,7 +38,7 @@ export async function prepareForStudio(
   const file = await downloadRecitation(proxied(recording.audioUrl), `${title}.mp3`);
 
   onStatus("Finding ayahs…");
-  const timings = await detectTimings(file);
+  const { timings, durationMs } = await detectAyahs(file);
   const sourceId = nextSegmentId("src");
   const segments = timingsToSegments(timings, sourceId, { clipId: nextSegmentId("clip") });
   if (segments.length === 0) throw new Error("No ayahs were found in this recording.");
@@ -58,7 +47,7 @@ export async function prepareForStudio(
   registerLocalMedia(url, file);
   return {
     surahNumber: segments[0].surah,
-    source: { id: sourceId, kind: "custom", url, name: title, availableTimings: timings },
+    source: { id: sourceId, kind: "custom", url, name: title, durationMs, availableTimings: timings },
     segments,
     title,
   };

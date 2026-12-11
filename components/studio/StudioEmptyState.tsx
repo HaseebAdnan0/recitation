@@ -2,9 +2,10 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import type { AlignmentResult, StudioSource } from "@/lib/types";
+import type { StudioSource } from "@/lib/types";
 import { useStudio } from "@/lib/store";
-import { extractSpeechPieces, videoPoster } from "@/lib/clips/media";
+import { detectAyahs } from "@/lib/clips/detect-ayahs";
+import { videoPoster } from "@/lib/clips/media";
 import { nextSegmentId, timingsToSegments } from "@/lib/clips/to-segments";
 import { getSurah, getSurahs } from "@/lib/quran/api";
 import { registerLocalMedia } from "@/lib/render/media";
@@ -76,19 +77,7 @@ export function StudioEmptyState() {
     try {
       const url = URL.createObjectURL(file);
       registerLocalMedia(url, file);
-      const pieces = await extractSpeechPieces(file);
-      const body = new FormData();
-      for (const piece of pieces) {
-        body.append("audio", piece.audio);
-        body.append("offsetMs", String(piece.offsetMs));
-      }
-      const res = await fetch("/api/align", { method: "POST", body });
-      if (!res.ok) {
-        const data = (await res.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(data?.error ?? "Automatic transcription failed. Try again.");
-      }
-      const aligned = (await res.json()) as AlignmentResult;
-      const timings = aligned.passages?.flatMap((p) => p.verses) ?? aligned.verses;
+      const { timings, durationMs } = await detectAyahs(file);
       if (timings.length === 0) throw new Error("No Quran ayahs were detected in that recording.");
 
       const sourceId = nextSegmentId("src");
@@ -97,6 +86,7 @@ export function StudioEmptyState() {
         kind: "custom",
         url,
         name: file.name,
+        durationMs,
         availableTimings: timings,
       };
       const segments = timingsToSegments(timings, sourceId, { clipId: nextSegmentId("clip") });
