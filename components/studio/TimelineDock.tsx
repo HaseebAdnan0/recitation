@@ -641,7 +641,7 @@ export function TimelineDock({
               </div>
 
               {/* Start editor */}
-              <div data-tour="studio-start" className="flex items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-2 py-1">
+              <div data-tour="studio-start" className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-2 py-1">
                 <span className="text-xs uppercase tracking-wider text-muted">Starts</span>
                 <button
                   type="button"
@@ -684,7 +684,7 @@ export function TimelineDock({
               </div>
 
               {/* End editor */}
-              <div data-tour="studio-end" className="flex items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-2 py-1">
+              <div data-tour="studio-end" className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-2 py-1">
                 <span className="text-xs uppercase tracking-wider text-muted">Ends</span>
                 <button
                   type="button"
