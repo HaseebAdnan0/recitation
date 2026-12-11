@@ -39,6 +39,14 @@ describe("buildPhraseScreens", () => {
     ]);
   });
 
+  it("blinks between ayahs, but not where one phrase carries on into the next", () => {
+    const continues = (spoken: SpokenWord[]) =>
+      buildPhraseScreens([segment(1, 0, 4000), segment(2, 4000, 9000)], context(spoken)).map((screen) => Boolean(screen.continues));
+    const first: SpokenWord[] = [["3:1", 1, 0, 1000], ["3:1", 2, 1000, 2000], ["3:1", 3, 2000, 3500]];
+    expect(continues([...first, ["3:2", 1, 3995, 8000]])).toEqual([false, false]);
+    expect(continues([...first, ["3:2", 1, 3600, 4500], ["3:2", 2, 4500, 8000]])).toEqual([false, true]);
+  });
+
   it("does not keep the last phrase on screen into an ayah that starts after a silence", () => {
     const spoken: SpokenWord[] = [
       ["3:1", 1, 0, 1000],

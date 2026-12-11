@@ -255,7 +255,13 @@ function stretchPhrases({ words, isTimed }: Stretch, context: PhraseContext): Ph
 export function buildPhraseScreens(segments: TimelineSegment[], context: PhraseContext): Screen[] {
   return continuousRuns(segments).flatMap((run) => {
     const phrases = wordStretches(run, context).flatMap((stretch) => stretchPhrases(stretch, context));
-    return run.flatMap((segment) => segmentScreens(segment, phrases));
+    const screens = run.map((segment) => segmentScreens(segment, phrases));
+    return screens.flatMap((own, i) => {
+      const [first, ...rest] = own;
+      const before = screens[i - 1]?.at(-1);
+      // Screens of one phrase share its word list.
+      return [{ ...first, continues: Boolean(first.arabicWords) && before?.arabicWords === first.arabicWords }, ...rest];
+    });
   });
 }
 
@@ -273,7 +279,6 @@ function segmentScreens(segment: TimelineSegment, phrases: PhraseOnScreen[]): Sc
     startMs: Math.round(i === 0 ? segment.startMs : startMs),
     endMs: Math.round(texts[i + 1]?.startMs ?? segment.endMs),
     ...text,
-    continues: i === 0 && startMs < segment.startMs,
     surah: segment.surah,
     sourceId: segment.sourceId,
     segmentId: segment.id,
