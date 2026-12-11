@@ -129,10 +129,20 @@ export const RECORDING_FILTERS = ["type", "reciter", "year", "prayer", "surah", 
 export type RecordingFilter = (typeof RECORDING_FILTERS)[number];
 export type RecordingFilters = Partial<Record<RecordingFilter, string>>;
 
+export type RecordingSort = "newest" | "popular";
+
+export interface RecordingLike {
+  count: number;
+  /** Whether the current viewer is one of them. */
+  mine: boolean;
+}
+
 export interface RecordingQuery {
   filters: RecordingFilters;
   search?: string;
+  sort?: RecordingSort;
   page: number;
+  likes?: Map<string, RecordingLike>;
 }
 
 /** A filter choice and how many recordings it would show. */
@@ -147,4 +157,6 @@ export interface RecordingListResponse {
   hasMore: boolean;
   /** Choices for each filter, given what the other filters are set to. */
   options: Record<RecordingFilter, RecordingOption[]>;
+  /** Likes on these results, by recording id. Null when likes are unavailable. */
+  likes: Record<string, RecordingLike> | null;
 }

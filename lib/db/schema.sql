@@ -108,3 +108,14 @@ CREATE TABLE IF NOT EXISTS archive_timings (
   updated_at   TIMESTAMP                NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (mosque, hijri_year, surah_number)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- One like per user per library recording. The recordings themselves are static
+-- files, so the id has no table to reference. The app also creates this table.
+CREATE TABLE IF NOT EXISTS recording_likes (
+  recording_id VARCHAR(255)    CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  user_id      BIGINT UNSIGNED NOT NULL,
+  created_at   TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (recording_id, user_id),
+  KEY idx_recording_like_user (user_id),
+  CONSTRAINT fk_recording_like_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

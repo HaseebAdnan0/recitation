@@ -2,13 +2,15 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useSession } from "@/components/auth/SessionProvider";
+import { SignInDialog } from "@/components/auth/SignInDialog";
 import { RecordingCard } from "@/components/recordings/RecordingCard";
 import { RecordingFilterSidebar } from "@/components/recordings/RecordingFilterSidebar";
 import { Button } from "@/components/ui/Button";
 import { Spinner } from "@/components/ui/Modal";
 import { recordingHeading, recordingOccasion } from "@/lib/recordings/labels";
 import { prepareForStudio } from "@/lib/recordings/open-in-studio";
-import type { Recording, RecordingFilter, RecordingFilters, RecordingListResponse } from "@/lib/recordings/types";
+import type { Recording, RecordingFilter, RecordingFilters, RecordingLike, RecordingListResponse, RecordingSort } from "@/lib/recordings/types";
 import { GuidedTour, HelpTourButton, type TourStep } from "@/components/tour/GuidedTour";
 import { useStudio } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -27,6 +29,12 @@ const TOUR_STEPS: TourStep[] = [
   },
 ];
 
+const SORTS: Array<{ value: RecordingSort; label: string }> = [
+  { value: "newest", label: "Newest" },
+  { value: "popular", label: "Most liked" },
+];
+const NO_LIKES: RecordingLike = { count: 0, mine: false };
+const LIKE_ERROR = "Your like was not saved. Try again.";
 const SEARCH_DELAY_MS = 300;
 const LOAD_ERROR = "The recordings failed to load. Check your connection and try again.";
 
@@ -46,6 +54,9 @@ export function RecordingsBrowser() {
   const router = useRouter();
   const setTimelineProject = useStudio((s) => s.setTimelineProject);
 
+  const { user } = useSession();
+  const [signInOpen, setSignInOpen] = useState(false);
+  const [sort, setSort] = useState<RecordingSort>("newest");
   const [filters, setFilters] = useState<RecordingFilters>({});
   const [searchText, setSearchText] = useState("");
   const [search, setSearch] = useState("");
@@ -75,7 +86,7 @@ export function RecordingsBrowser() {
     return () => window.clearTimeout(timer);
   }, [searchText]);
 
-  const key = new URLSearchParams({ ...filters, ...(search && { search }) }).toString();
+  const key = new URLSearchParams({ sort, ...filters, ...(search && { search }) }).toString();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -99,7 +110,11 @@ export function RecordingsBrowser() {
     try {
       const next = await fetchRecordings(key, loaded.page + 1);
       setLoaded((prev) =>
-        prev?.key === next.key ? { ...next, results: [...prev.results, ...next.results] } : prev,
+        prev?.key === next.key ? {
+              ...next,
+              results: [...prev.results, ...next.results],
+              likes: prev.likes && next.likes && { ...prev.likes, ...next.likes },
+            } : prev,
       );
     } catch {
       setError(LOAD_ERROR);
@@ -121,6 +136,33 @@ export function RecordingsBrowser() {
   function clearFilters() {
     setError(null);
     setFilters({});
+  }
+
+  function showLike(id: string, like: RecordingLike) {
+    setLoaded((prev) => prev && { ...prev, likes: { ...prev.likes, [id]: like } });
+  }
+
+  async function toggleLike({ id }: Recording) {
+    if (!user) {
+      setSignInOpen(true);
+      return;
+    }
+    setError(null);
+    const before = loaded?.likes?.[id] ?? NO_LIKES;
+    const liked = !before.mine;
+    showLike(id, { count: before.count + (liked ? 1 : -1), mine: liked });
+    try {
+      const res = await fetch("/api/recordings/like", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, liked }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      showLike(id, (await res.json()) as RecordingLike);
+    } catch {
+      showLike(id, before);
+      setError(LIKE_ERROR);
+    }
   }
 
   function togglePlay(recording: Recording) {
@@ -222,20 +264,46 @@ export function RecordingsBrowser() {
 
           {ready && (
             <>
-              <p className="text-sm text-muted" aria-live="polite">
-                {loaded.total === 0
-                  ? "No recordings match. Try fewer filters."
-                  : `${loaded.total.toLocaleString("en")} ${loaded.total === 1 ? "recording" : "recordings"}`}
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm text-muted" aria-live="polite">
+                  {loaded.total === 0
+                    ? "No recordings match. Try fewer filters."
+                    : `${loaded.total.toLocaleString("en")} ${loaded.total === 1 ? "recording" : "recordings"}`}
+                </p>
+                {loaded.likes && (
+                  <div
+                    role="group"
+                    aria-label="Sort"
+                    className="flex items-center gap-1 rounded-xl border border-border bg-surface p-1"
+                  >
+                    {SORTS.map(({ value, label }) => (
+                      <button
+                        key={value}
+                        type="button"
+                        aria-pressed={sort === value}
+                        onClick={() => setSort(value)}
+                        className={cn(
+                          "rounded-lg px-3 py-1.5 text-xs font-medium transition-colors",
+                          sort === value ? "bg-white/15 text-fg" : "text-muted hover:text-fg",
+                        )}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
               <ul data-tour="recordings-list" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {loaded.results.map((recording) => (
                   <RecordingCard
                     key={recording.id}
                     recording={recording}
+                    like={loaded.likes && (loaded.likes[recording.id] ?? NO_LIKES)}
                     playing={playing && current?.id === recording.id}
                     studioStatus={preparing?.id === recording.id ? preparing.status : null}
                     studioBusy={preparing !== null}
                     onTogglePlay={() => togglePlay(recording)}
+                    onToggleLike={() => void toggleLike(recording)}
                     onOpen={() => void openInStudio(recording)}
                   />
                 ))}
@@ -251,6 +319,8 @@ export function RecordingsBrowser() {
           )}
         </div>
       </div>
+
+      <SignInDialog open={signInOpen} onClose={() => setSignInOpen(false)} />
 
       <div
         className={cn(

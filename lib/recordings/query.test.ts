@@ -67,6 +67,13 @@ describe("queryRecordings", () => {
     expect(ids(all)).toEqual(["n2", "n9", "none", "old"]);
   });
 
+  it("puts the most liked first, then the newest", () => {
+    const all = [recording({ id: "old", year: 1430 }), recording({ id: "liked", year: 1420 }), recording({ id: "new", year: 1447 })];
+    const likes = new Map([["liked", { count: 2, mine: false }]]);
+    const { results } = queryRecordings(all, { filters: {}, sort: "popular", page: 1, likes });
+    expect(results.map((r) => r.id)).toEqual(["liked", "new", "old"]);
+  });
+
   it("pages through the matches", () => {
     const all = Array.from({ length: PAGE_SIZE + 1 }, (_, i) => recording({ id: String(i) }));
     const first = queryRecordings(all, { filters: {}, page: 1 });
