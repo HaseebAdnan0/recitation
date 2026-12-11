@@ -133,11 +133,7 @@ async function graphPost<T>(account: InstagramAccount, path: string, body: Recor
 }
 
 /** Trade the sign-in code for an access token and look up the shared account. */
-export async function connectAccount(
-  code: string,
-  redirect: string,
-  knownAccountId?: string,
-): Promise<InstagramAccount> {
+export async function connectAccount(code: string, redirect: string): Promise<InstagramAccount> {
   const grant = await graphGet<{ access_token: string; expires_in?: number }>(`${GRAPH}/oauth/access_token`, {
     client_id: META_APP_ID,
     client_secret: appSecret(),
@@ -149,16 +145,7 @@ export async function connectAccount(
     { fields: "id,username", access_token: grant.access_token },
     "assigned_instagram_accounts",
   );
-  // A user token lists no assigned accounts, so it is tried on the account connected before.
-  const account =
-    accounts.data[0] ??
-    (knownAccountId
-      ? await graphGet<{ id: string; username: string }>(
-          `${GRAPH}/${knownAccountId}`,
-          { fields: "id,username", access_token: grant.access_token },
-          "known_account",
-        )
-      : undefined);
+  const account = accounts.data[0];
   if (!account) throw new InstagramError("No Instagram account was shared.");
   return {
     id: account.id,
