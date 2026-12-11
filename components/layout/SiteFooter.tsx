@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { BRAND_NAME } from "@/lib/brand";
 
 const LINKS = [
+  { href: "/about", label: "About" },
   { href: "/privacy-policy", label: "Privacy policy" },
   { href: "/terms", label: "Terms of service" },
 ];
@@ -31,7 +32,7 @@ export function SiteFooter() {
             </Fragment>
           ))}
         </span>
-        <nav aria-label="Legal" className="flex gap-5">
+        <nav aria-label="Site" className="flex gap-5">
           {LINKS.map(({ href, label }) => (
             <Link key={href} href={href} className="hover:text-fg">
               {label}
