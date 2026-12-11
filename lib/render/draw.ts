@@ -136,7 +136,7 @@ export function drawTextLayer(
   // Text block (measured, then centered vertically as a group)
   const maxWidth = cw * 0.84;
   const arabicPx = config.arabicSize * scale;
-  const arabicLH = arabicPx * 1.75;
+  const arabicLH = arabicPx * config.lineSpacing;
   const translationPx = config.translationSize * scale;
   const translationLH = translationPx * 1.5;
   const gap = arabicPx * 0.7;

@@ -136,6 +136,17 @@ export function ControlPanel({
             onChange={(v) => updateConfig({ arabicSize: v })}
           />
 
+          {/* Line spacing */}
+          <Slider
+            label="Arabic line spacing"
+            value={config.lineSpacing}
+            min={1.4}
+            max={3}
+            step={0.1}
+            suffix="×"
+            onChange={(v) => updateConfig({ lineSpacing: v })}
+          />
+
           {/* Translation */}
           <div className="space-y-3">
             <Toggle

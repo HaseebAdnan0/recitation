@@ -1,9 +1,10 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import type { Ayah, StudioSource, TimelineSegment } from "@/lib/types";
+import type { Ayah, StudioSource, TimelineSegment, VerseTiming } from "@/lib/types";
 import type { CompiledTimeline } from "@/lib/render/audio-fades";
 import { sourcePositionAtSceneMs } from "@/lib/render/audio-fades";
+import { laneToScene, layoutTimeline, sceneToLane } from "@/lib/render/timeline-layout";
 import { useStudio } from "@/lib/store";
 import { getSurah, getSurahs } from "@/lib/quran/api";
 import { parseVerseKey } from "@/lib/quran/segments";
@@ -14,6 +15,8 @@ import { Modal } from "@/components/ui/Modal";
 import { TimestampInput } from "@/components/ui/TimestampInput";
 
 const NUDGE_MS = 200;
+/** Neighbouring ayahs' detected times can overlap by this much. */
+const TIMING_SLACK_MS = 250;
 
 type DockMode = "timeline" | "list";
 
@@ -84,11 +87,17 @@ export function TimelineDock({
   });
 
   const trackRef = useRef<HTMLDivElement>(null);
+  /** The selected cut, by where it starts in the recording. */
+  const [selectedCutMs, setSelectedCutMs] = useState<number | null>(null);
+
+  const layout = useMemo(() => layoutTimeline(timeline, segments, sources), [timeline, segments, sources]);
+  const selectedCut = layout.cuts.find((cut) => cut.startMs === selectedCutMs) ?? null;
 
   const selectedSegment = useMemo(
     () => segments.find((s) => s.id === selectedSegmentId) ?? segments[0] ?? null,
     [segments, selectedSegmentId],
   );
+  const highlightedId = selectedCut ? null : selectedSegment?.id;
   const selectedIndex = selectedSegment ? segments.findIndex((s) => s.id === selectedSegment.id) : -1;
   const selectedSource = selectedSegment ? sources[selectedSegment.sourceId] : undefined;
 
@@ -119,11 +128,20 @@ export function TimelineDock({
     const prev =
       [...avail]
         .reverse()
-        .find((t) => t.endMs <= selectedSegment.startMs + 250 && t.startMs < selectedSegment.startMs) ?? null;
+        .find((t) => t.endMs <= selectedSegment.startMs + TIMING_SLACK_MS && t.startMs < selectedSegment.startMs) ?? null;
     const next =
-      avail.find((t) => t.startMs >= selectedSegment.endMs - 250 && t.endMs > selectedSegment.endMs) ?? null;
-    return { prev, next };
-  }, [selectedSegment, selectedSource]);
+      avail.find((t) => t.startMs >= selectedSegment.endMs - TIMING_SLACK_MS && t.endMs > selectedSegment.endMs) ?? null;
+    const isOnTimeline = (t: VerseTiming) =>
+      segments.some(
+        (s) =>
+          s.sourceId === selectedSegment.sourceId &&
+          Math.min(s.endMs, t.endMs) - Math.max(s.startMs, t.startMs) > TIMING_SLACK_MS,
+      );
+    return {
+      prev: prev && !isOnTimeline(prev) ? prev : null,
+      next: next && !isOnTimeline(next) ? next : null,
+    };
+  }, [selectedSegment, selectedSource, segments]);
 
   /** Current playhead mapped back to absolute ms inside `selectedSegment`'s source recording. */
   const playheadSourceMs = useMemo(() => {
@@ -132,16 +150,24 @@ export function TimelineDock({
     return Math.round(pos.sourceMs);
   }, [timeline, sceneMs, selectedSegment]);
 
+  function chooseSegment(id: string) {
+    setSelectedCutMs(null);
+    selectSegment(id);
+  }
+
   function scrubAtClientX(clientX: number) {
     const el = trackRef.current;
     if (!el || timeline.durationMs <= 0) return;
     const rect = el.getBoundingClientRect();
     const ratio = clamp((clientX - rect.left) / Math.max(1, rect.width), 0, 1);
-    onSeek(Math.round(ratio * timeline.durationMs));
+    onSeek(Math.round(laneToScene(layout, ratio * layout.durationMs)));
   }
 
   function startTrackScrub(e: React.PointerEvent<HTMLDivElement>) {
     if (e.button !== 0) return;
+    // Capturing the pointer keeps the click from reaching the block under it.
+    const block = (e.target as Element).closest<HTMLElement>("[data-segment-id]");
+    if (block?.dataset.segmentId) chooseSegment(block.dataset.segmentId);
     e.currentTarget.setPointerCapture(e.pointerId);
     scrubAtClientX(e.clientX);
   }
@@ -162,11 +188,13 @@ export function TimelineDock({
     const rect = trackRef.current.getBoundingClientRect();
     const startX = e.clientX;
     const initialMs = seg[edge];
-    const msPerPx = timeline.durationMs / Math.max(1, rect.width);
+    const msPerPx = layout.durationMs / Math.max(1, rect.width);
+    let sameEdit = false;
 
     const onMove = (ev: PointerEvent) => {
       const deltaMs = Math.round((ev.clientX - startX) * msPerPx);
-      updateSegment(seg.id, { [edge]: initialMs + deltaMs });
+      updateSegment(seg.id, { [edge]: initialMs + deltaMs }, { sameEdit });
+      sameEdit = true;
     };
     const onUp = () => {
       window.removeEventListener("pointermove", onMove);
@@ -253,8 +281,11 @@ export function TimelineDock({
     setAddOpen(false);
   }
 
-  const totalDur = Math.max(1, timeline.durationMs);
-  const playheadPct = clamp((sceneMs / totalDur) * 100, 0, 100);
+  const totalDur = Math.max(1, layout.durationMs);
+  const lanePct = (laneMs: number) => clamp((laneMs / totalDur) * 100, 0, 100);
+  const playheadPct = lanePct(sceneToLane(layout, sceneMs));
+  const videoStartPct = lanePct(sceneToLane(layout, 0));
+  const videoEndPct = lanePct(sceneToLane(layout, timeline.durationMs, "end"));
   const fadeInPct = clamp((timeline.fadeIn.durationMs / totalDur) * 100, 0, 45);
   const fadeOutPct = clamp((timeline.fadeOut.durationMs / totalDur) * 100, 0, 45);
   const chosenSurahMeta = getSurah(pickSurah) ?? surahs[0];
@@ -264,9 +295,9 @@ export function TimelineDock({
     const count = 5;
     return Array.from({ length: count + 1 }, (_, i) => ({
       pct: (i / count) * 100,
-      ms: Math.round((timeline.durationMs * i) / count),
+      ms: Math.round(laneToScene(layout, (layout.durationMs * i) / count)),
     }));
-  }, [timeline.durationMs]);
+  }, [layout]);
 
   return (
     <section
@@ -348,7 +379,11 @@ export function TimelineDock({
           {/* Interactive time ruler + visual segment track */}
           <div data-tour="studio-timeline" className="space-y-1">
             <div className="flex items-center justify-between text-[11px] text-faint">
-              <span>Click any ayah to edit it, or drag its gold edges to trim or extend.</span>
+              <span>
+                Click any ayah to edit it, or drag its gold edges to trim or extend.
+                {layout.cuts.length > 0 &&
+                  " Gray parts of the recording are not in your video. Drag an edge over one, or click it, to bring it back."}
+              </span>
             </div>
             {/* Ruler */}
             <div
@@ -377,13 +412,37 @@ export function TimelineDock({
               onPointerMove={moveTrackScrub}
               className="relative h-14 w-full cursor-pointer select-none overflow-hidden rounded-xl border border-border bg-bg"
             >
+              {/* Parts of the recording the video leaves out */}
+              {layout.cuts.map((cut) => (
+                <button
+                  key={cut.startMs}
+                  type="button"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={() => setSelectedCutMs(cut.startMs)}
+                  aria-label={`Unused audio, ${formatTimestamp(cut.startMs)} to ${formatTimestamp(cut.endMs)}`}
+                  title="Not in your video"
+                  style={{
+                    left: `${lanePct(cut.laneStartMs)}%`,
+                    width: `${lanePct(cut.laneEndMs - cut.laneStartMs)}%`,
+                  }}
+                  className={cn(
+                    "absolute inset-y-1 overflow-hidden rounded-lg border border-dashed bg-white/[0.04] text-[10px] tabular-nums transition-colors",
+                    cut === selectedCut
+                      ? "border-gold text-fg"
+                      : "border-border text-faint hover:border-border-strong hover:text-muted",
+                  )}
+                >
+                  {Math.round((cut.endMs - cut.startMs) / 1000)}s
+                </button>
+              ))}
+
               {/* Segment blocks */}
               {segments.map((seg) => {
                 const span = segmentSceneSpan.get(seg.id);
                 if (!span) return null;
-                const leftPct = (span.startMs / totalDur) * 100;
-                const widthPct = Math.max(1.5, ((span.endMs - span.startMs) / totalDur) * 100);
-                const isSelected = seg.id === selectedSegment?.id;
+                const leftPct = lanePct(sceneToLane(layout, span.startMs));
+                const widthPct = Math.max(0.5, lanePct(sceneToLane(layout, span.endMs, "end")) - leftPct);
+                const isSelected = seg.id === highlightedId;
                 const clipNum = clipBadges.get(seg.clipId ?? seg.sourceId) ?? 1;
                 const repeatBadge = repeatBadges.get(seg.id);
                 const ayahText = ayahByKey.get(seg.verseKey)?.arabic ?? "";
@@ -391,16 +450,13 @@ export function TimelineDock({
                 return (
                   <div
                     key={seg.id}
+                    data-segment-id={seg.id}
                     role="button"
                     tabIndex={0}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      selectSegment(seg.id);
-                    }}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" || e.key === " ") {
                         e.preventDefault();
-                        selectSegment(seg.id);
+                        chooseSegment(seg.id);
                       }
                     }}
                     style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
@@ -454,8 +510,8 @@ export function TimelineDock({
               {/* Fade-in visual ramp overlay */}
               {fadeInPct > 0 && (
                 <div
-                  className="pointer-events-none absolute inset-y-0 left-0 z-25"
-                  style={{ width: `${fadeInPct}%` }}
+                  className="pointer-events-none absolute inset-y-0 z-25"
+                  style={{ left: `${videoStartPct}%`, width: `${fadeInPct}%` }}
                 >
                   <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-full w-full">
                     <polygon points="0,0 100,0 0,100" fill="rgba(0,0,0,0.55)" />
@@ -467,8 +523,8 @@ export function TimelineDock({
               {/* Fade-out visual ramp overlay */}
               {fadeOutPct > 0 && (
                 <div
-                  className="pointer-events-none absolute inset-y-0 right-0 z-25"
-                  style={{ width: `${fadeOutPct}%` }}
+                  className="pointer-events-none absolute inset-y-0 z-25"
+                  style={{ right: `${100 - videoEndPct}%`, width: `${fadeOutPct}%` }}
                 >
                   <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-full w-full">
                     <polygon points="0,0 100,0 100,100" fill="rgba(0,0,0,0.55)" />
@@ -487,8 +543,41 @@ export function TimelineDock({
             </div>
           </div>
 
+          {/* Selected cut: bring it back */}
+          {selectedCut && (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2.5 text-xs text-muted">
+              <span className="mr-auto tabular-nums">
+                {formatTimestamp(selectedCut.startMs)} to {formatTimestamp(selectedCut.endMs)} of the recording is
+                not in your video.
+              </span>
+              {([
+                [selectedCut.beforeId, { endMs: selectedCut.endMs }],
+                [selectedCut.afterId, { startMs: selectedCut.startMs }],
+              ] as const).map(([id, patch]) => {
+                const seg = segments.find((s) => s.id === id);
+                if (!seg) return null;
+                return (
+                  <Button
+                    key={seg.id}
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      updateSegment(seg.id, patch);
+                      chooseSegment(seg.id);
+                    }}
+                  >
+                    Add to {seg.verseKey}
+                  </Button>
+                );
+              })}
+              <Button size="sm" variant="ghost" onClick={() => setSelectedCutMs(null)}>
+                Close
+              </Button>
+            </div>
+          )}
+
           {/* Selected segment editing bar */}
-          {selectedSegment && (
+          {selectedSegment && !selectedCut && (
             <div
               data-tour="studio-segment-bar"
               className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-border bg-surface px-3 py-2.5"

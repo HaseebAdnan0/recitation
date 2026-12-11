@@ -206,6 +206,8 @@ export interface StudioConfig {
   resolution: ExportResolution;
   /** Arabic font size in px, expressed at the 1080-wide reference canvas. */
   arabicSize: number;
+  /** Arabic line height, as a multiple of `arabicSize`. */
+  lineSpacing: number;
   showTranslation: boolean;
   translationId: number;
   translationSize: number;

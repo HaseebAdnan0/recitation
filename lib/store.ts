@@ -31,6 +31,7 @@ export const DEFAULT_CONFIG: StudioConfig = {
   aspectRatio: "16:9",
   resolution: "1080p",
   arabicSize: 72,
+  lineSpacing: 2.1,
   showTranslation: true,
   translationId: DEFAULT_TRANSLATION_ID,
   translationSize: 32,
@@ -131,6 +132,8 @@ interface StudioState {
   updateSegment: (
     id: string,
     patch: Partial<Pick<TimelineSegment, "startMs" | "endMs" | "startWord" | "endWord" | "verseKey" | "surah" | "ayah">>,
+    /** `sameEdit` continues the previous change, such as a drag, as one undo step. */
+    options?: { sameEdit?: boolean },
   ) => void;
   removeSegment: (id: string) => void;
   addSegment: (segment: Omit<TimelineSegment, "id">, afterId?: string | null) => void;
@@ -156,6 +159,21 @@ function keepTrims(
     startWord: sameFirst ? state.startWord : null,
     endWord: sameLast ? state.endWord : null,
   };
+}
+
+/** The shortest an ayah can be trimmed to. */
+const MIN_SEGMENT_MS = 100;
+
+/**
+ * The next segment along when it plays straight on from this one in the same
+ * recording. Growing an ayah over it moves its edge, so no audio plays twice.
+ */
+function neighbour(segments: TimelineSegment[], index: number, step: -1 | 1): TimelineSegment | null {
+  const current = segments[index];
+  const other = segments[index + step];
+  if (!other || other.sourceId !== current.sourceId || other.clipId !== current.clipId) return null;
+  const [earlier, later] = step === 1 ? [current, other] : [other, current];
+  return earlier.endMs <= later.startMs ? other : null;
 }
 
 function pushHistory(history: TimelineSegment[][], current: TimelineSegment[]): TimelineSegment[][] {
@@ -428,30 +446,30 @@ export const useStudio = create<StudioState>((set) => ({
 
   selectSegment: (id) => set({ selectedSegmentId: id }),
 
-  updateSegment: (id, patch) =>
+  updateSegment: (id, patch, options) =>
     set((s) => {
       const idx = s.segments.findIndex((seg) => seg.id === id);
       if (idx === -1) return {};
       const current = s.segments[idx];
-      const srcDur = s.sources[current.sourceId]?.durationMs;
-      const startMs =
-        patch.startMs !== undefined ? Math.max(0, Math.round(patch.startMs)) : current.startMs;
-      const maxEnd = srcDur && srcDur > 0 ? srcDur : Infinity;
-      const rawEnd = patch.endMs !== undefined ? Math.round(patch.endMs) : current.endMs;
-      const endMs = Math.min(maxEnd, Math.max(startMs + 100, rawEnd));
+      const before = neighbour(s.segments, idx, -1);
+      const after = neighbour(s.segments, idx, 1);
+      const recordingEndMs = s.sources[current.sourceId]?.durationMs || Infinity;
 
-      const next = s.segments.map((seg, i) =>
-        i === idx
-          ? {
-              ...seg,
-              ...patch,
-              startMs: Math.min(startMs, endMs - 100),
-              endMs,
-            }
-          : seg,
-      );
+      const earliestMs = before ? before.startMs + MIN_SEGMENT_MS : 0;
+      const latestMs = after ? after.endMs - MIN_SEGMENT_MS : recordingEndMs;
+      const wantedStartMs = Math.round(patch.startMs ?? current.startMs);
+      const wantedEndMs = Math.round(patch.endMs ?? current.endMs);
+      const endMs = Math.min(latestMs, Math.max(wantedEndMs, Math.max(wantedStartMs, earliestMs) + MIN_SEGMENT_MS));
+      const startMs = Math.max(0, Math.min(Math.max(wantedStartMs, earliestMs), endMs - MIN_SEGMENT_MS));
+
+      const next = s.segments.map((seg) => {
+        if (seg === current) return { ...seg, ...patch, startMs, endMs };
+        if (seg === before) return { ...seg, endMs: Math.min(seg.endMs, startMs) };
+        if (seg === after) return { ...seg, startMs: Math.max(seg.startMs, endMs) };
+        return seg;
+      });
       return {
-        history: pushHistory(s.history, s.segments),
+        ...(options?.sameEdit ? {} : { history: pushHistory(s.history, s.segments) }),
         future: [],
         segments: next,
       };
