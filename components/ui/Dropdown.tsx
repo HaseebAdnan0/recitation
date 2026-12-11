@@ -10,6 +10,9 @@ export interface DropdownOption<T extends string> {
   detail?: string;
 }
 
+/** A list longer than this gets its own search box. */
+const SEARCHABLE_OPTIONS = 12;
+
 /** A button that opens a list to choose from. */
 export function Dropdown<T extends string>({
   label,
@@ -30,8 +33,11 @@ export function Dropdown<T extends string>({
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
   const ref = useRef<HTMLDivElement>(null);
   const selected = options.find((option) => option.value === value);
+  const wanted = search.trim().toLowerCase();
+  const found = options.filter((option) => option.label.toLowerCase().includes(wanted));
 
   useEffect(() => {
     if (!open) return;
@@ -53,7 +59,10 @@ export function Dropdown<T extends string>({
     <div ref={ref} className={cn("relative", className)}>
       <button
         type="button"
-        onClick={() => setOpen((isOpen) => !isOpen)}
+        onClick={() => {
+          setSearch("");
+          setOpen((isOpen) => !isOpen);
+        }}
         aria-label={selected ? `${label}: ${selected.label}` : label}
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -69,33 +78,45 @@ export function Dropdown<T extends string>({
       </button>
       {open && (
         <div
-          role="listbox"
-          aria-label={label}
           className={cn(
-            "absolute z-30 mt-1 w-max min-w-full rounded-xl border border-border bg-bg-soft p-1 shadow-2xl",
+            "absolute z-30 mt-1 w-max min-w-full max-w-[min(22rem,calc(100vw-2.5rem))] rounded-xl border border-border bg-bg-soft p-1 shadow-2xl",
             align === "right" ? "right-0" : "left-0",
           )}
         >
-          {options.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              role="option"
-              aria-selected={option.value === value}
-              onClick={() => {
-                onChange(option.value);
-                setOpen(false);
-              }}
-              className={cn(
-                "flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm transition-colors hover:bg-white/5",
-                option.value === value ? "text-emerald" : "text-fg",
-              )}
-            >
-              {option.icon}
-              <span className="flex-1 whitespace-nowrap">{option.label}</span>
-              {option.detail && <span className="whitespace-nowrap pl-3 text-xs tabular-nums text-muted">{option.detail}</span>}
-            </button>
-          ))}
+          {options.length > SEARCHABLE_OPTIONS && (
+            <input
+              type="search"
+              autoFocus
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={`Find a ${label.toLowerCase()}`}
+              aria-label={`Find a ${label.toLowerCase()}`}
+              className="mb-1 h-9 w-full rounded-lg border border-border bg-surface px-2.5 text-sm text-fg outline-none focus:border-border-strong"
+            />
+          )}
+          <div role="listbox" aria-label={label} className="max-h-72 overflow-y-auto">
+            {found.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                role="option"
+                aria-selected={option.value === value}
+                onClick={() => {
+                  onChange(option.value);
+                  setOpen(false);
+                }}
+                className={cn(
+                  "flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm transition-colors hover:bg-white/5",
+                  option.value === value ? "text-emerald" : "text-fg",
+                )}
+              >
+                {option.icon}
+                <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                {option.detail && <span className="whitespace-nowrap pl-3 text-xs tabular-nums text-muted">{option.detail}</span>}
+              </button>
+            ))}
+            {found.length === 0 && <p className="px-2.5 py-2 text-sm text-muted">Nothing found</p>}
+          </div>
         </div>
       )}
     </div>

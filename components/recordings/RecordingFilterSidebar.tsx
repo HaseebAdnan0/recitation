@@ -1,5 +1,5 @@
-import { useState } from "react";
 import { Button } from "@/components/ui/Button";
+import { Dropdown } from "@/components/ui/Dropdown";
 import { Eyebrow } from "@/components/ui/controls";
 import { getSurah } from "@/lib/quran/api";
 import { setLabel } from "@/lib/recordings/labels";
@@ -14,12 +14,8 @@ import {
   type RecordingPrayer,
   type RecordingType,
 } from "@/lib/recordings/types";
-import { cn } from "@/lib/utils";
 
 const TYPE_ORDER = Object.keys(RECORDING_TYPES);
-
-/** A list longer than this gets its own search box. */
-const SEARCHABLE_CHOICES = 12;
 
 interface Choice extends RecordingOption {
   label: string;
@@ -44,82 +40,13 @@ const CHOICE_ORDER: Record<RecordingFilter, (a: Choice, b: Choice) => number> = 
   set: (a, b) => a.label.localeCompare(b.label),
 };
 
-interface FilterProps {
-  title: string;
-  allLabel: string;
-  choices: Choice[];
-  selected: string;
-  onChoose: (value: string) => void;
-}
-
-function FilterList({ title, allLabel, choices, selected, onChoose }: FilterProps) {
-  const [search, setSearch] = useState("");
-  const wanted = search.trim().toLowerCase();
-  const found = choices.filter(({ label }) => label.toLowerCase().includes(wanted));
-  const rows = [...(wanted ? [] : [{ value: "", label: allLabel, count: null }]), ...found];
-  return (
-    <div className="space-y-1.5">
-      <Eyebrow>{title}</Eyebrow>
-      {choices.length > SEARCHABLE_CHOICES && (
-        <input
-          type="search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder={`Find a ${title.toLowerCase()}`}
-          aria-label={`Find a ${title.toLowerCase()}`}
-          className="h-9 w-full rounded-xl border border-border bg-surface-2 px-3 text-sm text-fg outline-none transition-colors focus:border-border-strong"
-        />
-      )}
-      <div role="group" aria-label={title} className="max-h-64 lg:max-h-96 space-y-0.5 overflow-y-auto">
-        {rows.map(({ value, label, count }) => (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={value === selected}
-            onClick={() => onChoose(value)}
-            className={cn(
-              "flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm transition-colors",
-              value === selected ? "bg-emerald/15 text-emerald" : "text-muted hover:bg-white/[0.06] hover:text-fg",
-            )}
-          >
-            <span>{label}</span>
-            {count !== null && <span className="text-xs tabular-nums text-faint">{count.toLocaleString("en")}</span>}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function FilterSelect({ title, allLabel, choices, selected, onChoose }: FilterProps) {
-  return (
-    <label className="block space-y-1.5">
-      <Eyebrow>{title}</Eyebrow>
-      <select
-        value={selected}
-        onChange={(e) => onChoose(e.target.value)}
-        className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-sm text-fg outline-none transition-colors focus:border-border-strong"
-      >
-        <option value="" className="bg-bg-soft">
-          {allLabel}
-        </option>
-        {choices.map(({ value, label, count }) => (
-          <option key={value} value={value} className="bg-bg-soft">
-            {`${label} (${count.toLocaleString("en")})`}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
 const FILTERS = [
-  { name: "type", title: "Type", allLabel: "All types", Control: FilterList },
-  { name: "reciter", title: "Reciter", allLabel: "All reciters", Control: FilterList },
-  { name: "year", title: "Year", allLabel: "All years", Control: FilterSelect },
-  { name: "prayer", title: "Prayer", allLabel: "All prayers", Control: FilterSelect },
-  { name: "surah", title: "Surah", allLabel: "All surahs", Control: FilterSelect },
-  { name: "set", title: "Quran set or riwayah", allLabel: "All sets", Control: FilterSelect },
+  { name: "type", title: "Type", allLabel: "All types" },
+  { name: "reciter", title: "Reciter", allLabel: "All reciters" },
+  { name: "year", title: "Year", allLabel: "All years" },
+  { name: "prayer", title: "Prayer", allLabel: "All prayers" },
+  { name: "surah", title: "Surah", allLabel: "All surahs" },
+  { name: "set", title: "Set or riwayah", allLabel: "All sets" },
 ] as const satisfies ReadonlyArray<{ name: RecordingFilter; [key: string]: unknown }>;
 
 function choicesFor(filter: RecordingFilter, options: RecordingOption[], selected: string): Choice[] {
@@ -145,20 +72,24 @@ export function RecordingFilterSidebar({
   onClear: () => void;
 }) {
   return (
-    <div className="space-y-5">
-      {FILTERS.map(({ name, title, allLabel, Control }) => {
+    <div className="space-y-4">
+      {FILTERS.map(({ name, title, allLabel }) => {
         const selected = filters[name] ?? "";
         const choices = choicesFor(name, options[name], selected);
         if (choices.length === 0 || name === hidden) return null;
         return (
-          <Control
-            key={name}
-            title={title}
-            allLabel={allLabel}
-            choices={choices}
-            selected={selected}
-            onChoose={(value) => onChoose(name, value)}
-          />
+          <div key={name} className="space-y-1.5">
+            <Eyebrow>{title}</Eyebrow>
+            <Dropdown
+              label={title}
+              options={[
+                { value: "", label: allLabel },
+                ...choices.map(({ value, label, count }) => ({ value, label, detail: count.toLocaleString("en") })),
+              ]}
+              value={selected}
+              onChange={(value) => onChoose(name, value)}
+            />
+          </div>
         );
       })}
       {Object.keys(filters).length > 0 && (
