@@ -23,7 +23,7 @@
 
 import { resolveExportDimensions } from "@/lib/utils";
 import { drawScene, ensureFontsReady } from "@/lib/render/draw";
-import { activeIndexAt } from "@/lib/render/timing";
+import { textStateAt } from "@/lib/render/text-state";
 import {
   resolveBackgroundUrl,
   loadBackgroundImage,
@@ -280,8 +280,8 @@ async function exportVideoRealtime(
   // Draw the first frame so the recording opens on real content.
   drawScene(ctx, width, height, {
     config,
-    arabic: verses[0]?.arabic ?? "",
-    translation: verses[0]?.translation,
+    content: verses[0],
+    state: textStateAt(timeline, timeline.audioStartMs),
     ...backgroundAt(0),
   });
 
@@ -371,6 +371,11 @@ async function exportVideoRealtime(
     audio?.addEventListener("ended", onEnded);
     if (bufferSource) bufferSource.onended = onEnded;
 
+    const drawAt = (ms: number) => {
+      const state = textStateAt(timeline, ms);
+      drawScene(ctx, width, height, { config, content: verses[state.index], state, ...backgroundAt(ms) });
+    };
+
     const tick = () => {
       if (stopped) return;
       const audioMs = compiledTimeline
@@ -379,31 +384,13 @@ async function exportVideoRealtime(
       const ended = compiledTimeline ? audioMs >= endMs : audioMs >= endMs || Boolean(audio?.ended);
       if (ended) {
         // Draw the final verse one last time, then stop.
-        const lastIdx = activeIndexAt(timeline, endMs);
-        const last = verses[lastIdx];
-        if (last) {
-          drawScene(ctx, width, height, {
-            config,
-            arabic: last.arabic,
-            translation: last.translation,
-            ...backgroundAt(endMs),
-          });
-        }
+        drawAt(endMs);
         onProgress({ stage: "rendering", progress: 1 });
         stop();
         return;
       }
 
-      const idx = activeIndexAt(timeline, audioMs);
-      const verse = verses[idx];
-      if (verse) {
-        drawScene(ctx, width, height, {
-          config,
-          arabic: verse.arabic,
-          translation: verse.translation,
-          ...backgroundAt(audioMs),
-        });
-      }
+      drawAt(audioMs);
 
       const progress = Math.min(
         1,

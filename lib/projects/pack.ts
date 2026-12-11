@@ -1,4 +1,4 @@
-import type { StudioProject } from "@/lib/projects/types";
+import { PROJECT_VERSION, type StudioProject } from "@/lib/projects/types";
 import type { BackgroundAsset } from "@/lib/types";
 
 // A project can't be saved as it is: object URLs die with the page. Packing
@@ -51,7 +51,7 @@ export function packProject(projectId: string, project: StudioProject): PackedPr
     background: withUrls(clip.background, (url, part) => fileKey(url, `${clip.id}-${part}`)),
   }));
   return {
-    project: { ...project, sources, config: { ...project.config, backgrounds } },
+    project: { ...project, version: PROJECT_VERSION, sources, config: { ...project.config, backgrounds } },
     files: new Map([...keys].map(([url, key]) => [key, url])),
   };
 }

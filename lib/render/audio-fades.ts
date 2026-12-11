@@ -11,7 +11,7 @@
 // ─────────────────────────────────────────────────────────────────────────
 
 import type { AudioFade, AudioFadeConfig } from "@/lib/types";
-import type { Timeline } from "@/lib/render/timing";
+import type { Timeline, WordTime } from "@/lib/render/timing";
 
 /** Max natural pause between consecutive ayahs of the same clip to keep continuous. */
 const CONTINUOUS_GAP_MAX_MS = 2500;
@@ -32,6 +32,9 @@ export interface TimelineScreenInput {
   sourceId: string;
   segmentId: string;
   clipId?: string;
+  continues?: boolean;
+  /** In the source's time. */
+  wordTimes?: WordTime[];
 }
 
 /** One continuous span of source audio placed onto the output timeline. */
@@ -66,6 +69,9 @@ export interface CompiledEntry {
   /** Output scene end time (ms). */
   sceneEndMs: number;
   sliceIndex: number;
+  continues?: boolean;
+  /** In scene time. */
+  wordTimes?: WordTime[];
 }
 
 export interface NormalizedFade {
@@ -230,6 +236,8 @@ export function compileTimeline(
         sceneStartMs,
         sceneEndMs,
         sliceIndex,
+        continues: s.continues,
+        wordTimes: s.wordTimes?.map(([index, ms]) => [index, audioOriginInScene + ms]),
       };
     });
 
@@ -244,6 +252,8 @@ export function compileTimeline(
     number: e.number,
     startMs: e.sceneStartMs,
     endMs: e.sceneEndMs,
+    continues: e.continues,
+    wordTimes: e.wordTimes,
   }));
 
   return {

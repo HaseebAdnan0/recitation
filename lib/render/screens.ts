@@ -11,6 +11,7 @@
 // follow Arabic word order.
 // ─────────────────────────────────────────────────────────────────────────
 
+import type { WordTime } from "@/lib/render/timing";
 import type { AyahWord, VerseTiming, WaqfMark } from "@/lib/types";
 
 /** Ayahs longer than this are split across screens. */
@@ -26,6 +27,12 @@ export interface Screen {
   startMs: number;
   endMs: number;
   arabic: string;
+  /** The same Arabic a word at a time, where words are known. */
+  arabicWords?: string[];
+  /** When those words are said, in the source's time. */
+  wordTimes?: WordTime[];
+  /** Shows the same words as the screen before. */
+  continues?: boolean;
   translation?: string;
   /** Optional segment metadata carried through for multi-clip timelines. */
   surah?: number;
@@ -40,6 +47,8 @@ interface ScreenSource {
   words?: AyahWord[];
   arabic: string;
   translation?: string;
+  /** Words heard, in the order they were said, by position in the ayah. */
+  heard?: Array<[position: number, startMs: number]>;
   /** Word range actually recited (trimmed passages). */
   fromWord?: number | null;
   toWord?: number | null;
@@ -146,8 +155,15 @@ function screensForAyah(source: ScreenSource): Screen[] {
   const recited = source.words.filter(
     (w) => w.position >= (source.fromWord ?? 1) && w.position <= (source.toWord ?? Infinity),
   );
+  const wordsShown = (words: AyahWord[], startMs: number, endMs: number) => ({
+    arabicWords: words.map(({ textUthmani }) => textUthmani),
+    wordTimes: source.heard?.flatMap(([position, ms]): WordTime[] => {
+      const index = words.findIndex((word) => word.position === position);
+      return index >= 0 && ms >= startMs && ms < endMs ? [[index, ms]] : [];
+    }),
+  });
   const points = splitPoints(recited);
-  if (points.length === 0) return [whole];
+  if (points.length === 0) return [{ ...whole, ...wordsShown(recited, timing.startMs, timing.endMs) }];
 
   const translations = source.translation
     ? splitTranslation(source.translation, points.length + 1)
@@ -174,7 +190,12 @@ function screensForAyah(source: ScreenSource): Screen[] {
   screens[0].startMs = timing.startMs;
   screens[screens.length - 1].endMs = timing.endMs;
   for (let i = 1; i < screens.length; i++) screens[i].startMs = screens[i - 1].endMs;
-  return screens.map((s) => ({ ...s, startMs: Math.round(s.startMs), endMs: Math.round(s.endMs) }));
+  return screens.map((s, i) => ({
+    ...s,
+    ...wordsShown(recited.slice(bounds[i] + 1, bounds[i + 1] + 1), s.startMs, s.endMs),
+    startMs: Math.round(s.startMs),
+    endMs: Math.round(s.endMs),
+  }));
 }
 
 /**

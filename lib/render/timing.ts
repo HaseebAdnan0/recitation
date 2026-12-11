@@ -8,7 +8,13 @@ export interface TimelineEntry {
   startMs: number;
   /** Absolute end within the audio file (ms). */
   endMs: number;
+  /** Shows the same words as the entry before, so the text must not blink. */
+  continues?: boolean;
+  /** When each word of the Arabic on screen is said, in order: its index and time. */
+  wordTimes?: WordTime[];
 }
+
+export type WordTime = [index: number, startMs: number];
 
 export interface Timeline {
   entries: TimelineEntry[];

@@ -17,6 +17,9 @@ const PUNCTUATION_PULL = 14;
 /** How many characters off the estimate a cut may move to avoid ending on "the" or "of". */
 const DANGLING_PUSH = 10;
 
+/** The same for a cut inside brackets, which leaves half a pair on each side. */
+const BRACKET_PUSH = 30;
+
 const DANGLING = new Set(["a", "an", "the", "of", "to", "in", "and", "or", "for", "from", "with", "is", "are", "who", "that", "by", "on", "their", "his", "your", "our", "its"]);
 
 interface TextWord {
@@ -69,6 +72,11 @@ function findAnchors(text: TextWord[], words: AyahWord[]): Anchor[] {
   return anchors;
 }
 
+function isInsideBrackets(text: string, at: number): boolean {
+  const before = text.slice(0, at);
+  return before.lastIndexOf("[") > before.lastIndexOf("]") || before.lastIndexOf("(") > before.lastIndexOf(")");
+}
+
 /** Where in `text` each Arabic word begins; the last entry is the end of the text. */
 function cutPoints(text: string, words: AyahWord[]): number[] {
   const textWords = wordsIn(text);
@@ -77,7 +85,7 @@ function cutPoints(text: string, words: AyahWord[]): number[] {
     const previous = text.slice(textWords[i].start, textWords[i].end);
     const isPunctuated = /[.,;:!?—–]["'”’\])]*$/.test(previous);
     const cost = isPunctuated ? -PUNCTUATION_PULL : DANGLING.has(previous.toLowerCase()) ? DANGLING_PUSH : 0;
-    return { at: start, cost };
+    return { at: start, cost: isInsideBrackets(text, start) ? cost + BRACKET_PUSH : cost };
   });
 
   const cuts = [0];

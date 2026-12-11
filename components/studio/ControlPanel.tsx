@@ -135,6 +135,17 @@ export function ControlPanel({
             )}
           </div>
 
+          <Toggle
+            label="Highlight each word"
+            checked={config.highlightWords}
+            onChange={(v) => updateConfig({ highlightWords: v })}
+          />
+          <Toggle
+            label="Surah and ayah number"
+            checked={config.showReference}
+            onChange={(v) => updateConfig({ showReference: v })}
+          />
+
           {/* Translation */}
           <div data-tour="studio-translation" className="space-y-3">
             <Toggle
@@ -181,6 +192,27 @@ export function ControlPanel({
               <span className="text-xs tabular-nums text-muted">{config.textColor}</span>
             </div>
           </div>
+
+          <details className="group">
+            <summary className="flex cursor-pointer list-none items-center justify-between [&::-webkit-details-marker]:hidden">
+              <Eyebrow>Text shadow</Eyebrow>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-muted transition-transform group-open:rotate-180" aria-hidden>
+                <path d="M6 9l6 6 6-6" />
+              </svg>
+            </summary>
+            <div className="mt-3 space-y-3 border-l border-border pl-3">
+              <Slider
+                label="Strength"
+                value={Math.round(config.shadowOpacity * 100)}
+                min={0}
+                max={100}
+                suffix="%"
+                onChange={(v) => updateConfig({ shadowOpacity: v / 100 })}
+              />
+              <Slider label="Blur" value={config.shadowBlur} min={0} max={40} suffix="px" onChange={(v) => updateConfig({ shadowBlur: v })} />
+              <Slider label="Spread" value={config.shadowSpread} min={0} max={20} suffix="px" onChange={(v) => updateConfig({ shadowSpread: v })} />
+            </div>
+          </details>
 
           {/* Overlay */}
           <Slider

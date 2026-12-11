@@ -233,11 +233,21 @@ export interface StudioConfig {
   textSplit: TextSplit;
   showArabic: boolean;
   showTranslation: boolean;
+  /** Color the word being said. */
+  highlightWords: boolean;
+  /** Show the surah and ayah number in the footer. */
+  showReference: boolean;
   translationId: number;
   translationSize: number;
   translationFont: TranslationFont;
   /** Hex colour, e.g. "#ffffff". */
   textColor: string;
+  /** How dark the shadow behind the text is, 0‑1. */
+  shadowOpacity: number;
+  /** Softness of the shadow's edge, in px at the 1080-wide reference canvas. */
+  shadowBlur: number;
+  /** How far the shadow reaches past the letters, in the same px. */
+  shadowSpread: number;
   /** Dark overlay opacity, 0‑1. */
   overlayOpacity: number;
   backgrounds: BackgroundClip[];

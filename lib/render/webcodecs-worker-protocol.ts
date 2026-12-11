@@ -17,6 +17,7 @@
  */
 
 import type { ExportStage } from "./export-shared";
+import type { TextState } from "./text-state";
 import type { Timeline } from "./timing";
 
 /** Decoded + span-sliced recitation audio, planar per channel. */
@@ -56,10 +57,9 @@ export interface WorkerInitMessage {
   background: WorkerBackground;
 }
 
-/** Main → worker: a requested text-layer bitmap for ayah `idx`. */
+/** Main → worker: a requested text-layer bitmap. */
 export interface WorkerTextMessage {
   type: "text";
-  idx: number;
   bitmap: ImageBitmap;
 }
 
@@ -78,10 +78,10 @@ export interface WorkerProgressMessage {
   progress: number;
 }
 
-/** Worker → main: please render + transfer the text layer for ayah `idx`. */
+/** Worker → main: please render + transfer the text layer as it is now. */
 export interface WorkerNeedTextMessage {
   type: "needText";
-  idx: number;
+  state: TextState;
 }
 
 /** Worker → main: please decode + transfer the synced background for `frame`. */

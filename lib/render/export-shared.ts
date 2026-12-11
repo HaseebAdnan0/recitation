@@ -7,6 +7,7 @@
 
 import type { BackgroundAsset, StudioConfig } from "@/lib/types";
 import type { BackgroundRun } from "@/lib/render/backgrounds";
+import type { TextContent } from "@/lib/render/draw";
 import type { Timeline } from "@/lib/render/timing";
 import type { CompiledTimeline } from "@/lib/render/audio-fades";
 
@@ -18,7 +19,7 @@ export interface ExportInput {
   background: BackgroundAsset | null;
   /** In place of `background`, when the video has several. */
   backgroundRuns?: BackgroundRun[];
-  verses: { arabic: string; translation?: string }[];
+  verses: TextContent[];
   timeline: Timeline;
   /** Multi-slice compiled timeline with audio fades (when present, drives audio & sync). */
   compiledTimeline?: CompiledTimeline;

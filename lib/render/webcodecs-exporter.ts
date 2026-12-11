@@ -22,7 +22,7 @@ import { decodeAudioSpan } from "@/lib/clips/audio-span";
 import { Muxer, ArrayBufferTarget } from "mp4-muxer";
 import { resolveExportDimensions } from "@/lib/utils";
 import { drawBackground, drawTextLayer, ensureFontsReady } from "@/lib/render/draw";
-import { activeIndexAt } from "@/lib/render/timing";
+import { textStateAt, textStateKey, type TextState } from "@/lib/render/text-state";
 import {
   assembleTimelinePcm,
   type AudioSlice,
@@ -457,25 +457,21 @@ export async function exportVideoWebCodecs(
     avc: { format: "avc" },
   });
 
-  // Text overlay cached per active ayah on a transparent layer — it only
-  // changes when the ayah changes, so we skip re-measuring/re-rendering
-  // shadowed text (the most expensive 2D op) on every frame.
+  // Text overlay cached on a transparent layer until the words, highlight or
+  // fade change, so we skip re-measuring/re-rendering shadowed text (the most
+  // expensive 2D op) on most frames.
   const textCanvas = document.createElement("canvas");
   textCanvas.width = width;
   textCanvas.height = height;
   const tctx = textCanvas.getContext("2d");
   if (!tctx) throw new Error(CANVAS_UNAVAILABLE_MESSAGE);
-  let cachedTextIdx = -1;
-  const ensureTextLayer = (idx: number) => {
-    if (idx === cachedTextIdx) return;
-    const verse = verses[idx] ?? verses[0];
+  let cachedTextKey = "";
+  const ensureTextLayer = (state: TextState) => {
+    const key = textStateKey(state);
+    if (key === cachedTextKey) return;
     tctx.clearRect(0, 0, width, height);
-    drawTextLayer(tctx, width, height, {
-      config,
-      arabic: verse?.arabic ?? "",
-      translation: verse?.translation,
-    });
-    cachedTextIdx = idx;
+    drawTextLayer(tctx, width, height, { config, content: verses[state.index] ?? verses[0], state });
+    cachedTextKey = key;
   };
 
   // Static background (image / none): composite background + overlay ONCE and
@@ -610,8 +606,8 @@ export async function exportVideoWebCodecs(
         });
       }
 
-      // ── Text layer (cached per ayah) ──
-      ensureTextLayer(activeIndexAt(timeline, audioMs));
+      // ── Text layer ──
+      ensureTextLayer(textStateAt(timeline, audioMs));
       ctx.drawImage(textCanvas, 0, 0);
 
       const frame = new VideoFrame(canvas, {
@@ -1000,14 +996,9 @@ export async function exportVideoWebCodecsWorker(
     const textCanvas = new OffscreenCanvas(width, height);
     const tctx = textCanvas.getContext("2d");
     if (!tctx) throw new Error("Unable to acquire OffscreenCanvas 2D text context");
-    const renderTextBitmap = (idx: number): ImageBitmap => {
-      const verse = verses[idx] ?? verses[0];
+    const renderTextBitmap = (state: TextState): ImageBitmap => {
       tctx.clearRect(0, 0, width, height);
-      drawTextLayer(tctx, width, height, {
-        config,
-        arabic: verse?.arabic ?? "",
-        translation: verse?.translation,
-      });
+      drawTextLayer(tctx, width, height, { config, content: verses[state.index] ?? verses[0], state });
       return textCanvas.transferToImageBitmap();
     };
 
@@ -1055,13 +1046,13 @@ export async function exportVideoWebCodecsWorker(
             case "needText": {
               let bmp: ImageBitmap;
               try {
-                bmp = renderTextBitmap(msg.idx);
+                bmp = renderTextBitmap(msg.state);
               } catch {
                 // Never deadlock the worker: hand back a blank layer on failure.
                 tctx.clearRect(0, 0, width, height);
                 bmp = textCanvas.transferToImageBitmap();
               }
-              worker.postMessage({ type: "text", idx: msg.idx, bitmap: bmp }, [bmp]);
+              worker.postMessage({ type: "text", bitmap: bmp }, [bmp]);
               break;
             }
             case "needFrame": {

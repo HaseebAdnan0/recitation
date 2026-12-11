@@ -7,12 +7,19 @@
 
 import { sliceTranslation } from "@/lib/render/translation-slice";
 import type { Screen } from "@/lib/render/screens";
+import type { WordTime } from "@/lib/render/timing";
 import type { Ayah, SpokenWord, TimelineSegment } from "@/lib/types";
 
 /** A silence this long between two words is a stop. */
 const STOP_MS = 450;
-/** About as many Arabic words as fit on one line. */
-const MAX_WORDS_PER_PHRASE = 6;
+/** It takes this much to split off a short part. Held letters can be heard as shorter silences. */
+const LONG_STOP_MS = 1000;
+/** Fewer words than this are never split off. */
+const MIN_WORDS_SPLIT_OFF = 4;
+/** Fewer words than this on screen come and go too fast to read. */
+const MIN_WORDS_PER_PHRASE = 5;
+/** More words than this don't fit comfortably on two lines. */
+const MAX_WORDS_PER_PHRASE = 9;
 /** Segments this close together play as one. */
 const MAX_JOIN_GAP_MS = 2500;
 /** A phrase on screen for less than this would only flicker. */
@@ -57,26 +64,49 @@ function estimatedWords(segment: TimelineSegment, context: PhraseContext): Spoke
   ]);
 }
 
-/** Halve phrases too long for one line, at the pause or pause sign nearest the middle. */
-function fitToLine(words: SpokenWord[], context: PhraseContext): SpokenWord[][] {
-  if (words.length <= MAX_WORDS_PER_PHRASE) return [words];
+const silenceBefore = (words: SpokenWord[], index: number) => words[index][2] - words[index - 1][3];
+
+/** Split a breath at its stops, or where it is too long at the pause sign nearest the middle. */
+function splitBreath(words: SpokenWord[], context: PhraseContext): SpokenWord[][] {
+  const cuts = words.map((_, i) => i).slice(MIN_WORDS_SPLIT_OFF, words.length - MIN_WORDS_SPLIT_OFF + 1);
+  if (cuts.length === 0) return [words];
+  const stops = cuts.filter((cut) => {
+    const shorterPart = Math.min(cut, words.length - cut);
+    return silenceBefore(words, cut) >= (shorterPart < MIN_WORDS_PER_PHRASE ? LONG_STOP_MS : STOP_MS);
+  });
+  if (stops.length === 0 && words.length <= MAX_WORDS_PER_PHRASE) return [words];
+
   const middle = words.length / 2;
   const costOf = (cut: number) => {
-    const [verseKey, position, , endMs] = words[cut - 1];
+    const [verseKey, position] = words[cut - 1];
     const mark = ayahWords(verseKey, context).find((word) => word.position === position)?.stopMark;
     const isAyahEnd = words[cut][0] !== verseKey;
     const sign = isAyahEnd ? PAUSE_SIGN_MS : mark === "la" ? -PAUSE_SIGN_MS : mark ? PAUSE_SIGN_MS : 0;
-    return Math.abs(cut - middle) * OFF_CENTER_MS - sign - (words[cut][2] - endMs);
+    return Math.abs(cut - middle) * OFF_CENTER_MS - sign - silenceBefore(words, cut);
   };
-  const cuts = words.map((_, i) => i).slice(2, -1);
-  const best = cuts.reduce((a, b) => (costOf(b) < costOf(a) ? b : a));
-  return [...fitToLine(words.slice(0, best), context), ...fitToLine(words.slice(best), context)];
+  const best =
+    stops.length > 0
+      ? stops.reduce((a, b) => (silenceBefore(words, b) > silenceBefore(words, a) ? b : a))
+      : cuts.reduce((a, b) => (costOf(b) < costOf(a) ? b : a));
+  return [...splitBreath(words.slice(0, best), context), ...splitBreath(words.slice(best), context)];
 }
 
+const ayahNumber = (verseKey: string) => Number(verseKey.split(":")[1]);
+
+/** Whether the reciter carried straight on: forward in an ayah, or into the next one without stopping. */
 function isSameBreath(previous: SpokenWord, next: SpokenWord): boolean {
-  if (next[2] - previous[3] >= STOP_MS) return false;
   if (previous[0] === next[0]) return next[1] > previous[1];
-  return next[1] <= 2;
+  return ayahNumber(next[0]) > ayahNumber(previous[0]) && next[1] <= 2 && next[2] - previous[3] < STOP_MS;
+}
+
+/** Cut a breath that says the last phrase over and then goes on, so the repeat looks like the first time. */
+function splitRepeat(words: SpokenWord[], previous: SpokenWord[] | undefined): SpokenWord[][] {
+  if (!previous || previous.length < MIN_WORDS_PER_PHRASE) return [words];
+  const [firstKey, firstPosition] = previous[0];
+  const [lastKey, lastPosition] = previous[previous.length - 1];
+  const startsSame = words[0][0] === firstKey && words[0][1] === firstPosition;
+  const end = words.findIndex(([verseKey, position]) => verseKey === lastKey && position === lastPosition);
+  return startsSame && end > 0 && end < words.length - 1 ? [words.slice(0, end + 1), words.slice(end + 1)] : [words];
 }
 
 /** Group words into phrases, starting a new one after a stop or when the reciter goes back. */
@@ -87,29 +117,64 @@ export function groupPhrases(words: SpokenWord[], context: PhraseContext): Phras
     if (breath && isSameBreath(breath[breath.length - 1], word)) breath.push(word);
     else breaths.push([word]);
   }
-  return breaths
-    .flatMap((breath) => fitToLine(breath, context))
-    .map((phrase) => ({ startMs: phrase[0][2], endMs: phrase[phrase.length - 1][3], words: phrase }));
+  const phrases: SpokenWord[][] = [];
+  for (const breath of breaths) {
+    for (const part of splitRepeat(breath, phrases.at(-1))) phrases.push(...splitBreath(part, context));
+  }
+  return phrases.map((phrase) => ({ startMs: phrase[0][2], endMs: phrase[phrase.length - 1][3], words: phrase }));
 }
 
-/** The text of a phrase. Words missed between two heard ones are included. */
-function phraseText({ words }: Phrase, context: PhraseContext): Pick<Screen, "arabic" | "translation"> {
-  const spans: Array<{ verseKey: string; from: number; to: number }> = [];
+/** Some of an ayah's words, by position. */
+interface Span {
+  verseKey: string;
+  from: number;
+  to: number;
+}
+
+type PhraseText = Pick<Screen, "arabic" | "arabicWords" | "wordTimes" | "translation">;
+
+/** The words to show for a phrase. A very short one is shown with the words around it. */
+function spansToShow({ words }: Phrase, previous: Span[], context: PhraseContext): Span[] {
+  const spans: Span[] = [];
   for (const [verseKey, position] of words) {
     const span = spans.at(-1);
-    if (span?.verseKey === verseKey) span.to = position;
+    if (span?.verseKey === verseKey) span.to = Math.max(span.to, position);
     else spans.push({ verseKey, from: position, to: position });
   }
-  const arabic = spans.map(({ verseKey, from, to }) =>
-    ayahWords(verseKey, context)
-      .filter(({ position }) => position >= from && position <= to)
-      .map(({ textUthmani }) => textUthmani)
-      .join(" "),
-  );
+  const [{ verseKey, from, to }] = spans;
+  if (spans.length > 1 || to - from + 1 >= MIN_WORDS_PER_PHRASE) return spans;
+
+  const isRepeat = previous.length === 1 && previous[0].verseKey === verseKey && previous[0].from <= from && previous[0].to >= to;
+  if (isRepeat) return previous;
+  const lastPosition = ayahWords(verseKey, context).at(-1)?.position ?? to;
+  const wideTo = Math.max(to, Math.min(lastPosition, from + MIN_WORDS_PER_PHRASE - 1));
+  return [{ verseKey, from: Math.max(1, Math.min(from, wideTo - MIN_WORDS_PER_PHRASE + 1)), to: wideTo }];
+}
+
+const ayahEndMark = (verseKey: string) => `\u06dd${ayahNumber(verseKey).toLocaleString("ar-EG", { useGrouping: false })}`;
+
+/** The text of a phrase. Words missed between two heard ones are included. */
+function phraseText({ words }: Phrase, spans: Span[], context: PhraseContext, isTimed: boolean): PhraseText {
+  const shown = spans.flatMap(({ verseKey, from, to }, i) => {
+    const inSpan = ayahWords(verseKey, context).filter(({ position }) => position >= from && position <= to);
+    const texts = inSpan.map(({ position, textUthmani }) => ({ key: `${verseKey}/${position}`, text: textUthmani }));
+    return i < spans.length - 1 ? [...texts, { key: "", text: ayahEndMark(verseKey) }] : texts;
+  });
   const translation = spans.map(({ verseKey, from, to }) =>
     sliceTranslation(context.translations?.get(verseKey) ?? "", ayahWords(verseKey, context), from, to),
   );
-  return { arabic: arabic.join(" ۝ "), translation: translation.filter(Boolean).join(" ") || undefined };
+  const arabicWords = shown.map(({ text }) => text);
+  return {
+    arabic: arabicWords.join(" "),
+    arabicWords,
+    wordTimes: isTimed
+      ? words.flatMap(([verseKey, position, startMs]): WordTime[] => {
+          const index = shown.findIndex(({ key }) => key === `${verseKey}/${position}`);
+          return index >= 0 ? [[index, startMs]] : [];
+        })
+      : undefined,
+    translation: translation.filter(Boolean).join(" ") || undefined,
+  };
 }
 
 function playOn(previous: TimelineSegment, next: TimelineSegment): boolean {
@@ -133,58 +198,82 @@ function continuousRuns(segments: TimelineSegment[]): TimelineSegment[][] {
   return runs;
 }
 
+/** The words heard during a segment, unless it was given another ayah by hand. */
+function heardDuring(segment: TimelineSegment, { spoken }: Pick<PhraseContext, "spoken">): SpokenWord[] {
+  const during = (spoken.get(segment.sourceId) ?? []).filter(([, , startMs, endMs]) => {
+    const middleMs = (startMs + endMs) / 2;
+    return middleMs >= segment.startMs && middleMs < segment.endMs;
+  });
+  return during.some(([verseKey]) => verseKey === segment.verseKey) ? during : [];
+}
+
+/** When each word of a segment's own ayah is said, by position, where that is known. */
+export function heardWords(
+  segment: TimelineSegment,
+  context: Pick<PhraseContext, "spoken">,
+): Array<[position: number, startMs: number]> {
+  const heard = heardDuring(segment, context);
+  if (heard.length === 0) return (segment.words ?? []).map(([position, startMs]) => [position, startMs]);
+  return heard.filter(([verseKey]) => verseKey === segment.verseKey).map(([, position, startMs]) => [position, startMs]);
+}
+
+interface Stretch {
+  words: SpokenWord[];
+  isHeard: boolean;
+  /** Whether the words' times are real, not evenly spaced guesses. */
+  isTimed: boolean;
+}
+
 /**
- * A run's words, in stretches a phrase may run through. What was heard counts,
- * unless the segment was given another ayah by hand. Estimated words say
+ * A run's words, in stretches a phrase may run through. Estimated words say
  * nothing about stops, so their phrases stay inside the ayah.
  */
-function wordStretches(run: TimelineSegment[], context: PhraseContext): SpokenWord[][] {
-  const heard = context.spoken.get(run[0].sourceId) ?? [];
-  const stretches: SpokenWord[][] = [];
-  let wasHeard = false;
+function wordStretches(run: TimelineSegment[], context: PhraseContext): Stretch[] {
+  const stretches: Stretch[] = [];
   for (const segment of run) {
-    const during = heard.filter(([, , startMs, endMs]) => {
-      const middleMs = (startMs + endMs) / 2;
-      return middleMs >= segment.startMs && middleMs < segment.endMs;
-    });
-    const isHeard = during.some(([verseKey]) => verseKey === segment.verseKey);
-    const words = isHeard ? during : estimatedWords(segment, context);
-    if (isHeard && wasHeard) stretches[stretches.length - 1].push(...words);
-    else stretches.push(words);
-    wasHeard = isHeard;
+    const heard = heardDuring(segment, context);
+    const last = stretches.at(-1);
+    if (heard.length === 0) {
+      stretches.push({ words: estimatedWords(segment, context), isHeard: false, isTimed: Boolean(segment.words?.length) });
+    } else if (last?.isHeard) last.words.push(...heard);
+    else stretches.push({ words: heard, isHeard: true, isTimed: true });
   }
   return stretches;
+}
+
+type PhraseOnScreen = Omit<Phrase, "words"> & { text: PhraseText };
+
+function stretchPhrases({ words, isTimed }: Stretch, context: PhraseContext): PhraseOnScreen[] {
+  let spans: Span[] = [];
+  return groupPhrases(words, context).map((phrase) => {
+    spans = spansToShow(phrase, spans, context);
+    return { startMs: phrase.startMs, endMs: phrase.endMs, text: phraseText(phrase, spans, context, isTimed) };
+  });
 }
 
 /** Screens that show a phrase at a time. A phrase running into the next segment gets a screen in each. */
 export function buildPhraseScreens(segments: TimelineSegment[], context: PhraseContext): Screen[] {
   return continuousRuns(segments).flatMap((run) => {
-    const phrases = wordStretches(run, context).flatMap((words) => groupPhrases(words, context)).map((phrase) => ({
-      startMs: phrase.startMs,
-      endMs: phrase.endMs,
-      text: phraseText(phrase, context),
-    }));
+    const phrases = wordStretches(run, context).flatMap((stretch) => stretchPhrases(stretch, context));
     return run.flatMap((segment) => segmentScreens(segment, phrases));
   });
 }
 
-function segmentScreens(
-  segment: TimelineSegment,
-  phrases: Array<{ startMs: number; endMs: number; text: Pick<Screen, "arabic" | "translation"> }>,
-): Screen[] {
+function segmentScreens(segment: TimelineSegment, phrases: PhraseOnScreen[]): Screen[] {
   const firstMs = segment.startMs + MIN_SCREEN_MS;
   const underway = phrases.findLast(({ startMs, endMs }) => startMs <= firstMs && endMs > firstMs);
   const during = phrases.filter(
     ({ startMs }) => startMs > firstMs && startMs < segment.endMs - MIN_SCREEN_MS,
   );
-  const shown = underway ? [underway, ...during] : during;
-  const texts = shown.length > 0 ? shown : [{ startMs: segment.startMs, text: { arabic: "", translation: undefined } }];
+  const shown: Array<{ startMs: number; text: PhraseText }> = underway ? [underway, ...during] : during;
+  const texts = shown.length > 0 ? shown : [{ startMs: segment.startMs, text: { arabic: "" } }];
   return texts.map(({ startMs, text }, i) => ({
     verseKey: segment.verseKey,
     number: segment.ayah,
     startMs: Math.round(i === 0 ? segment.startMs : startMs),
     endMs: Math.round(texts[i + 1]?.startMs ?? segment.endMs),
     ...text,
+    continues: i === 0 && startMs < segment.startMs,
     surah: segment.surah,
     sourceId: segment.sourceId,
     segmentId: segment.id,

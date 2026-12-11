@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { migrateProject } from "@/lib/projects/migrate";
 import { filesNeeded, packProject, unpackProject } from "@/lib/projects/pack";
-import type { StudioProject } from "@/lib/projects/types";
+import { PROJECT_VERSION, type StudioProject } from "@/lib/projects/types";
 import { DEFAULT_CONFIG } from "@/lib/store";
 import type { BackgroundAsset, StudioSource } from "@/lib/types";
 
@@ -52,7 +52,7 @@ describe("packProject", () => {
       ["local:p/src", "blob:audio"],
       ["local:p/clip-background", "blob:bg"],
     ]);
-    expect(unpackProject(packed, urls)).toEqual(original);
+    expect(unpackProject(packed, urls)).toEqual({ ...original, version: PROJECT_VERSION });
   });
 });
 

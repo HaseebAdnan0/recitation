@@ -9,6 +9,13 @@ interface OldBackgrounds {
 
 /** Turn a saved project of any age into one that the Studio can open. */
 export function migrateProject(saved: StudioProject & Partial<OldBackgrounds>): StudioProject {
+  const project = withBackgroundClips(saved);
+  if (project.version) return project;
+  // Old projects say "ayah" because phrases did not exist yet, not by choice.
+  return { ...project, config: { ...project.config, textSplit: "phrase" } };
+}
+
+function withBackgroundClips(saved: StudioProject & Partial<OldBackgrounds>): StudioProject {
   if (saved.config.backgrounds) return saved;
   const { background: main, ...config } = saved.config as StudioProject["config"] & OldBackgrounds["config"];
   const oldSegments = saved.segments as Array<StudioProject["segments"][number] & { background?: BackgroundAsset }>;

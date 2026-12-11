@@ -20,7 +20,7 @@
 
 import { Muxer, ArrayBufferTarget } from "mp4-muxer";
 import { drawBackground } from "./draw";
-import { activeIndexAt } from "./timing";
+import { textStateAt, textStateKey, type TextState } from "./text-state";
 import type {
   HostToWorker,
   WorkerInitMessage,
@@ -50,10 +50,10 @@ function post(message: WorkerToHost, transfer?: Transferable[]): void {
 // each one before continuing, and the active ayah index only advances, so a
 // single resolver slot is sufficient.
 let pendingTextResolve: ((bitmap: ImageBitmap) => void) | null = null;
-function fetchText(idx: number): Promise<ImageBitmap> {
+function fetchText(state: TextState): Promise<ImageBitmap> {
   return new Promise((resolve) => {
     pendingTextResolve = resolve;
-    post({ type: "needText", idx });
+    post({ type: "needText", state });
   });
 }
 
@@ -145,14 +145,14 @@ async function run(init: WorkerInitMessage): Promise<void> {
   const streamed = background.kind === "stream";
   let streamFrame: ImageBitmap | null = null;
 
-  let curTextIdx = -1;
+  let curTextKey = "";
   let curTextBmp: ImageBitmap | null = null;
   // Track the inputs of the last composite so we can skip redrawing when a frame
   // is identical to the one before it (a static background within one ayah
   // produces a long run of identical frames — only the per-timestamp VideoFrame
   // copy is then unavoidable).
   let lastBgKey = -1;
-  let lastTextIdx = -2;
+  let lastTextKey: string | null = null;
 
   try {
     post({ type: "progress", stage: "rendering", progress: 0 });
@@ -162,13 +162,14 @@ async function run(init: WorkerInitMessage): Promise<void> {
 
       const sceneSec = f / fps;
       const audioMs = timeline.audioStartMs + sceneSec * 1000;
-      const idx = activeIndexAt(timeline, audioMs);
+      const textState = textStateAt(timeline, audioMs);
+      const textKey = textStateKey(textState);
 
-      if (idx !== curTextIdx) {
-        const bmp = await fetchText(idx);
+      if (textKey !== curTextKey) {
+        const bmp = await fetchText(textState);
         curTextBmp?.close();
         curTextBmp = bmp;
-        curTextIdx = idx;
+        curTextKey = textKey;
       }
 
       if (streamed) {
@@ -180,7 +181,7 @@ async function run(init: WorkerInitMessage): Promise<void> {
       }
       const bgKey = streamed ? f : bgFrames ? Math.floor(sceneSec * bgFps) % bgFrames.length : 0;
 
-      if (bgKey !== lastBgKey || idx !== lastTextIdx) {
+      if (bgKey !== lastBgKey || textKey !== lastTextKey) {
         if (staticBmp) {
           c2d.drawImage(staticBmp, 0, 0);
         } else if (streamFrame) {
@@ -201,7 +202,7 @@ async function run(init: WorkerInitMessage): Promise<void> {
         }
         if (curTextBmp) c2d.drawImage(curTextBmp, 0, 0);
         lastBgKey = bgKey;
-        lastTextIdx = idx;
+        lastTextKey = textKey;
       }
 
       const vframe = new VideoFrame(canvas, {

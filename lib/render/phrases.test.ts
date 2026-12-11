@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPhraseScreens, type PhraseContext } from "@/lib/render/phrases";
+import { buildPhraseScreens, groupPhrases, type PhraseContext } from "@/lib/render/phrases";
 import type { Ayah, SpokenWord, TimelineSegment } from "@/lib/types";
 
 const ayah = (number: number, text: string): Ayah => ({
@@ -33,10 +33,9 @@ describe("buildPhraseScreens", () => {
       ["3:2", 2, 7000, 8000],
     ];
     expect(show([segment(1, 0, 4000), segment(2, 4000, 9000)], spoken)).toEqual([
-      ["a", 0, 2000],
-      ["b c ۝ d", 2000, 4000],
-      ["b c ۝ d", 4000, 6000],
-      ["d e", 6000, 9000],
+      ["a b c ۝١ d", 0, 4000],
+      ["a b c ۝١ d", 4000, 6000],
+      ["d e f", 6000, 9000],
     ]);
   });
 
@@ -46,8 +45,8 @@ describe("buildPhraseScreens", () => {
       ["3:2", 1, 5000, 6000],
     ];
     expect(show([segment(1, 0, 2000), segment(2, 2000, 6000)], spoken)).toEqual([
-      ["a", 0, 2000],
-      ["d", 2000, 6000],
+      ["a b c", 0, 2000],
+      ["d e f", 2000, 6000],
     ]);
   });
 
@@ -64,5 +63,44 @@ describe("buildPhraseScreens", () => {
 
   it("shows the chosen ayah when it is not the one heard", () => {
     expect(show([segment(2, 0, 3000)], [["3:1", 1, 0, 1000]])).toEqual([["d e f", 0, 3000]]);
+  });
+});
+
+describe("groupPhrases", () => {
+  const letters = "a b c d e f g h i j k l m n o".split(" ");
+  const long = new Map([["3:1", ayah(1, letters.join(" "))]]);
+  const longContext: PhraseContext = { ayahs: long, translations: null, spoken: new Map() };
+  /** Words said a second each, with a silence in front of some of them. */
+  const say = (positions: number[], silences: Record<number, number> = {}): SpokenWord[] => {
+    let at = 0;
+    return positions.map((position, i) => {
+      const startMs = at + (silences[i] ?? 0);
+      at = startMs + 1000;
+      return ["3:1", position, startMs, at];
+    });
+  };
+  const phrasesOf = (words: SpokenWord[]) => groupPhrases(words, longContext).map((phrase) => phrase.words.map(([, position]) => letters[position - 1]).join(""));
+  const upTo = (count: number) => Array.from({ length: count }, (_, i) => i + 1);
+
+  it("follows a reciter who stops every five words and never goes back", () => {
+    expect(phrasesOf(say(upTo(15), { 5: 700, 10: 700 }))).toEqual(["abcde", "fghij", "klmno"]);
+  });
+
+  it("keeps two very short breaths together", () => {
+    expect(phrasesOf(say(upTo(6), { 3: 1500 }))).toEqual(["abcdef"]);
+  });
+
+  it("is not fooled by a held letter", () => {
+    expect(phrasesOf(say(upTo(8), { 4: 800 }))).toEqual(["abcdefgh"]);
+  });
+
+  it("stops where a long stop leaves four words", () => {
+    expect(phrasesOf(say(upTo(10), { 6: 1200 }))).toEqual(["abcdef", "ghij"]);
+  });
+
+  it("shows a repeat again, then what comes after it", () => {
+    const six = upTo(6);
+    const words = say([...six, ...six, ...upTo(12)]);
+    expect(phrasesOf(words)).toEqual(["abcdef", "abcdef", "abcdef", "ghijkl"]);
   });
 });

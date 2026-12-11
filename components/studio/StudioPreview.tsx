@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef } from "react";
 import { useStudio } from "@/lib/store";
-import { drawScene, ensureFontsReady } from "@/lib/render/draw";
+import { drawScene, ensureFontsReady, type TextContent } from "@/lib/render/draw";
+import { textStateAt } from "@/lib/render/text-state";
 import {
   activeEntryAtSceneMs,
   fadeGainAtSceneMs,
@@ -19,11 +20,9 @@ import { runAt, type BackgroundRun } from "@/lib/render/backgrounds";
 import { ASPECT_CSS, ASPECT_DIMENSIONS, clamp, formatTimestamp } from "@/lib/utils";
 import type { BackgroundAsset } from "@/lib/types";
 
-export interface DisplayVerse {
+export interface DisplayVerse extends TextContent {
   number: number;
   verseKey: string;
-  arabic: string;
-  translation?: string;
 }
 
 /** A synced background drifting further than this from the audio is re-seeked. */
@@ -117,7 +116,7 @@ export function StudioPreview({
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    const v = versesRef.current[index];
+    const { word, opacity } = textStateAt(timelineRef.current, sceneMsRef.current);
     const run = runAt(runsRef.current, sceneMsRef.current);
     const bg = run?.background;
     const d = bg && drawablesRef.current.get(bg.url);
@@ -136,8 +135,9 @@ export function StudioPreview({
     }
     drawScene(ctx, canvas.width, canvas.height, {
       config: configRef.current,
-      arabic: v?.arabic ?? "",
-      translation: v?.translation,
+      content: versesRef.current[index],
+      // Paused at the start of a screen, mid-fade, nothing would show.
+      state: { word, opacity: playingRef.current ? opacity : 1 },
       background: d?.el ?? null,
       backgroundSize: d?.size ?? null,
     });

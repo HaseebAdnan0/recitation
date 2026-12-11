@@ -1,3 +1,5 @@
+import { BRAND_SITE } from "@/lib/brand";
+import type { TextState } from "@/lib/render/text-state";
 import type { StudioConfig, TranslationFont } from "@/lib/types";
 
 /** Canvas-usable font families (loaded via the Google Fonts <link>). */
@@ -6,6 +8,15 @@ export const TRANSLATION_FAMILY: Record<TranslationFont, string> = {
   sans: 'Arial, "Helvetica Neue", Helvetica, sans-serif',
   cinzel: '"Cinzel", serif',
 };
+
+/** The gold of the site. */
+const HIGHLIGHT_COLOR = "#e0b063";
+const FOOTER_PX = 26;
+const FOOTER_OPACITY = 0.75;
+const FOOTER_SHADOW = { shadowOpacity: 0.55, shadowBlur: 10 };
+const SHADOW_OFFSET_PX = 2;
+/** Taller than this, height to width, is a reel, short or story. */
+const TALL_RATIO = 1.5;
 
 /** Reference dimension the px sizes are authored against. */
 const REF = 1080;
@@ -18,10 +29,23 @@ const REF = 1080;
  */
 type Canvas2DContext = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
-export interface SceneInput {
-  config: StudioConfig;
+/** The words of one screen. */
+export interface TextContent {
   arabic: string;
+  /** The same Arabic a word at a time, so the one being said can stand out. */
+  arabicWords?: string[];
   translation?: string;
+  /** Surah and ayah, for the footer. */
+  reference?: string;
+}
+
+export interface TextLayer {
+  config: StudioConfig;
+  content: TextContent | undefined;
+  state: Pick<TextState, "word" | "opacity">;
+}
+
+export interface SceneInput extends TextLayer {
   /** Current background frame (video element, image, or null for plain bg). */
   background: CanvasImageSource | null;
   /** Natural size of the background source, for cover-fit. */
@@ -65,23 +89,64 @@ function drawCover(
   ctx.drawImage(src, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
 }
 
-/** Greedy word-wrap into lines that fit `maxWidth`. */
-function wrapLines(ctx: Canvas2DContext, text: string, maxWidth: number): string[] {
-  const words = text.split(/\s+/).filter(Boolean);
-  if (words.length === 0) return [];
-  const lines: string[] = [];
-  let current = words[0];
-  for (let i = 1; i < words.length; i++) {
-    const candidate = `${current} ${words[i]}`;
-    if (ctx.measureText(candidate).width <= maxWidth) {
-      current = candidate;
-    } else {
-      lines.push(current);
-      current = words[i];
-    }
+/** Greedy wrap of words into lines that fit `maxWidth`. */
+function wrapWords(ctx: Canvas2DContext, words: string[], maxWidth: number): string[][] {
+  const lines: string[][] = [];
+  for (const word of words) {
+    const line = lines.at(-1);
+    if (line && ctx.measureText([...line, word].join(" ")).width <= maxWidth) line.push(word);
+    else lines.push([word]);
   }
-  lines.push(current);
   return lines;
+}
+
+const wordsOf = (text: string) => text.split(/\s+/).filter(Boolean);
+
+function setDirection(ctx: Canvas2DContext, direction: "rtl" | "ltr") {
+  (ctx as CanvasRenderingContext2D).direction = direction;
+}
+
+/** Draw a centered line of Arabic with one of its words, if any, in the highlight color. */
+function drawArabicLine(ctx: Canvas2DContext, words: string[], highlighted: number, centerX: number, y: number, color: string, spread: number) {
+  // A canvas shadow has no spread, so an outline in the shadow's color widens it.
+  if (spread > 0) ctx.strokeText(words.join(" "), centerX, y);
+  ctx.fillStyle = color;
+  if (highlighted < 0 || highlighted >= words.length) {
+    ctx.fillText(words.join(" "), centerX, y);
+    return;
+  }
+  const rightX = centerX + ctx.measureText(words.join(" ")).width / 2;
+  ctx.textAlign = "right";
+  words.forEach((word, i) => {
+    const before = i > 0 ? ctx.measureText(`${words.slice(0, i).join(" ")} `).width : 0;
+    ctx.fillStyle = i === highlighted ? HIGHLIGHT_COLOR : color;
+    ctx.fillText(word, rightX - before, y);
+  });
+  ctx.textAlign = "center";
+}
+
+function setShadow(
+  ctx: Canvas2DContext,
+  scale: number,
+  { shadowOpacity, shadowBlur }: Pick<StudioConfig, "shadowOpacity" | "shadowBlur">,
+) {
+  ctx.shadowColor = `rgba(0,0,0,${shadowOpacity})`;
+  ctx.shadowBlur = shadowBlur * scale;
+  ctx.shadowOffsetY = SHADOW_OFFSET_PX * scale;
+}
+
+/** Where the footer sits, as a share of the height. Apps cover the bottom of a tall video with buttons. */
+function footerY(cw: number, ch: number): number {
+  return ch / cw > TALL_RATIO ? ch * 0.84 : ch * 0.95;
+}
+
+function drawFooter(ctx: Canvas2DContext, cw: number, ch: number, scale: number, reference: string | undefined) {
+  ctx.globalAlpha = FOOTER_OPACITY;
+  ctx.fillStyle = "#ffffff";
+  ctx.font = `600 ${FOOTER_PX * scale}px ${TRANSLATION_FAMILY.sans}`;
+  setDirection(ctx, "ltr");
+  ctx.fillText([reference, BRAND_SITE].filter(Boolean).join("   |   "), cw / 2, footerY(cw, ch));
+  ctx.globalAlpha = 1;
 }
 
 /**
@@ -119,85 +184,77 @@ export function drawBackground(
 }
 
 /**
- * Draw just the text block (Arabic ayah + translation, with legibility shadow)
- * onto whatever is already in `ctx`. Split out so the exporter can cache it on
- * a transparent layer per ayah (it only changes when the active ayah changes)
- * instead of re-measuring/re-rendering shadowed text every frame.
+ * Draw the text block (Arabic + translation, with a legibility shadow) and the
+ * footer onto whatever is already in `ctx`. Split out so the exporter can cache
+ * it on a transparent layer instead of drawing shadowed text every frame.
  */
-export function drawTextLayer(
-  ctx: Canvas2DContext,
-  cw: number,
-  ch: number,
-  input: Pick<SceneInput, "config" | "arabic" | "translation">,
-) {
-  const { config, arabic, translation } = input;
+export function drawTextLayer(ctx: Canvas2DContext, cw: number, ch: number, { config, content, state }: TextLayer) {
   const scale = Math.min(cw, ch) / REF;
 
-  // Text block (measured, then centered vertically as a group)
   const maxWidth = cw * 0.84;
   const arabicPx = config.arabicSize * scale;
   const arabicLH = arabicPx * config.lineSpacing;
   const translationPx = config.translationSize * scale;
   const translationLH = translationPx * 1.5;
   const gap = config.showArabic ? arabicPx * 0.7 : 0;
+  const arabicFont = `700 ${arabicPx}px ${ARABIC_FAMILY}`;
+  const translationFont = `400 ${translationPx}px ${TRANSLATION_FAMILY[config.translationFont]}`;
 
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
 
-  // Measure Arabic
-  ctx.font = `700 ${arabicPx}px ${ARABIC_FAMILY}`;
-  (ctx as CanvasRenderingContext2D & { direction: string }).direction = "rtl";
-  const arabicLines = config.showArabic ? wrapLines(ctx, arabic, maxWidth) : [];
+  ctx.font = arabicFont;
+  setDirection(ctx, "rtl");
+  const arabicWords = content?.arabicWords ?? wordsOf(content?.arabic ?? "");
+  const arabicLines = config.showArabic ? wrapWords(ctx, arabicWords, maxWidth) : [];
 
-  // Measure translation
-  let translationLines: string[] = [];
-  const showTranslation = config.showTranslation && !!translation;
-  if (showTranslation) {
-    ctx.font = `400 ${translationPx}px ${TRANSLATION_FAMILY[config.translationFont]}`;
-    (ctx as CanvasRenderingContext2D & { direction: string }).direction = "ltr";
-    translationLines = wrapLines(ctx, translation!, maxWidth);
-  }
+  const translation = config.showTranslation ? content?.translation : undefined;
+  ctx.font = translationFont;
+  setDirection(ctx, "ltr");
+  const translationLines = wrapWords(ctx, wordsOf(translation ?? ""), maxWidth);
 
   const arabicBlock = arabicLines.length * arabicLH;
   const translationBlock = translationLines.length * translationLH;
-  const totalHeight = arabicBlock + (showTranslation ? gap + translationBlock : 0);
-  let y = (ch - totalHeight) / 2;
+  let y = (ch - arabicBlock - (translation ? gap + translationBlock : 0)) / 2;
 
-  // Legibility shadow over busy video backgrounds.
-  ctx.shadowColor = "rgba(0,0,0,0.55)";
-  ctx.shadowBlur = Math.max(2, 10 * scale);
-  ctx.shadowOffsetY = 2 * scale;
-  ctx.fillStyle = config.textColor;
+  setShadow(ctx, scale, config);
+  ctx.lineJoin = "round";
+  ctx.lineWidth = config.shadowSpread * 2 * scale;
+  ctx.strokeStyle = ctx.shadowColor;
 
-  // Draw Arabic
-  ctx.font = `700 ${arabicPx}px ${ARABIC_FAMILY}`;
-  (ctx as CanvasRenderingContext2D & { direction: string }).direction = "rtl";
+  ctx.globalAlpha = state.opacity;
+  ctx.font = arabicFont;
+  setDirection(ctx, "rtl");
+  let firstOfLine = 0;
   for (const line of arabicLines) {
-    ctx.fillText(line, cw / 2, y + arabicPx);
+    const highlighted = state.word === null ? -1 : state.word - firstOfLine;
+    drawArabicLine(ctx, line, highlighted, cw / 2, y + arabicPx, config.textColor, config.shadowSpread);
+    firstOfLine += line.length;
     y += arabicLH;
   }
 
-  // Draw translation
-  if (showTranslation) {
-    y += gap;
-    ctx.font = `400 ${translationPx}px ${TRANSLATION_FAMILY[config.translationFont]}`;
-    (ctx as CanvasRenderingContext2D & { direction: string }).direction = "ltr";
-    for (const line of translationLines) {
-      ctx.fillText(line, cw / 2, y + translationPx);
-      y += translationLH;
-    }
+  ctx.font = translationFont;
+  ctx.fillStyle = config.textColor;
+  setDirection(ctx, "ltr");
+  y += gap;
+  for (const line of translationLines) {
+    if (config.shadowSpread > 0) ctx.strokeText(line.join(" "), cw / 2, y + translationPx);
+    ctx.fillText(line.join(" "), cw / 2, y + translationPx);
+    y += translationLH;
   }
 
-  // reset shadow
+  setShadow(ctx, scale, FOOTER_SHADOW);
+  drawFooter(ctx, cw, ch, scale, config.showReference ? content?.reference : undefined);
+
   ctx.shadowColor = "transparent";
   ctx.shadowBlur = 0;
   ctx.shadowOffsetY = 0;
 }
 
 /**
- * Draw one full composited frame: background (cover) → dark overlay → centered
- * Arabic ayah → centered translation. Used by the live preview (and as the
- * single-call path) so preview and export stay pixel-identical.
+ * Draw one full composited frame: background (cover) → dark overlay → text and
+ * footer. Used by the live preview (and as the single-call path) so preview
+ * and export stay pixel-identical.
  */
 export function drawScene(ctx: CanvasRenderingContext2D, cw: number, ch: number, input: SceneInput) {
   drawBackground(ctx, cw, ch, {

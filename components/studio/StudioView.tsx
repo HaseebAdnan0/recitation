@@ -11,7 +11,7 @@ import {
   reciterLabel,
 } from "@/lib/quran/api";
 import { canTrim, trimTimings } from "@/lib/render/timing";
-import { buildPhraseScreens } from "@/lib/render/phrases";
+import { buildPhraseScreens, heardWords } from "@/lib/render/phrases";
 import { buildScreens } from "@/lib/render/screens";
 import { compileTimeline, type TimelineScreenInput } from "@/lib/render/audio-fades";
 import { placeBackgrounds } from "@/lib/render/backgrounds";
@@ -273,8 +273,8 @@ export function StudioView() {
 
   // Build visual screens in exact timeline order (preserves repeats & combined clips).
   const screens = useMemo(() => {
+    const spoken = new Map(Object.values(sources).map((source) => [source.id, source.spoken ?? []]));
     if (config.textSplit === "phrase") {
-      const spoken = new Map(Object.values(sources).map((source) => [source.id, source.spoken ?? []]));
       return buildPhraseScreens(segments, { ayahs: ayahByKey, translations: translationMap, spoken });
     }
     return buildScreens(
@@ -292,6 +292,7 @@ export function StudioView() {
           words: ayah?.words,
           arabic: ayahText(ayah, seg.startWord, seg.endWord),
           translation: translationMap?.get(seg.verseKey),
+          heard: heardWords(seg, { spoken }),
           fromWord: seg.startWord,
           toWord: seg.endWord,
           surah: seg.surah,
@@ -314,9 +315,11 @@ export function StudioView() {
       sourceId: s.sourceId ?? Object.keys(sources)[0] ?? "primary",
       segmentId: s.segmentId ?? s.verseKey,
       clipId: s.clipId,
+      continues: s.continues,
+      wordTimes: config.highlightWords ? s.wordTimes : undefined,
     }));
     return compileTimeline(inputs, config.fades, sourceDurations);
-  }, [screens, sources, config.fades, sourceDurations]);
+  }, [screens, sources, config.fades, config.highlightWords, sourceDurations]);
 
   const backgroundRuns = useMemo(
     () => placeBackgrounds(config.backgrounds, compiledTimeline.durationMs, config.loopBackgrounds),
@@ -325,11 +328,13 @@ export function StudioView() {
 
   const displayVerses = useMemo<DisplayVerse[]>(
     () =>
-      screens.map(({ number, verseKey, arabic, translation }) => ({
+      screens.map(({ number, verseKey, surah, arabic, arabicWords, translation }) => ({
         number,
         verseKey,
         arabic,
+        arabicWords,
         translation,
+        reference: `${getSurah(surah ?? 0)?.nameSimple ?? ""} ${verseKey}`.trim(),
       })),
     [screens],
   );
@@ -411,7 +416,7 @@ export function StudioView() {
       audioUrls,
       background: backgroundRuns[0]?.background ?? null,
       backgroundRuns: backgroundRuns.length > 1 ? backgroundRuns : undefined,
-      verses: displayVerses.map((v) => ({ arabic: v.arabic, translation: v.translation })),
+      verses: displayVerses,
       timeline: compiledTimeline,
       compiledTimeline,
       fileName: `${fileBase || "recitation"}.mp4`,
