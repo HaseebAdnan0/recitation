@@ -70,7 +70,7 @@ function FilterList({ title, allLabel, choices, selected, onChoose }: FilterProp
           className="h-9 w-full rounded-xl border border-border bg-surface-2 px-3 text-sm text-fg outline-none transition-colors focus:border-border-strong"
         />
       )}
-      <div role="group" aria-label={title} className="max-h-96 space-y-0.5 overflow-y-auto">
+      <div role="group" aria-label={title} className="max-h-64 lg:max-h-96 space-y-0.5 overflow-y-auto">
         {rows.map(({ value, label, count }) => (
           <button
             key={value}

@@ -9,11 +9,18 @@ import { cn } from "@/lib/utils";
 
 const NAV = [
   { href: "/", label: "Library" },
-  { href: "/recordings", label: "Recordings" },
   { href: "/studio", label: "Studio" },
   { href: "/clips", label: "Clips" },
   { href: "/community", label: "Community" },
 ];
+
+/** Pages reached from the library. */
+const LIBRARY_PATHS = ["/recordings", "/surah"];
+
+function isActive(href: string, pathname: string): boolean {
+  if (href !== "/") return pathname.startsWith(href);
+  return pathname === "/" || LIBRARY_PATHS.some((path) => pathname.startsWith(path));
+}
 
 /** Global top bar: brand, primary nav, and the account control. */
 export function SiteHeader() {
@@ -34,10 +41,7 @@ export function SiteHeader() {
           </Link>
           <nav className="order-last -mx-2.5 flex w-full items-center overflow-x-auto py-1 sm:order-none sm:mx-0 sm:w-auto sm:gap-1 sm:py-0">
             {nav.map((item) => {
-              const active =
-                item.href === "/"
-                  ? pathname === "/"
-                  : pathname.startsWith(item.href);
+              const active = isActive(item.href, pathname);
               return (
                 <Link
                   key={item.href}

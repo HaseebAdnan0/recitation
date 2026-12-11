@@ -10,23 +10,28 @@ import { GuidedTour, HelpTourButton, type TourStep } from "@/components/tour/Gui
 const HOME_TOUR_KEY = "ayahtv-home-tour-v1";
 const HOME_TOUR_STEPS: TourStep[] = [
   {
-    target: "home-reciter",
-    title: "1. Pick a reciter or Haramain year",
-    body: "Choose a reciter from the library, or pick Makkah or Madinah Taraweeh by Hijri year.",
-  },
-  {
     target: "home-import",
-    title: "2. Or upload your own audio",
+    title: "1. Upload your own audio",
     body: "Drop any recitation file and AyahTV automatically finds every surah, ayah, and repeat.",
   },
   {
     target: "home-surahs",
-    title: "3. Choose any surah",
+    title: "2. Or choose a surah",
     body: "Pick a surah, select the ayahs you want, and open the Studio to customize and export your video.",
   },
   {
+    target: "recordings-filters",
+    title: "3. Find recordings",
+    body: "Search, or choose a type, reciter and year. The numbers show how many recordings each choice has.",
+  },
+  {
+    target: "recordings-list",
+    title: "4. Listen, or make a video",
+    body: "Press play to listen. Open in Studio finds the ayahs for you and loads the recording, ready to edit.",
+  },
+  {
     target: "home-clips-cta",
-    title: "4. Make short clips fast",
+    title: "5. Make short clips fast",
     body: "Have a long recitation? Make short clips finds complete passages for reels and shorts, and keeps the full recording editable in Studio.",
   },
 ];

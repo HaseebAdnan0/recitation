@@ -21,7 +21,7 @@ export default async function ReciterPage({ params }: Props) {
   if (!isReciter(id)) notFound();
 
   return (
-    <main className="mx-auto w-full max-w-7xl px-5 pb-24 pt-10 sm:px-8">
+    <main className="mx-auto w-full max-w-[90rem] px-5 pb-24 pt-10 sm:px-8">
       <Link href="/recordings/reciters" className="text-sm text-muted hover:text-fg">
         All reciters
       </Link>

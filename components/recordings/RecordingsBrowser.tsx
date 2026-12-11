@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSession } from "@/components/auth/SessionProvider";
 import { SignInDialog } from "@/components/auth/SignInDialog";
+import { SurahPicker } from "@/components/library/SurahPicker";
 import { RecordingCard } from "@/components/recordings/RecordingCard";
 import { RecordingFilterSidebar } from "@/components/recordings/RecordingFilterSidebar";
 import { Button } from "@/components/ui/Button";
@@ -13,24 +14,17 @@ import { Spinner } from "@/components/ui/Modal";
 import { recordingHeading, recordingOccasion } from "@/lib/recordings/labels";
 import { LIKE_ERROR, NO_LIKES, sendLike, toggledLike } from "@/lib/recordings/send-like";
 import { prepareForStudio } from "@/lib/recordings/open-in-studio";
-import type { Recording, RecordingFilter, RecordingFilters, RecordingLike, RecordingListResponse, RecordingSort } from "@/lib/recordings/types";
-import { GuidedTour, HelpTourButton, type TourStep } from "@/components/tour/GuidedTour";
+import {
+  RECORDING_RECITERS,
+  type Recording,
+  type RecordingFilter,
+  type RecordingFilters,
+  type RecordingLike,
+  type RecordingListResponse,
+  type RecordingSort,
+} from "@/lib/recordings/types";
 import { useStudio } from "@/lib/store";
 import { cn } from "@/lib/utils";
-
-const TOUR_KEY = "ayahtv-recordings-tour-v1";
-const TOUR_STEPS: TourStep[] = [
-  {
-    target: "recordings-filters",
-    title: "Find what you want",
-    body: "Choose a type, such as a clip, Salah or full surah, then a reciter and year. The numbers show how many recordings each choice has. Search works in Arabic and English.",
-  },
-  {
-    target: "recordings-list",
-    title: "Listen, or make a video",
-    body: "Press play to listen. Open in Studio finds the ayahs for you and loads the whole recording, ready to edit. Very long recordings are for listening only.",
-  },
-];
 
 const SORTS: Array<{ value: RecordingSort; label: string }> = [
   { value: "newest", label: "Newest" },
@@ -51,7 +45,7 @@ async function fetchRecordings(key: string, page: number, signal?: AbortSignal):
   return { ...((await res.json()) as RecordingListResponse), key, page };
 }
 
-/** The library, or one reciter's part of it. */
+/** The library of surahs and recordings, or one reciter's recordings. */
 export function RecordingsBrowser({ reciter }: { reciter?: string }) {
   const router = useRouter();
   const setTimelineProject = useStudio((s) => s.setTimelineProject);
@@ -73,7 +67,6 @@ export function RecordingsBrowser({ reciter }: { reciter?: string }) {
 
   const [preparing, setPreparing] = useState<{ id: string; status: string } | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [tourOpen, setTourOpen] = useState(false);
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -104,6 +97,9 @@ export function RecordingsBrowser({ reciter }: { reciter?: string }) {
   }, [key, attempt]);
 
   const ready = loaded?.key === key;
+  const surahNumber = filters.surah ? Number(filters.surah) : undefined;
+  // Choosing a reciter, year or type is looking for a recording, not a surah.
+  const showSurahs = !reciter && Object.keys(filters).every((name) => name === "surah");
   const activeFilters = Object.keys(filters).length;
 
   async function loadMore() {
@@ -197,22 +193,14 @@ export function RecordingsBrowser({ reciter }: { reciter?: string }) {
   }
 
   return (
-    <div className="space-y-5 pb-20">
-      <div className="flex flex-wrap items-center gap-3">
-        <HelpTourButton onClick={() => setTourOpen(true)} label="How recordings work" />
-        {!reciter && (
+    <div className="space-y-5">
+      {!reciter && (
+        <div>
           <Link href="/recordings/reciters" className="text-sm text-muted underline underline-offset-2 hover:text-fg">
             All reciters
           </Link>
-        )}
-      </div>
-      <GuidedTour
-        steps={TOUR_STEPS}
-        open={tourOpen}
-        onClose={() => setTourOpen(false)}
-        storageKey={TOUR_KEY}
-        label="Recordings guided tour"
-      />
+        </div>
+      )}
 
       <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:gap-8">
         <aside
@@ -223,8 +211,8 @@ export function RecordingsBrowser({ reciter }: { reciter?: string }) {
             type="search"
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
-            placeholder="Search surah or title"
-            aria-label="Search recordings"
+            placeholder="Search surah, reciter or title"
+            aria-label="Search the library"
             className="h-10 w-full rounded-xl border border-border bg-surface-2 px-3 text-sm text-fg outline-none transition-colors focus:border-border-strong"
           />
           <Button
@@ -250,6 +238,12 @@ export function RecordingsBrowser({ reciter }: { reciter?: string }) {
         </aside>
 
         <div className="min-w-0 flex-1 space-y-4">
+          {showSurahs && (
+            <div className="pb-4">
+              <SurahPicker search={search} surahNumber={surahNumber} />
+            </div>
+          )}
+
           {error && (
             <div
               role="alert"
@@ -303,7 +297,7 @@ export function RecordingsBrowser({ reciter }: { reciter?: string }) {
                   </div>
                 )}
               </div>
-              <ul data-tour="recordings-list" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              <ul data-tour="recordings-list" className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-4">
                 {loaded.results.map((recording) => (
                   <RecordingCard
                     key={recording.id}
@@ -333,15 +327,19 @@ export function RecordingsBrowser({ reciter }: { reciter?: string }) {
       <SignInDialog open={signInOpen} onClose={() => setSignInOpen(false)} />
 
       <div
+        data-player={current ? "open" : undefined}
         className={cn(
           "fixed inset-x-0 bottom-0 z-30 border-t border-border bg-bg/95 backdrop-blur",
           !current && "hidden",
         )}
       >
-        <div className="mx-auto flex w-full max-w-7xl flex-col gap-2 px-5 py-3 sm:flex-row sm:items-center sm:gap-5 sm:px-8">
+        <div className="mx-auto flex w-full max-w-7xl flex-col gap-2 px-5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 sm:flex-row sm:items-center sm:gap-5 sm:px-8">
           <div className="min-w-0 sm:w-64">
             <div className="truncate text-sm text-fg">{current && recordingHeading(current)}</div>
-            <div className="truncate text-xs text-muted">{current && recordingOccasion(current)}</div>
+            <div className="truncate text-xs text-muted">
+              {current &&
+                [RECORDING_RECITERS[current.reciter], recordingOccasion(current)].filter(Boolean).join(", ")}
+            </div>
           </div>
           <audio
             ref={audioRef}
@@ -351,7 +349,7 @@ export function RecordingsBrowser({ reciter }: { reciter?: string }) {
             onPause={() => setPlaying(false)}
             onEnded={() => setPlaying(false)}
             onError={() => setError("This recording did not load. Try another one.")}
-            className="h-9 w-full flex-1"
+            className="h-10 w-full shrink-0 sm:w-auto sm:flex-1 sm:shrink"
           />
         </div>
       </div>

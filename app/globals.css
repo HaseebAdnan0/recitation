@@ -88,3 +88,8 @@
     display: none;
   }
 }
+
+/* Room under the page for the fixed audio player. */
+body:has([data-player="open"]) {
+  padding-bottom: 8rem;
+}

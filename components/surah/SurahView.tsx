@@ -14,6 +14,8 @@ import { cn } from "@/lib/utils";
 import { passageOf, reviewPassage } from "@/lib/quran/waqf";
 import { Button } from "@/components/ui/Button";
 import { Eyebrow } from "@/components/ui/controls";
+import { ArchiveYearSelect } from "@/components/ui/ArchiveYearSelect";
+import { ReciterSelect } from "@/components/ui/ReciterSelect";
 import { Spinner } from "@/components/ui/Modal";
 import { TranslationPicker } from "@/components/studio/TranslationPicker";
 import { AyahRow } from "@/components/surah/AyahRow";
@@ -142,6 +144,10 @@ export function SurahView({ surahNumber }: { surahNumber: number }) {
         <p className="mt-3 text-xs text-faint">
           {surah.versesCount} ayahs, {placeLabel(surah.revelationPlace)}
         </p>
+        <div className="mt-6 flex w-full max-w-xl flex-col gap-2 sm:flex-row">
+          <ReciterSelect className="w-full" />
+          <ArchiveYearSelect className="w-full" />
+        </div>
       </header>
 
       {/* Sticky action bar */}

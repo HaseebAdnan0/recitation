@@ -38,6 +38,13 @@ export function recordingHeading({ surahs, verses, kind, title }: Recording): st
   return ARABIC.test(title) ? KIND_LABELS[kind] : title;
 }
 
+/** A source's title, without the English it often repeats the Arabic in. */
+export function sourceTitle(title: string): string {
+  const parts = title.split("|").map((part) => part.trim());
+  const arabic = parts.filter((part) => ARABIC.test(part));
+  return (arabic.length > 0 ? arabic : parts).join(" | ");
+}
+
 /** When it was recited, e.g. "Maghrib, 7 Muharram 1448". */
 export function recordingOccasion({ prayer, year, month, day, night }: Recording): string {
   const monthName = month ? HIJRI_MONTHS[month - 1] : null;

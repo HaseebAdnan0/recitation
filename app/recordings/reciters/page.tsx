@@ -11,8 +11,8 @@ export default function RecitersPage() {
   return (
     <main className="mx-auto w-full max-w-7xl px-5 pb-24 pt-10 sm:px-8">
       <header className="space-y-2">
-        <Link href="/recordings" className="text-sm text-muted hover:text-fg">
-          Recordings
+        <Link href="/#library" className="text-sm text-muted hover:text-fg">
+          Library
         </Link>
         <h1 className="font-display text-3xl text-fg">Reciters</h1>
         <p className="max-w-2xl text-sm text-muted">
