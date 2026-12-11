@@ -19,6 +19,7 @@
  */
 
 import { Muxer, ArrayBufferTarget } from "mp4-muxer";
+import { AUDIO_BITRATE } from "./webcodecs-worker-protocol";
 import { backgroundOpacityAt } from "./backgrounds";
 import { drawBackground } from "./draw";
 import { textStateAt, textStateKey, type TextState } from "./text-state";
@@ -234,7 +235,7 @@ async function run(init: WorkerInitMessage): Promise<void> {
         codec: "mp4a.40.2",
         sampleRate: audio.sampleRate,
         numberOfChannels: audio.numChannels,
-        bitrate: 192_000,
+        bitrate: AUDIO_BITRATE,
       });
 
       const blockSize = Math.max(1024, Math.round(audio.sampleRate / 10));

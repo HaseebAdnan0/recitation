@@ -20,6 +20,7 @@
 
 import { decodeAudioSpan } from "@/lib/clips/audio-span";
 import { Muxer, ArrayBufferTarget } from "mp4-muxer";
+import { AUDIO_BITRATE } from "@/lib/render/webcodecs-worker-protocol";
 import { resolveExportDimensions } from "@/lib/utils";
 import { drawBackground, drawTextLayer, ensureFontsReady } from "@/lib/render/draw";
 import { videoDurationMs } from "@/lib/render/timing";
@@ -427,7 +428,7 @@ export async function exportVideoWebCodecs(
         codec: "mp4a.40.2",
         sampleRate,
         numberOfChannels: numChannels,
-        bitrate: 192_000,
+        bitrate: AUDIO_BITRATE,
       });
       audioSupported = !!aac.supported;
     } catch {
@@ -654,7 +655,7 @@ export async function exportVideoWebCodecs(
         codec: "mp4a.40.2",
         sampleRate,
         numberOfChannels: numChannels,
-        bitrate: 192_000,
+        bitrate: AUDIO_BITRATE,
       });
 
       // Feed planar f32 in ~0.1s blocks with monotonically increasing timestamps.
@@ -990,7 +991,7 @@ export async function exportVideoWebCodecsWorker(
           codec: "mp4a.40.2",
           sampleRate,
           numberOfChannels: numChannels,
-          bitrate: 192_000,
+          bitrate: AUDIO_BITRATE,
         });
         aacOk = !!aac.supported;
       } catch {

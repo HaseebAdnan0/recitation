@@ -115,3 +115,6 @@ export type WorkerToHost =
   | WorkerNeedFrameMessage
   | WorkerDoneMessage
   | WorkerErrorMessage;
+
+/** Instagram's reel spec names 128 kbps AAC. */
+export const AUDIO_BITRATE = 128_000;
