@@ -6,6 +6,7 @@ import type {
   AudioFadeConfig,
   AudioSource,
   BackgroundAsset,
+  BackgroundClip,
   PassageRange,
   StudioConfig,
   SpokenWord,
@@ -42,7 +43,8 @@ export const DEFAULT_CONFIG: StudioConfig = {
   translationFont: "sans",
   textColor: "#ffffff",
   overlayOpacity: 0.5,
-  background: null,
+  backgrounds: [],
+  loopBackgrounds: true,
   fades: {
     fadeIn: { ...NO_FADES.fadeIn },
     fadeOut: { ...NO_FADES.fadeOut },
@@ -50,6 +52,12 @@ export const DEFAULT_CONFIG: StudioConfig = {
 };
 
 const MAX_HISTORY = 40;
+
+/** What undo brings back. */
+interface TimelineSnapshot {
+  segments: TimelineSegment[];
+  backgrounds: BackgroundClip[];
+}
 
 interface StudioState {
   /** Selected surah (1‑114) or null when nothing is staged. */
@@ -76,11 +84,13 @@ interface StudioState {
   segments: TimelineSegment[];
   /** Currently focused segment in the Studio timeline editor. */
   selectedSegmentId: string | null;
+  /** Selected background on the timeline, if one is selected rather than an ayah. */
+  selectedBackgroundId: string | null;
   /** Suggested clips discovered for the loaded recording(s), ready to load or combine inside Studio. */
   clipSuggestions: StoredClipSuggestion[];
-  /** Undo/redo history for timeline segment edits. */
-  history: TimelineSegment[][];
-  future: TimelineSegment[][];
+  /** Undo/redo history for timeline edits. */
+  history: TimelineSnapshot[];
+  future: TimelineSnapshot[];
 
   config: StudioConfig;
 
@@ -103,7 +113,6 @@ interface StudioState {
   setArchiveRecitation: (ref: ArchiveRecitationRef | null) => void;
   setFades: (patch: Partial<AudioFadeConfig>) => void;
   updateConfig: (partial: Partial<StudioConfig>) => void;
-  setBackground: (bg: BackgroundAsset | null) => void;
 
   // ── Unified Timeline & Multi-Clip actions ──
   setCustomProject: (input: {
@@ -125,7 +134,7 @@ interface StudioState {
     segments: TimelineSegment[];
     title?: string;
     clipSuggestions?: StoredClipSuggestion[];
-    background?: BackgroundAsset | null;
+    background?: BackgroundAsset;
     preserveBackground?: boolean;
     /** This loads the current project's audio, rather than starting another. */
     sameProject?: boolean;
@@ -150,8 +159,16 @@ interface StudioState {
   removeSegment: (id: string) => void;
   addSegment: (segment: Omit<TimelineSegment, "id">, afterId?: string | null) => void;
   duplicateSegment: (id: string) => void;
-  /** Give segments a background of their own, or null to use the video's. */
-  setSegmentBackground: (ids: string[], background: BackgroundAsset | null) => void;
+
+  // ── Backgrounds ──
+  selectBackground: (id: string | null) => void;
+  /** Add a background at a place in the order, or at the end. */
+  addBackground: (background: BackgroundAsset, index?: number) => void;
+  trimBackground: (id: string, durationMs: number, options?: { sameEdit?: boolean }) => void;
+  moveBackground: (id: string, toIndex: number, options?: { sameEdit?: boolean }) => void;
+  duplicateBackground: (id: string) => void;
+  removeBackgrounds: (ids: string[]) => void;
+
   /** Change a segment's place on the timeline. */
   moveSegment: (id: string, toIndex: number, options?: { sameEdit?: boolean }) => void;
   /** From `atMs` to its end, a segment becomes another ayah. */
@@ -162,8 +179,8 @@ interface StudioState {
 }
 
 /** A synced video belongs to the recording it was cut from, so it goes when the audio does. */
-function withoutSyncedVideo(background: BackgroundAsset | null): BackgroundAsset | null {
-  return background?.syncOffsetSec === undefined ? background : null;
+function withoutSyncedVideo(clips: BackgroundClip[]): BackgroundClip[] {
+  return clips.filter(({ background }) => background.syncOffsetSec === undefined);
 }
 
 function keepTrims(
@@ -193,7 +210,23 @@ function neighbour(segments: TimelineSegment[], index: number, step: -1 | 1): Ti
   return earlier.endMs <= later.startMs ? other : null;
 }
 
-function pushHistory(history: TimelineSegment[][], current: TimelineSegment[]): TimelineSegment[][] {
+function snapshot({ segments, config }: Pick<StudioState, "segments" | "config">): TimelineSnapshot {
+  return { segments, backgrounds: config.backgrounds };
+}
+
+function editBackgrounds(
+  state: StudioState,
+  backgrounds: BackgroundClip[],
+  options?: { sameEdit?: boolean },
+): Pick<StudioState, "history" | "future" | "config"> {
+  return {
+    history: options?.sameEdit ? state.history : pushHistory(state.history, snapshot(state)),
+    future: [],
+    config: { ...state.config, backgrounds },
+  };
+}
+
+function pushHistory(history: TimelineSnapshot[], current: TimelineSnapshot): TimelineSnapshot[] {
   const next = [...history, current];
   return next.length > MAX_HISTORY ? next.slice(next.length - MAX_HISTORY) : next;
 }
@@ -211,6 +244,7 @@ export const useStudio = create<StudioState>((set) => ({
   sources: {},
   segments: [],
   selectedSegmentId: null,
+  selectedBackgroundId: null,
   clipSuggestions: [],
   history: [],
   future: [],
@@ -228,6 +262,7 @@ export const useStudio = create<StudioState>((set) => ({
       customAudio: primary?.kind === "custom" ? { kind: "custom", url: primary.url, name: primary.name } : null,
       customTimings: null,
       selectedSegmentId: project.segments[0]?.id ?? null,
+      selectedBackgroundId: null,
       clipSuggestions: [],
       history: [],
       future: [],
@@ -251,13 +286,14 @@ export const useStudio = create<StudioState>((set) => ({
         sources: {},
         segments: [],
         selectedSegmentId: null,
+        selectedBackgroundId: null,
         clipSuggestions: [],
         history: [],
         future: [],
         title: undefined,
         config: {
           ...s.config,
-          background: withoutSyncedVideo(s.config.background),
+          backgrounds: withoutSyncedVideo(s.config.backgrounds),
         },
       };
     }),
@@ -340,8 +376,6 @@ export const useStudio = create<StudioState>((set) => ({
       ...(partial.reciterId !== undefined && !s.customAudio ? { segments: [], sources: {} } : {}),
     })),
 
-  setBackground: (bg) => set((s) => ({ config: { ...s.config, background: bg } })),
-
   setCustomProject: ({
     surahNumber,
     ayahs,
@@ -387,7 +421,7 @@ export const useStudio = create<StudioState>((set) => ({
         title,
         config: {
           ...s.config,
-          background: withoutSyncedVideo(s.config.background),
+          backgrounds: withoutSyncedVideo(s.config.backgrounds),
         },
       };
     }),
@@ -406,12 +440,8 @@ export const useStudio = create<StudioState>((set) => ({
       const sourceMap: Record<string, StudioSource> = {};
       for (const src of sources) sourceMap[src.id] = src;
       const primary = sources[0];
-      const nextBackground =
-        background !== undefined
-          ? background
-          : preserveBackground
-            ? s.config.background
-            : withoutSyncedVideo(s.config.background);
+      const keptBackgrounds = preserveBackground ? s.config.backgrounds : withoutSyncedVideo(s.config.backgrounds);
+      const backgrounds = background ? [{ id: nextSegmentId("bg"), background }] : keptBackgrounds;
       return {
         projectId: sameProject ? s.projectId : null,
         surahNumber,
@@ -437,14 +467,14 @@ export const useStudio = create<StudioState>((set) => ({
         title,
         config: {
           ...s.config,
-          background: nextBackground,
+          backgrounds,
         },
       };
     }),
 
   replaceSegments: (segments, title) =>
     set((s) => ({
-      history: pushHistory(s.history, s.segments),
+      history: pushHistory(s.history, snapshot(s)),
       future: [],
       segments,
       selectedSegmentId: segments[0]?.id ?? null,
@@ -458,7 +488,7 @@ export const useStudio = create<StudioState>((set) => ({
       const nextSegments = [...s.segments, ...added];
       return {
         sources: nextSources,
-        history: pushHistory(s.history, s.segments),
+        history: pushHistory(s.history, snapshot(s)),
         future: [],
         segments: nextSegments,
         selectedSegmentId: added[0]?.id ?? s.selectedSegmentId,
@@ -485,7 +515,7 @@ export const useStudio = create<StudioState>((set) => ({
 
   setClipSuggestions: (clipSuggestions) => set({ clipSuggestions }),
 
-  selectSegment: (id) => set({ selectedSegmentId: id }),
+  selectSegment: (id) => set({ selectedSegmentId: id, selectedBackgroundId: null }),
 
   updateSegment: (id, patch, options) =>
     set((s) => {
@@ -510,7 +540,7 @@ export const useStudio = create<StudioState>((set) => ({
         return seg;
       });
       return {
-        ...(options?.sameEdit ? {} : { history: pushHistory(s.history, s.segments) }),
+        ...(options?.sameEdit ? {} : { history: pushHistory(s.history, snapshot(s)) }),
         future: [],
         segments: next,
       };
@@ -526,7 +556,7 @@ export const useStudio = create<StudioState>((set) => ({
           ? (next[Math.min(idx, next.length - 1)]?.id ?? null)
           : s.selectedSegmentId;
       return {
-        history: pushHistory(s.history, s.segments),
+        history: pushHistory(s.history, snapshot(s)),
         future: [],
         segments: next,
         selectedSegmentId: nextSelected,
@@ -542,7 +572,7 @@ export const useStudio = create<StudioState>((set) => ({
           ? [...s.segments.slice(0, idx + 1), created, ...s.segments.slice(idx + 1)]
           : [...s.segments, created];
       return {
-        history: pushHistory(s.history, s.segments),
+        history: pushHistory(s.history, snapshot(s)),
         future: [],
         segments: next,
         selectedSegmentId: created.id,
@@ -561,20 +591,52 @@ export const useStudio = create<StudioState>((set) => ({
       };
       const next = [...s.segments.slice(0, idx + 1), copy, ...s.segments.slice(idx + 1)];
       return {
-        history: pushHistory(s.history, s.segments),
+        history: pushHistory(s.history, snapshot(s)),
         future: [],
         segments: next,
         selectedSegmentId: copy.id,
       };
     }),
 
-  setSegmentBackground: (ids, background) =>
-    set((s) => ({
-      history: pushHistory(s.history, s.segments),
-      future: [],
-      segments: s.segments.map((seg) =>
-        ids.includes(seg.id) ? { ...seg, background: background ?? undefined } : seg,
+  selectBackground: (id) => set({ selectedBackgroundId: id }),
+
+  addBackground: (background, index) =>
+    set((s) => {
+      const clip: BackgroundClip = { id: nextSegmentId("bg"), background };
+      const clips = s.config.backgrounds;
+      return { ...editBackgrounds(s, clips.toSpliced(index ?? clips.length, 0, clip)), selectedBackgroundId: clip.id };
+    }),
+
+  trimBackground: (id, durationMs, options) =>
+    set((s) =>
+      editBackgrounds(
+        s,
+        s.config.backgrounds.map((clip) => (clip.id === id ? { ...clip, durationMs } : clip)),
+        options,
       ),
+    ),
+
+  moveBackground: (id, toIndex, options) =>
+    set((s) => {
+      const clips = s.config.backgrounds;
+      const clip = clips.find((c) => c.id === id);
+      if (!clip || toIndex < 0 || toIndex >= clips.length) return {};
+      return editBackgrounds(s, clips.filter((c) => c !== clip).toSpliced(toIndex, 0, clip), options);
+    }),
+
+  duplicateBackground: (id) =>
+    set((s) => {
+      const clips = s.config.backgrounds;
+      const index = clips.findIndex((clip) => clip.id === id);
+      if (index === -1) return {};
+      const copy = { ...clips[index], id: nextSegmentId("bg") };
+      return { ...editBackgrounds(s, clips.toSpliced(index + 1, 0, copy)), selectedBackgroundId: copy.id };
+    }),
+
+  removeBackgrounds: (ids) =>
+    set((s) => ({
+      ...editBackgrounds(s, s.config.backgrounds.filter((clip) => !ids.includes(clip.id))),
+      selectedBackgroundId: null,
     })),
 
   splitSegment: (id, atMs, ayah) =>
@@ -587,12 +649,11 @@ export const useStudio = create<StudioState>((set) => ({
         id: nextSegmentId("seg"),
         sourceId: current.sourceId,
         clipId: current.clipId,
-        background: current.background,
         startMs: atMs,
         endMs: current.endMs,
       };
       return {
-        history: pushHistory(s.history, s.segments),
+        history: pushHistory(s.history, snapshot(s)),
         future: [],
         segments: [...s.segments.slice(0, idx), { ...current, endMs: atMs }, created, ...s.segments.slice(idx + 1)],
         selectedSegmentId: created.id,
@@ -607,7 +668,7 @@ export const useStudio = create<StudioState>((set) => ({
       const [item] = next.splice(idx, 1);
       next.splice(toIndex, 0, item);
       return {
-        ...(options?.sameEdit ? {} : { history: pushHistory(s.history, s.segments) }),
+        ...(options?.sameEdit ? {} : { history: pushHistory(s.history, snapshot(s)) }),
         future: [],
         segments: next,
       };
@@ -619,11 +680,12 @@ export const useStudio = create<StudioState>((set) => ({
       const previous = s.history[s.history.length - 1];
       return {
         history: s.history.slice(0, -1),
-        future: [s.segments, ...s.future].slice(0, MAX_HISTORY),
-        segments: previous,
-        selectedSegmentId: previous.some((seg) => seg.id === s.selectedSegmentId)
+        future: [snapshot(s), ...s.future].slice(0, MAX_HISTORY),
+        segments: previous.segments,
+        config: { ...s.config, backgrounds: previous.backgrounds },
+        selectedSegmentId: previous.segments.some((seg) => seg.id === s.selectedSegmentId)
           ? s.selectedSegmentId
-          : (previous[0]?.id ?? null),
+          : (previous.segments[0]?.id ?? null),
       };
     }),
 
@@ -632,12 +694,13 @@ export const useStudio = create<StudioState>((set) => ({
       if (s.future.length === 0) return {};
       const [next, ...rest] = s.future;
       return {
-        history: pushHistory(s.history, s.segments),
+        history: pushHistory(s.history, snapshot(s)),
         future: rest,
-        segments: next,
-        selectedSegmentId: next.some((seg) => seg.id === s.selectedSegmentId)
+        segments: next.segments,
+        config: { ...s.config, backgrounds: next.backgrounds },
+        selectedSegmentId: next.segments.some((seg) => seg.id === s.selectedSegmentId)
           ? s.selectedSegmentId
-          : (next[0]?.id ?? null),
+          : (next.segments[0]?.id ?? null),
       };
     }),
 
@@ -653,6 +716,7 @@ export const useStudio = create<StudioState>((set) => ({
       sources: {},
       segments: [],
       selectedSegmentId: null,
+      selectedBackgroundId: null,
       clipSuggestions: [],
       history: [],
       future: [],

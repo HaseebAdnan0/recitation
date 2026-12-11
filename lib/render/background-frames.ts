@@ -21,6 +21,9 @@ interface Options {
   signal?: AbortSignal;
 }
 
+/** Videos downloaded so far, by URL, since looping uses them again. */
+type VideoBlobs = Map<string, Blob>;
+
 /** Null means the previous frame stays. */
 type Frames = AsyncGenerator<ImageBitmap | null, void>;
 
@@ -36,13 +39,14 @@ export function openBackgroundFrames(runs: BackgroundRun[], options: Options): S
 }
 
 async function* allFrames(runs: BackgroundRun[], options: Options): Frames {
+  const blobs: VideoBlobs = new Map();
   let first = 0;
   for (const [i, run] of runs.entries()) {
     const isLast = i === runs.length - 1;
     const end = isLast ? options.frameCount : Math.round((run.endMs / 1000) * options.fps);
     let made = 0;
     try {
-      for await (const frame of runFrames(run.background, first, end - first, options)) {
+      for await (const frame of runFrames(run.background, first, end - first, options, blobs)) {
         yield frame;
         made++;
       }
@@ -55,9 +59,15 @@ async function* allFrames(runs: BackgroundRun[], options: Options): Frames {
   }
 }
 
-async function* runFrames(background: BackgroundAsset | null, first: number, count: number, options: Options): Frames {
+async function* runFrames(
+  background: BackgroundAsset | null,
+  first: number,
+  count: number,
+  options: Options,
+  blobs: VideoBlobs,
+): Frames {
   if (count <= 0) return;
-  if (background?.type === "video") yield* videoFrames(background, first, count, options);
+  if (background?.type === "video") yield* videoFrames(background, first, count, options, blobs);
   else yield background ? await photoFrame(background, options) : emptyFrame(options);
 }
 
@@ -78,11 +88,18 @@ async function photoFrame(background: BackgroundAsset, { width, height }: Option
   return createImageBitmap(image, { resizeWidth: size.width, resizeHeight: size.height, resizeQuality: "high" });
 }
 
-async function* videoFrames(background: BackgroundAsset, first: number, count: number, options: Options): Frames {
+async function* videoFrames(
+  background: BackgroundAsset,
+  first: number,
+  count: number,
+  options: Options,
+  blobs: VideoBlobs,
+): Frames {
   const { fps, maxVideoEdge, timeline, signal } = options;
   const { Input, ALL_FORMATS, BlobSource, CanvasSink } = await import("mediabunny");
   const url = resolveBackgroundUrl(background);
-  const blob = localMediaFor(url) ?? (await (await fetch(url, { signal })).blob());
+  const blob = localMediaFor(url) ?? blobs.get(url) ?? (await (await fetch(url, { signal })).blob());
+  blobs.set(url, blob);
   const media = new Input({ formats: ALL_FORMATS, source: new BlobSource(blob) });
   try {
     const track = await media.getPrimaryVideoTrack();

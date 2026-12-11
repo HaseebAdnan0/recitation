@@ -46,24 +46,21 @@ export function packProject(projectId: string, project: StudioProject): PackedPr
       { ...source, url: isObjectUrl(source.url) && source.remoteUrl ? source.remoteUrl : fileKey(source.url, id) },
     ]),
   );
-  const background = project.config.background && withUrls(project.config.background, fileKey);
-  const segments = project.segments.map((segment) =>
-    segment.background
-      ? { ...segment, background: withUrls(segment.background, (url, part) => fileKey(url, `${segment.id}-${part}`)) }
-      : segment,
-  );
+  const backgrounds = project.config.backgrounds.map((clip) => ({
+    ...clip,
+    background: withUrls(clip.background, (url, part) => fileKey(url, `${clip.id}-${part}`)),
+  }));
   return {
-    project: { ...project, sources, segments, config: { ...project.config, background } },
+    project: { ...project, sources, config: { ...project.config, backgrounds } },
     files: new Map([...keys].map(([url, key]) => [key, url])),
   };
 }
 
 /** The file keys a packed project needs, and a name to show for each. */
-export function filesNeeded({ sources, segments, config }: StudioProject): Map<string, string> {
+export function filesNeeded({ sources, config }: StudioProject): Map<string, string> {
   const needed = new Map<string, string>();
   for (const { url, name } of Object.values(sources)) if (isFileKey(url)) needed.set(url, name);
-  for (const background of [config.background, ...segments.map((segment) => segment.background)]) {
-    if (!background) continue;
+  for (const { background } of config.backgrounds) {
     for (const url of [background.url, background.previewImage]) {
       if (isFileKey(url) && !needed.has(url)) needed.set(url, background.id.replace(/^upload-/, ""));
     }
@@ -74,18 +71,17 @@ export function filesNeeded({ sources, segments, config }: StudioProject): Map<s
 /** Undo `packProject`, given an object URL for each file key. */
 export function unpackProject(project: StudioProject, urls: Map<string, string>): StudioProject {
   const urlFor = (url: string) => urls.get(url) ?? url;
-  const { background } = project.config;
   return {
     ...project,
-    segments: project.segments.map((segment) =>
-      segment.background ? { ...segment, background: withUrls(segment.background, urlFor) } : segment,
-    ),
     sources: Object.fromEntries(
       Object.entries(project.sources).map(([id, source]) => [id, { ...source, url: urlFor(source.url) }]),
     ),
     config: {
       ...project.config,
-      background: background && withUrls(background, urlFor),
+      backgrounds: project.config.backgrounds.map((clip) => ({
+        ...clip,
+        background: withUrls(clip.background, urlFor),
+      })),
     },
   };
 }

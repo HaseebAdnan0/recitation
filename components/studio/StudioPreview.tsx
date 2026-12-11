@@ -15,6 +15,7 @@ import {
   resolveBackgroundUrl,
   syncedVideoTime,
 } from "@/lib/render/media";
+import { runAt, type BackgroundRun } from "@/lib/render/backgrounds";
 import { ASPECT_CSS, ASPECT_DIMENSIONS, clamp, formatTimestamp } from "@/lib/utils";
 import type { BackgroundAsset } from "@/lib/types";
 
@@ -48,9 +49,10 @@ function seekVideo(el: HTMLVideoElement, seconds: number) {
   el.currentTime = seconds;
 }
 
-function restartVideo(el: HTMLVideoElement) {
-  seekVideo(el, 0);
-  void el.play().catch(() => {});
+/** Play or pause a video to match the recitation. */
+function followPlayback(el: HTMLVideoElement, isPlaying: boolean) {
+  if (isPlaying && el.paused) void el.play().catch(() => {});
+  if (!isPlaying && !el.paused) el.pause();
 }
 
 function unloadVideo(el: HTMLVideoElement) {
@@ -62,7 +64,7 @@ function unloadVideo(el: HTMLVideoElement) {
 export function StudioPreview({
   verses,
   timeline,
-  backgrounds,
+  backgroundRuns,
   audioUrls,
   sceneMs,
   onSceneMsChange,
@@ -73,8 +75,7 @@ export function StudioPreview({
 }: {
   verses: DisplayVerse[];
   timeline: CompiledTimeline;
-  /** Each screen's background. */
-  backgrounds: Array<BackgroundAsset | null>;
+  backgroundRuns: BackgroundRun[];
   audioUrls: Record<string, string>;
   sceneMs: number;
   onSceneMsChange: (ms: number) => void;
@@ -88,15 +89,16 @@ export function StudioPreview({
   const audioElsRef = useRef<Map<string, HTMLAudioElement>>(new Map());
   const rafRef = useRef<number>(0);
   const drawablesRef = useRef(new Map<string, Drawable>());
-  /** URL of the background on screen. */
-  const shownUrlRef = useRef<string | null>(null);
+  /** The background run on screen. */
+  const shownRunRef = useRef<string | null>(null);
+  const paintRef = useRef<(index: number) => void>(() => {});
   const loopRef = useRef<() => void>(() => {});
 
   // Mutable playback state read by the rAF loop without re-subscribing.
   const configRef = useRef(config);
   const versesRef = useRef(verses);
   const timelineRef = useRef(timeline);
-  const backgroundsRef = useRef(backgrounds);
+  const runsRef = useRef(backgroundRuns);
   const sceneMsRef = useRef(sceneMs);
   const playingRef = useRef(playing);
   const activeSliceRef = useRef<{
@@ -116,14 +118,21 @@ export function StudioPreview({
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     const v = versesRef.current[index];
-    const bg = backgroundsRef.current[index];
+    const run = runAt(runsRef.current, sceneMsRef.current);
+    const bg = run?.background;
     const d = bg && drawablesRef.current.get(bg.url);
-    if (d && shownUrlRef.current !== bg.url) {
-      shownUrlRef.current = bg.url;
-      for (const { el } of drawablesRef.current.values()) if (el instanceof HTMLVideoElement && el !== d.el) el.pause();
-      if (d.el instanceof HTMLVideoElement && bg.syncOffsetSec === undefined) {
-        restartVideo(d.el);
+    if (run && d?.el instanceof HTMLVideoElement && bg?.syncOffsetSec === undefined) {
+      const runKey = `${run.startMs} ${bg?.url}`;
+      if (shownRunRef.current !== runKey) {
+        shownRunRef.current = runKey;
+        for (const { el } of drawablesRef.current.values()) {
+          if (el instanceof HTMLVideoElement && el !== d.el) el.pause();
+        }
+        const intoRunSec = Math.max(0, sceneMsRef.current - run.startMs) / 1000;
+        d.el.addEventListener("seeked", () => paintRef.current(index), { once: true });
+        seekVideo(d.el, intoRunSec % (d.el.duration || Infinity));
       }
+      followPlayback(d.el, playingRef.current);
     }
     drawScene(ctx, canvas.width, canvas.height, {
       config: configRef.current,
@@ -142,7 +151,7 @@ export function StudioPreview({
 
   const syncBackground = useCallback(
     (sourceSec: number, isPlaying: boolean, onSettled?: () => void) => {
-      const bg = backgroundsRef.current[activeEntryAtSceneMs(timelineRef.current, sceneMsRef.current)];
+      const bg = runAt(runsRef.current, sceneMsRef.current)?.background;
       const drawable = bg && drawablesRef.current.get(bg.url);
       if (!drawable || !(drawable.el instanceof HTMLVideoElement) || !bg) return;
       const target = syncedVideoTime(bg, sourceSec);
@@ -163,23 +172,26 @@ export function StudioPreview({
     configRef.current = config;
     versesRef.current = verses;
     timelineRef.current = timeline;
-    backgroundsRef.current = backgrounds;
+    runsRef.current = backgroundRuns;
+    paintRef.current = paint;
     sceneMsRef.current = sceneMs;
     playingRef.current = playing;
   });
 
   // Load the backgrounds in use, and unload the rest.
-  const backgroundsKey = [...new Set(backgrounds.flatMap((bg) => (bg ? [bg.url] : [])))].join("\n");
+  const backgroundsKey = [...new Set(backgroundRuns.flatMap(({ background }) => (background ? [background.url] : [])))].join("\n");
   useEffect(() => {
     let cancelled = false;
     const drawables = drawablesRef.current;
-    const wanted = new Map(backgroundsRef.current.flatMap((bg) => (bg ? [[bg.url, bg] as const] : [])));
+    const wanted = new Map(
+      runsRef.current.flatMap(({ background }) => (background ? [[background.url, background] as const] : [])),
+    );
     for (const [url, { el }] of drawables) {
       if (wanted.has(url)) continue;
       if (el instanceof HTMLVideoElement) unloadVideo(el);
       drawables.delete(url);
     }
-    shownUrlRef.current = null;
+    shownRunRef.current = null;
     const repaint = () => paint(activeEntryAtSceneMs(timelineRef.current, sceneMsRef.current));
     repaint();
 
@@ -215,7 +227,7 @@ export function StudioPreview({
   // Repaint canvas when visual config, verses, or active index changes while paused.
   useEffect(() => {
     ensureFontsReady().then(() => paint(activeIndex));
-  }, [config, verses, backgrounds, activeIndex, paint]);
+  }, [config, verses, backgroundRuns, activeIndex, playing, paint]);
 
   const pause = useCallback(() => {
     pauseAllAudio();
@@ -374,6 +386,7 @@ export function StudioPreview({
         cancelAnimationFrame(rafRef.current);
       }
       sceneMsRef.current = clamped;
+      shownRunRef.current = null;
       onSceneMsChange(clamped);
       const idx = activeEntryAtSceneMs(tl, clamped);
       const pos = sourcePositionAtSceneMs(tl, clamped);

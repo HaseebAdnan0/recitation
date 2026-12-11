@@ -183,8 +183,6 @@ export interface TimelineSegment {
   words?: WordSegment[];
   /** Optional clip group ID so combined clips remain visually grouped and separated at cuts. */
   clipId?: string;
-  /** Background for this ayah, in place of the video's. */
-  background?: BackgroundAsset;
 }
 
 export interface BackgroundAsset {
@@ -208,6 +206,14 @@ export interface BackgroundAsset {
    * `syncOffsetSec + t`. Set for clips cut from a recorded recitation video.
    */
   syncOffsetSec?: number;
+}
+
+/** A background on the timeline. Clips play one after another. */
+export interface BackgroundClip {
+  id: string;
+  background: BackgroundAsset;
+  /** How long it plays, when changed from its own length. */
+  durationMs?: number;
 }
 
 export interface StudioConfig {
@@ -234,7 +240,9 @@ export interface StudioConfig {
   textColor: string;
   /** Dark overlay opacity, 0‑1. */
   overlayOpacity: number;
-  background: BackgroundAsset | null;
+  backgrounds: BackgroundClip[];
+  /** Start the backgrounds over until the video ends. */
+  loopBackgrounds: boolean;
   /** Audio fade-in and fade-out with adjustable pre-speech / overlap split. */
   fades: AudioFadeConfig;
 }

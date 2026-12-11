@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   AspectRatio,
   BackgroundAsset,
+  BackgroundClip,
   BackgroundSearchResult,
 } from "@/lib/types";
 import { cn, formatEstimate } from "@/lib/utils";
@@ -12,6 +13,9 @@ import {
   searchBackgrounds,
   type BackgroundType,
 } from "@/lib/backgrounds";
+import { startBackgroundDrag } from "@/lib/background-drag";
+import { importBackground } from "@/lib/backgrounds-import";
+import { isSameBackground } from "@/lib/render/backgrounds";
 import { Button } from "@/components/ui/Button";
 import { Tabs } from "@/components/ui/controls";
 import { Spinner } from "@/components/ui/Modal";
@@ -28,12 +32,15 @@ const PEXELS_URL = "https://www.pexels.com";
 
 export function BackgroundPanel({
   aspectRatio,
-  value,
-  onChange,
+  clips,
+  onAdd,
+  onRemove,
 }: {
   aspectRatio: AspectRatio;
-  value: BackgroundAsset | null;
-  onChange: (bg: BackgroundAsset | null) => void;
+  /** The backgrounds already in the video. */
+  clips: BackgroundClip[];
+  onAdd: (background: BackgroundAsset) => void;
+  onRemove: (background: BackgroundAsset) => void;
 }) {
   const [tab, setTab] = useState<MainTab>("videos");
   const [query, setQuery] = useState("nature");
@@ -90,32 +97,22 @@ export function BackgroundPanel({
     runSearch(1, false, query);
   };
 
-  const onImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const objectUrl = URL.createObjectURL(file);
-    const isVideo = file.type.startsWith("video/");
-    const bg: BackgroundAsset = {
-      id: `upload-${file.name}`,
-      source: "upload",
-      type: isVideo ? "video" : "photo",
-      previewImage: objectUrl,
-      url: objectUrl,
-      width: 0,
-      height: 0,
-    };
-    onChange(bg);
+  const onImportFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = [...(e.target.files ?? [])];
+    e.target.value = "";
+    const imported = await Promise.all(files.map(importBackground));
+    imported.forEach((asset) => asset && onAdd(asset));
   };
 
-  const isSelected = (r: BackgroundSearchResult) =>
-    value?.source === r.source && value?.id === r.id;
+  const placeOf = (asset: BackgroundAsset) =>
+    clips.findIndex(({ background }) => isSameBackground(background, asset)) + 1;
 
   return (
     <div className="space-y-4">
       <Tabs options={MAIN_TABS} value={tab} onChange={setTab} />
 
       {tab === "import" ? (
-        <ImportTab value={value} onImportFile={onImportFile} onClear={() => onChange(null)} />
+        <ImportTab onImportFiles={onImportFiles} />
       ) : (
         <div className="space-y-4">
           {/* Prominent Pexels attribution (required for unlimited API use). */}
@@ -177,12 +174,16 @@ export function BackgroundPanel({
             <>
               <div className="grid grid-cols-3 gap-2">
                 {results.map((r) => {
-                  const selected = isSelected(r);
+                  const place = placeOf(r);
+                  const selected = place > 0;
                   return (
                     <button
                       key={`${r.source}-${r.id}`}
                       type="button"
-                      onClick={() => onChange(r)}
+                      onClick={() => (selected ? onRemove(r) : onAdd(r))}
+                      draggable
+                      onDragStart={(e) => startBackgroundDrag(e.dataTransfer, r)}
+                      aria-pressed={selected}
                       title={r.author ? `By ${r.author}` : undefined}
                       className={cn(
                         "group relative aspect-square overflow-hidden rounded-xl border bg-surface-2 transition-all",
@@ -203,11 +204,14 @@ export function BackgroundPanel({
                           {formatEstimate(r.durationSec * 1000)}
                         </span>
                       )}
+                      {!selected && (
+                        <span className="absolute left-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-black/70 text-sm leading-none text-white">
+                          +
+                        </span>
+                      )}
                       {selected && (
                         <span className="absolute left-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-emerald text-black">
-                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="M20 6 9 17l-5-5" />
-                          </svg>
+                          <span className="text-xs font-semibold tabular-nums">{place}</span>
                         </span>
                       )}
                     </button>
@@ -232,7 +236,11 @@ export function BackgroundPanel({
         </div>
       )}
 
-      <BackgroundCredit value={value} />
+      {clips
+        .filter(({ background }, i) => placeOf(background) === i + 1)
+        .map(({ id, background }) => (
+          <BackgroundCredit key={id} value={background} />
+        ))}
     </div>
   );
 }
@@ -287,16 +295,7 @@ function BackgroundCredit({ value }: { value: BackgroundAsset | null }) {
   );
 }
 
-function ImportTab({
-  value,
-  onImportFile,
-  onClear,
-}: {
-  value: BackgroundAsset | null;
-  onImportFile: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  onClear: () => void;
-}) {
-  const isUpload = value?.source === "upload";
+function ImportTab({ onImportFiles }: { onImportFiles: (e: React.ChangeEvent<HTMLInputElement>) => void }) {
   return (
     <div className="space-y-3">
       <label
@@ -309,35 +308,16 @@ function ImportTab({
           <path d="M12 16V4m0 0L7 9m5-5 5 5" />
           <path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
         </svg>
-        <span className="text-sm text-fg">Upload an image or video</span>
+        <span className="text-sm text-fg">Upload images or videos</span>
         <span className="text-xs text-faint">PNG, JPG or MP4 file for the background</span>
         <input
           type="file"
           accept="image/*,video/*"
-          onChange={onImportFile}
+          multiple
+          onChange={onImportFiles}
           className="hidden"
         />
       </label>
-
-      {isUpload && value && (
-        <div className="flex items-center gap-3 rounded-xl border border-border bg-surface p-2">
-          <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-surface-2">
-            {value.type === "video" ? (
-              <video src={value.url} muted className="h-full w-full object-cover" />
-            ) : (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={value.previewImage} alt="Uploaded background" className="h-full w-full object-cover" />
-            )}
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-xs text-fg">{value.id.replace(/^upload-/, "")}</div>
-            <div className="text-xs text-faint">{value.type === "video" ? "Video" : "Photo"}</div>
-          </div>
-          <Button variant="ghost" size="sm" onClick={onClear}>
-            Remove background
-          </Button>
-        </div>
-      )}
     </div>
   );
 }

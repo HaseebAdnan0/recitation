@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Ayah, BackgroundAsset, StudioSource, TimelineSegment, VerseTiming } from "@/lib/types";
+import type { Ayah, StudioSource, TimelineSegment, VerseTiming } from "@/lib/types";
 import type { CompiledTimeline } from "@/lib/render/audio-fades";
 import { activeEntryAtSceneMs, sourcePositionAtSceneMs } from "@/lib/render/audio-fades";
 import { laneToScene, layoutTimeline, sceneToLane } from "@/lib/render/timeline-layout";
@@ -9,6 +9,9 @@ import { useStudio } from "@/lib/store";
 import { getSurah, getSurahs } from "@/lib/quran/api";
 import { parseVerseKey } from "@/lib/quran/segments";
 import { clamp, cn, formatTimestamp } from "@/lib/utils";
+import { BackgroundBar } from "@/components/studio/BackgroundBar";
+import { BackgroundLane } from "@/components/studio/BackgroundLane";
+import type { PlacedBackground } from "@/lib/render/backgrounds";
 import { Button } from "@/components/ui/Button";
 import { Eyebrow } from "@/components/ui/controls";
 import { Modal } from "@/components/ui/Modal";
@@ -64,23 +67,14 @@ function occurrenceLabels(segments: TimelineSegment[]): Map<string, string | nul
   return labels;
 }
 
-/** Marks an ayah that has a background of its own. */
-function BackgroundThumb({ background }: { background: BackgroundAsset }) {
-  const className = "h-5 w-7 shrink-0 rounded object-cover";
-  const title = "Has its own background";
-  if (background.source === "upload" && background.type === "video") {
-    return <video src={background.url} muted preload="metadata" title={title} className={className} />;
-  }
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src={background.previewImage} alt={title} title={title} className={className} />;
-}
-
 export function TimelineDock({
   timeline,
   sources,
   ayahByKey,
   sceneMs,
   onSeek,
+  backgroundRuns,
+  onAddBackground,
   onOpenClipsTab,
 }: {
   timeline: CompiledTimeline;
@@ -88,11 +82,14 @@ export function TimelineDock({
   ayahByKey: Map<string, Ayah>;
   sceneMs: number;
   onSeek: (sceneMs: number) => void;
+  backgroundRuns: PlacedBackground[];
+  onAddBackground: () => void;
   onOpenClipsTab: () => void;
 }) {
   const segments = useStudio((s) => s.segments);
   const selectedSegmentId = useStudio((s) => s.selectedSegmentId);
   const selectSegment = useStudio((s) => s.selectSegment);
+  const selectBackground = useStudio((s) => s.selectBackground);
   const updateSegment = useStudio((s) => s.updateSegment);
   const removeSegment = useStudio((s) => s.removeSegment);
   const addSegment = useStudio((s) => s.addSegment);
@@ -103,6 +100,8 @@ export function TimelineDock({
   const redo = useStudio((s) => s.redo);
   const canUndo = useStudio((s) => s.history.length > 0);
   const canRedo = useStudio((s) => s.future.length > 0);
+
+  const selectedBackground = useStudio((s) => s.config.backgrounds.find(({ id }) => id === s.selectedBackgroundId));
 
   const [mode, setMode] = useState<DockMode>("timeline");
   const [addOpen, setAddOpen] = useState(false);
@@ -123,13 +122,14 @@ export function TimelineDock({
   const [selectedCutMs, setSelectedCutMs] = useState<number | null>(null);
 
   const layout = useMemo(() => layoutTimeline(timeline, segments, sources), [timeline, segments, sources]);
-  const selectedCut = layout.cuts.find((cut) => cut.startMs === selectedCutMs) ?? null;
+  const selectedCut =
+    (!selectedBackground && layout.cuts.find((cut) => cut.startMs === selectedCutMs)) || null;
 
   const selectedSegment = useMemo(
     () => segments.find((s) => s.id === selectedSegmentId) ?? segments[0] ?? null,
     [segments, selectedSegmentId],
   );
-  const highlightedId = selectedCut ? null : selectedSegment?.id;
+  const highlightedId = selectedCut || selectedBackground ? null : selectedSegment?.id;
   const selectedIndex = selectedSegment ? segments.findIndex((s) => s.id === selectedSegment.id) : -1;
   const selectedSource = selectedSegment ? sources[selectedSegment.sourceId] : undefined;
 
@@ -151,6 +151,11 @@ export function TimelineDock({
     }
     return map;
   }, [timeline]);
+
+  const ayahStartsMs = useMemo(
+    () => [...[...segmentSceneSpan.values()].map(({ startMs }) => startMs), timeline.durationMs],
+    [segmentSceneSpan, timeline.durationMs],
+  );
 
   // Find adjacent ayahs from the full original recording for one-click extension.
   const adjacentFromRecording = useMemo(() => {
@@ -350,7 +355,7 @@ export function TimelineDock({
             type="button"
             onClick={undo}
             disabled={!canUndo}
-            title="Undo"
+            title="Undo (Ctrl+Z)"
             aria-label="Undo timeline change"
             className="rounded-lg border border-border bg-surface px-2 py-1 text-[13px] text-muted transition-colors hover:text-fg disabled:opacity-35"
           >
@@ -360,7 +365,7 @@ export function TimelineDock({
             type="button"
             onClick={redo}
             disabled={!canRedo}
-            title="Redo"
+            title="Redo (Ctrl+Shift+Z)"
             aria-label="Redo timeline change"
             className="rounded-lg border border-border bg-surface px-2 py-1 text-[13px] text-muted transition-colors hover:text-fg disabled:opacity-35"
           >
@@ -376,6 +381,9 @@ export function TimelineDock({
           </Button>
           <Button size="sm" variant="secondary" onClick={onOpenClipsTab}>
             + Join clip
+          </Button>
+          <Button size="sm" variant="secondary" onClick={onAddBackground}>
+            + Background
           </Button>
         </div>
 
@@ -401,13 +409,6 @@ export function TimelineDock({
         <div className="space-y-3 px-4 py-3">
           {/* Interactive time ruler + visual segment track */}
           <div data-tour="studio-timeline" className="space-y-1">
-            <div className="flex items-center justify-between text-[13px] text-muted">
-              <span>
-                Click any ayah to edit it, or drag its gold edges to trim or extend.
-                {layout.cuts.length > 0 &&
-                  " Gray parts of the recording are not in your video. Drag an edge over one, or click it, to bring it back."}
-              </span>
-            </div>
             <div ref={scrollRef} className="overflow-x-auto pb-1">
               <div style={{ width: `${laneWidthPx}px` }} className="min-w-full max-w-[300%] space-y-1">
                 {/* Ruler */}
@@ -435,7 +436,7 @@ export function TimelineDock({
                   ref={trackRef}
                   onPointerDown={startTrackScrub}
                   onPointerMove={moveTrackScrub}
-                  className="relative h-20 w-full cursor-pointer select-none overflow-hidden rounded-xl border border-border bg-bg"
+                  className="relative h-16 w-full cursor-pointer select-none overflow-hidden rounded-xl border border-border bg-bg"
                 >
                   {/* Parts of the recording the video leaves out */}
                   {layout.cuts.map((cut) => (
@@ -443,7 +444,10 @@ export function TimelineDock({
                       key={cut.startMs}
                       type="button"
                       onPointerDown={(e) => e.stopPropagation()}
-                      onClick={() => setSelectedCutMs(cut.startMs)}
+                      onClick={() => {
+                        selectBackground(null);
+                        setSelectedCutMs(cut.startMs);
+                      }}
                       aria-label={`Unused audio, ${formatTimestamp(cut.startMs)} to ${formatTimestamp(cut.endMs)}`}
                       title="Not in your video"
                       style={{
@@ -503,7 +507,6 @@ export function TimelineDock({
                               {repeatBadge}
                             </span>
                           )}
-                          {seg.background && <BackgroundThumb background={seg.background} />}
                           {multiClip && (
                             <span className="ml-auto shrink-0 text-xs text-muted">C{clipNum}</span>
                           )}
@@ -567,6 +570,15 @@ export function TimelineDock({
                     <span className="absolute -left-1.5 -top-0.5 h-2.5 w-3.5 rounded-b-sm bg-emerald" />
                   </div>
                 </div>
+
+                <BackgroundLane
+                  placed={backgroundRuns}
+                  snapToMs={ayahStartsMs}
+                  pctOf={(ms, edge) => lanePct(sceneToLane(layout, ms, edge))}
+                  sceneMsAt={(share) => laneToScene(layout, clamp(share, 0, 1) * layout.durationMs)}
+                  playheadPct={playheadPct}
+                  onAdd={onAddBackground}
+                />
               </div>
             </div>
           </div>
@@ -605,7 +617,8 @@ export function TimelineDock({
           )}
 
           {/* Selected segment editing bar */}
-          {selectedSegment && !selectedCut && (
+          {selectedBackground && !selectedCut && <BackgroundBar clip={selectedBackground} />}
+          {selectedSegment && !selectedCut && !selectedBackground && (
             <div
               data-tour="studio-segment-bar"
               className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-border bg-surface px-3 py-2.5"

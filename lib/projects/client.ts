@@ -2,6 +2,7 @@
 
 import { readFile, removeFiles, writeFile } from "@/lib/projects/browser-storage";
 import { fileKeyPrefix, filesNeeded, packProject, unpackProject } from "@/lib/projects/pack";
+import { migrateProject } from "@/lib/projects/migrate";
 import type { ProjectSummary, StudioProject } from "@/lib/projects/types";
 import { localMediaFor, registerLocalMedia } from "@/lib/render/media";
 
@@ -59,7 +60,8 @@ export function replaceMissingFile(key: string, file: File): Promise<void> {
 }
 
 export async function loadProject(id: string): Promise<StudioProject> {
-  const { project } = await request<{ project: StudioProject }>(`/api/projects/${id}`);
+  const { project: saved } = await request<{ project: StudioProject }>(`/api/projects/${id}`);
+  const project = migrateProject(saved);
   const files = new Map<string, Blob>();
   for (const [key, name] of filesNeeded(project)) {
     const file = await readFile(key);

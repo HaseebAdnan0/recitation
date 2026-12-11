@@ -35,7 +35,7 @@ export const STUDIO_TOUR: StudioGuide = {
     {
       target: "studio-tab-look",
       title: "Style your video",
-      body: "Choose the shape, text size, line spacing, translation, and a photo or video background.",
+      body: "Choose the shape, text size, line spacing, translation, and photo or video backgrounds.",
     },
     {
       target: "studio-fades",
@@ -161,9 +161,9 @@ export const STUDIO_GUIDES: StudioGuide[] = [
         body: "Turn it on or off, and choose its language, size and font.",
       },
       {
-        target: "studio-tab-look",
-        title: "Background",
-        body: "Further down this tab, choose a photo or video and how dark to make it behind the text.",
+        target: "studio-backgrounds",
+        title: "Backgrounds",
+        body: "Choose photos or videos under Look, or drag them here. They play in order and loop. Drag one to move it, or its edge to change how long it plays.",
       },
     ],
   },

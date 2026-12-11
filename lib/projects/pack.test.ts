@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { migrateProject } from "@/lib/projects/migrate";
 import { filesNeeded, packProject, unpackProject } from "@/lib/projects/pack";
 import type { StudioProject } from "@/lib/projects/types";
 import { DEFAULT_CONFIG } from "@/lib/store";
@@ -28,7 +29,7 @@ const project = (sources: StudioSource[], bg: BackgroundAsset | null = null): St
   endWord: null,
   segments: [],
   sources: Object.fromEntries(sources.map((s) => [s.id, s])),
-  config: { ...DEFAULT_CONFIG, background: bg },
+  config: { ...DEFAULT_CONFIG, backgrounds: bg ? [{ id: "clip", background: bg }] : [] },
 });
 
 describe("packProject", () => {
@@ -43,22 +44,38 @@ describe("packProject", () => {
     expect([...files]).toEqual([["local:p/src", "blob:video"]]);
   });
 
-  it("keeps the files of ayahs' own backgrounds", () => {
-    const segment = { id: "seg", sourceId: "src", verseKey: "3:1", surah: 3, ayah: 1, startMs: 0, endMs: 1 };
-    const original = { ...project([source({})]), segments: [{ ...segment, background: background("blob:own") }] };
-    const { project: packed, files } = packProject("p", original);
-    expect([...files.keys()]).toEqual(["local:p/src", "local:p/seg-background"]);
-    expect(unpackProject(packed, files)).toEqual(original);
-  });
-
   it("comes back the same with the files' URLs", () => {
     const original = project([source({})], background("blob:bg"));
     const { project: packed } = packProject("p", original);
-    expect([...filesNeeded(packed).keys()]).toEqual(["local:p/src", "local:p/background"]);
+    expect([...filesNeeded(packed).keys()]).toEqual(["local:p/src", "local:p/clip-background"]);
     const urls = new Map([
       ["local:p/src", "blob:audio"],
-      ["local:p/background", "blob:bg"],
+      ["local:p/clip-background", "blob:bg"],
     ]);
     expect(unpackProject(packed, urls)).toEqual(original);
+  });
+});
+
+describe("migrateProject", () => {
+  const segment = { id: "seg", sourceId: "src", verseKey: "3:1", surah: 3, ayah: 1, startMs: 0, endMs: 2000 };
+  const old = (main: BackgroundAsset | null, segments: object[]) => {
+    const { backgrounds, ...config } = DEFAULT_CONFIG;
+    void backgrounds;
+    return migrateProject({ ...project([source({})]), segments, config: { ...config, background: main } } as never);
+  };
+  const clips = ({ config }: StudioProject) =>
+    config.backgrounds.map((clip) => [clip.background.url, clip.durationMs]);
+
+  it("keeps a project's one background", () => {
+    expect(clips(old(background("main"), [segment]))).toEqual([["main", undefined]]);
+  });
+
+  it("turns ayahs' own backgrounds into clips as long as the ayahs", () => {
+    const own = { ...segment, background: background("own") };
+    expect(clips(old(background("main"), [segment, own, own, segment]))).toEqual([
+      ["main", 2000],
+      ["own", 4000],
+      ["main", 2000],
+    ]);
   });
 });

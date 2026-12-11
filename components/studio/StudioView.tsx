@@ -14,16 +14,18 @@ import { canTrim, trimTimings } from "@/lib/render/timing";
 import { buildPhraseScreens } from "@/lib/render/phrases";
 import { buildScreens } from "@/lib/render/screens";
 import { compileTimeline, type TimelineScreenInput } from "@/lib/render/audio-fades";
-import { backgroundRuns, screenBackgrounds } from "@/lib/render/backgrounds";
+import { placeBackgrounds } from "@/lib/render/backgrounds";
 import { passageOf, reviewPassage } from "@/lib/quran/waqf";
 import { segmentsLabel, segmentsOfTimings } from "@/lib/quran/segments";
 import { nextSegmentId, timingsToSegments } from "@/lib/clips/to-segments";
+import { useStudioShortcuts } from "@/hooks/useStudioShortcuts";
 import { useManySurahWords } from "@/hooks/useSurahWords";
 import { PassageWarnings } from "@/components/passage/PassageWarnings";
 import { proxied } from "@/lib/proxy-hosts";
 import { Button } from "@/components/ui/Button";
 import { Modal, Spinner } from "@/components/ui/Modal";
 import { StudioPreview, type DisplayVerse } from "@/components/studio/StudioPreview";
+import { BACKGROUND_SECTION_ID } from "@/components/studio/BackgroundSection";
 import { ControlPanel, type InspectorTab } from "@/components/studio/ControlPanel";
 import { SaveControl } from "@/components/studio/SaveControl";
 import { ExportModal } from "@/components/studio/ExportModal";
@@ -316,9 +318,9 @@ export function StudioView() {
     return compileTimeline(inputs, config.fades, sourceDurations);
   }, [screens, sources, config.fades, sourceDurations]);
 
-  const backgrounds = useMemo(
-    () => screenBackgrounds(compiledTimeline, segments, config.background),
-    [compiledTimeline, segments, config.background],
+  const backgroundRuns = useMemo(
+    () => placeBackgrounds(config.backgrounds, compiledTimeline.durationMs, config.loopBackgrounds),
+    [config.backgrounds, config.loopBackgrounds, compiledTimeline.durationMs],
   );
 
   const displayVerses = useMemo<DisplayVerse[]>(
@@ -372,6 +374,15 @@ export function StudioView() {
     setSeekRequest((prev) => ({ ms, nonce: (prev?.nonce ?? 0) + 1 }));
   }, []);
 
+  useStudioShortcuts();
+
+  const showBackgrounds = () => {
+    setInspectorTab("style");
+    requestAnimationFrame(() =>
+      document.getElementById(BACKGROUND_SECTION_ID)?.scrollIntoView({ behavior: "smooth", block: "start" }),
+    );
+  };
+
   if (!hasProject) {
     return <StudioEmptyState />;
   }
@@ -394,13 +405,12 @@ export function StudioView() {
     const primaryUrl = Object.values(audioUrls)[0];
     if (!primaryUrl) return;
     const fileBase = (title || headingText || "ayahtv-recitation").replace(/[^\w-]+/g, "");
-    const runs = backgroundRuns(compiledTimeline, backgrounds);
     setExportInput({
       config,
       audioUrl: primaryUrl,
       audioUrls,
-      background: runs.length === 1 ? runs[0].background : config.background,
-      backgroundRuns: runs.length > 1 ? runs : undefined,
+      background: backgroundRuns[0]?.background ?? null,
+      backgroundRuns: backgroundRuns.length > 1 ? backgroundRuns : undefined,
       verses: displayVerses.map((v) => ({ arabic: v.arabic, translation: v.translation })),
       timeline: compiledTimeline,
       compiledTimeline,
@@ -459,7 +469,7 @@ export function StudioView() {
               <StudioPreview
                 verses={displayVerses}
                 timeline={compiledTimeline}
-                backgrounds={backgrounds}
+                backgroundRuns={backgroundRuns}
                 audioUrls={audioUrls}
                 sceneMs={sceneMs}
                 onSceneMsChange={setSceneMs}
@@ -512,6 +522,8 @@ export function StudioView() {
           ayahByKey={ayahByKey}
           sceneMs={sceneMs}
           onSeek={handleSeek}
+          backgroundRuns={backgroundRuns}
+          onAddBackground={showBackgrounds}
           onOpenClipsTab={() => setInspectorTab("clips")}
         />
       )}
