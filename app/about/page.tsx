@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Fragment } from "react";
 import { LegalLink, LegalSection } from "@/components/legal/LegalPage";
-import { BRAND_NAME, BRAND_OPERATOR, MAKER_LINKS, MAKER_NAME } from "@/lib/brand";
+import { BRAND_NAME, MAKER_LINKS, MAKER_NAME } from "@/lib/brand";
 
 export const metadata: Metadata = {
   title: "About",
@@ -15,8 +15,11 @@ export default function AboutPage() {
       <div className="mt-8 space-y-8">
         <LegalSection title="Who made it">
           <p>
-            {BRAND_NAME} was designed and built by {MAKER_NAME} and is operated by {BRAND_OPERATOR}. It is free, so
-            anyone can share the Quran with clear Arabic text and a translation.
+            {BRAND_NAME} was designed and built by {MAKER_NAME}. It is free, so anyone can share the Quran with clear
+            Arabic text and a translation.
+          </p>
+          <p>
+            Inspired by <LegalLink href="https://recitation-smoky.vercel.app">Quran Studio</LegalLink>.
           </p>
           <p>
             {MAKER_LINKS.map(({ href, label }, i) => (
