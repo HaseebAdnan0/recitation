@@ -40,6 +40,8 @@ import {
   prepareExportPcm,
 } from "@/lib/render/webcodecs-exporter";
 import { sourcePositionAtSceneMs } from "@/lib/render/audio-fades";
+import type { BackgroundRun } from "@/lib/render/backgrounds";
+import type { BackgroundAsset } from "@/lib/types";
 import {
   CANVAS_UNAVAILABLE_MESSAGE,
   ExportAbortError,
@@ -134,6 +136,34 @@ function pickMimeType(): string {
   return "video/webm";
 }
 
+interface Drawable {
+  image: HTMLImageElement | HTMLVideoElement;
+  size: { width: number; height: number };
+}
+
+async function loadDrawable(background: BackgroundAsset): Promise<Drawable> {
+  const url = resolveBackgroundUrl(background);
+  if (background.type === "photo") {
+    const image = await loadBackgroundImage(url);
+    return {
+      image,
+      size: { width: image.naturalWidth || background.width, height: image.naturalHeight || background.height },
+    };
+  }
+  const image = await createBackgroundVideo(url);
+  // Chrome stops decoding a played <video> that isn't in the rendered DOM
+  // tree once its buffer drains (frames freeze on the last decoded one).
+  // Attach it 1px and invisible, but still "rendered", so playback keeps
+  // advancing for the duration of the realtime capture.
+  image.style.cssText =
+    "position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none;z-index:-1;";
+  document.body.appendChild(image);
+  return {
+    image,
+    size: { width: image.videoWidth || background.width, height: image.videoHeight || background.height },
+  };
+}
+
 /**
  * Realtime fallback export (canvas.captureStream + MediaRecorder + ffmpeg).
  * Resolves with an MP4 Blob. Used only when WebCodecs isn't available.
@@ -142,7 +172,7 @@ async function exportVideoRealtime(
   input: ExportInput,
   opts: ExportOptions,
 ): Promise<Blob> {
-  const { config, audioUrl, background, verses, compiledTimeline } = input;
+  const { config, audioUrl, background, backgroundRuns, verses, compiledTimeline } = input;
   const timeline = compiledTimeline ?? input.timeline;
   const { onProgress, signal } = opts;
 
@@ -161,35 +191,25 @@ async function exportVideoRealtime(
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error(CANVAS_UNAVAILABLE_MESSAGE);
 
-  // Background drawable (image or video).
-  let drawable: CanvasImageSource | null = null;
-  let backgroundSize: { width: number; height: number } | null = null;
-  let bgVideo: HTMLVideoElement | null = null;
-  if (background) {
-    const url = resolveBackgroundUrl(background);
-    if (background.type === "video") {
-      bgVideo = await createBackgroundVideo(url);
-      // Chrome stops decoding a played <video> that isn't in the rendered DOM
-      // tree once its buffer drains (frames freeze on the last decoded one).
-      // Attach it 1px and invisible — but still "rendered" — so playback keeps
-      // advancing for the duration of the realtime capture.
-      bgVideo.style.cssText =
-        "position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none;z-index:-1;";
-      document.body.appendChild(bgVideo);
-      drawable = bgVideo;
-      backgroundSize = {
-        width: bgVideo.videoWidth || background.width,
-        height: bgVideo.videoHeight || background.height,
-      };
-    } else {
-      const img = await loadBackgroundImage(url);
-      drawable = img;
-      backgroundSize = {
-        width: img.naturalWidth || background.width,
-        height: img.naturalHeight || background.height,
-      };
-    }
+  const runs: BackgroundRun[] = backgroundRuns ?? [{ background, startMs: 0, endMs: Infinity }];
+  const drawables = new Map<string, Drawable>();
+  for (const { background: asset } of runs) {
+    if (asset && !drawables.has(asset.url)) drawables.set(asset.url, await loadDrawable(asset));
   }
+  const videos = [...drawables.values()].flatMap(({ image }) => (image instanceof HTMLVideoElement ? [image] : []));
+  const bgVideo = backgroundRuns ? null : (videos[0] ?? null);
+  let shownRun = runs[0];
+  /** What to draw at a moment of the video. */
+  const backgroundAt = (sceneMs: number) => {
+    const run = runs.findLast(({ startMs }) => startMs <= sceneMs) ?? runs[0];
+    const drawable = run.background ? drawables.get(run.background.url) : undefined;
+    if (run !== shownRun && run.background && drawable?.image instanceof HTMLVideoElement) {
+      const sourceMs = (compiledTimeline && sourcePositionAtSceneMs(compiledTimeline, run.startMs)?.sourceMs) ?? 0;
+      drawable.image.currentTime = syncedVideoTime(run.background, sourceMs / 1000) ?? 0;
+    }
+    shownRun = run;
+    return { background: drawable?.image ?? null, backgroundSize: drawable?.size ?? null };
+  };
   onProgress({ stage: "preparing", progress: 0.5 });
 
   const AudioCtor =
@@ -262,8 +282,7 @@ async function exportVideoRealtime(
     config,
     arabic: verses[0]?.arabic ?? "",
     translation: verses[0]?.translation,
-    background: drawable,
-    backgroundSize,
+    ...backgroundAt(0),
   });
 
   onProgress({ stage: "preparing", progress: 1 });
@@ -299,8 +318,10 @@ async function exportVideoRealtime(
       }
       cleanupAbort();
       mixedStream.getTracks().forEach((t) => t.stop());
-      bgVideo?.pause();
-      bgVideo?.remove();
+      for (const video of videos) {
+        video.pause();
+        video.remove();
+      }
       void audioCtx.close().catch(() => {});
     };
 
@@ -365,8 +386,7 @@ async function exportVideoRealtime(
             config,
             arabic: last.arabic,
             translation: last.translation,
-            background: drawable,
-            backgroundSize,
+            ...backgroundAt(endMs),
           });
         }
         onProgress({ stage: "rendering", progress: 1 });
@@ -381,8 +401,7 @@ async function exportVideoRealtime(
           config,
           arabic: verse.arabic,
           translation: verse.translation,
-          background: drawable,
-          backgroundSize,
+          ...backgroundAt(audioMs),
         });
       }
 
@@ -397,7 +416,7 @@ async function exportVideoRealtime(
     // Kick everything off together.
     const begin = () => {
       try {
-        if (bgVideo) void bgVideo.play().catch(() => {});
+        for (const video of videos) void video.play().catch(() => {});
         recorder.start();
         if (audioCtx.state === "suspended") void audioCtx.resume().catch(() => {});
         if (bufferSource) {

@@ -13,6 +13,7 @@ import {
 import { canTrim, trimTimings } from "@/lib/render/timing";
 import { buildScreens } from "@/lib/render/screens";
 import { compileTimeline, type TimelineScreenInput } from "@/lib/render/audio-fades";
+import { backgroundRuns, screenBackgrounds } from "@/lib/render/backgrounds";
 import { passageOf, reviewPassage } from "@/lib/quran/waqf";
 import { segmentsLabel, segmentsOfTimings } from "@/lib/quran/segments";
 import { nextSegmentId, timingsToSegments } from "@/lib/clips/to-segments";
@@ -310,6 +311,11 @@ export function StudioView() {
     return compileTimeline(inputs, config.fades, sourceDurations);
   }, [screens, sources, config.fades, sourceDurations]);
 
+  const backgrounds = useMemo(
+    () => screenBackgrounds(compiledTimeline, segments, config.background),
+    [compiledTimeline, segments, config.background],
+  );
+
   const displayVerses = useMemo<DisplayVerse[]>(
     () =>
       screens.map(({ number, verseKey, arabic, translation }) => ({
@@ -383,11 +389,13 @@ export function StudioView() {
     const primaryUrl = Object.values(audioUrls)[0];
     if (!primaryUrl) return;
     const fileBase = (title || headingText || "ayahtv-recitation").replace(/[^\w-]+/g, "");
+    const runs = backgroundRuns(compiledTimeline, backgrounds);
     setExportInput({
       config,
       audioUrl: primaryUrl,
       audioUrls,
-      background: config.background,
+      background: runs.length === 1 ? runs[0].background : config.background,
+      backgroundRuns: runs.length > 1 ? runs : undefined,
       verses: displayVerses.map((v) => ({ arabic: v.arabic, translation: v.translation })),
       timeline: compiledTimeline,
       compiledTimeline,
@@ -446,6 +454,7 @@ export function StudioView() {
               <StudioPreview
                 verses={displayVerses}
                 timeline={compiledTimeline}
+                backgrounds={backgrounds}
                 audioUrls={audioUrls}
                 sceneMs={sceneMs}
                 onSceneMsChange={setSceneMs}

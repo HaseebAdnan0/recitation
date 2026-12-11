@@ -28,13 +28,41 @@ export interface DisplayVerse {
 /** A synced background drifting further than this from the audio is re-seeked. */
 const SYNC_TOLERANCE_SEC = 0.25;
 
-type Drawable =
-  | { el: HTMLImageElement | HTMLVideoElement; size: { width: number; height: number } }
-  | null;
+interface Drawable {
+  el: HTMLImageElement | HTMLVideoElement;
+  size: { width: number; height: number };
+}
+
+async function loadDrawable(bg: BackgroundAsset): Promise<Drawable> {
+  const url = resolveBackgroundUrl(bg);
+  if (bg.type === "photo") {
+    const el = await loadBackgroundImage(url);
+    return { el, size: { width: el.naturalWidth, height: el.naturalHeight } };
+  }
+  const el = await createBackgroundVideo(url);
+  el.loop = bg.syncOffsetSec === undefined;
+  return { el, size: { width: el.videoWidth, height: el.videoHeight } };
+}
+
+function seekVideo(el: HTMLVideoElement, seconds: number) {
+  el.currentTime = seconds;
+}
+
+function restartVideo(el: HTMLVideoElement) {
+  seekVideo(el, 0);
+  void el.play().catch(() => {});
+}
+
+function unloadVideo(el: HTMLVideoElement) {
+  el.pause();
+  el.removeAttribute("src");
+  el.load();
+}
 
 export function StudioPreview({
   verses,
   timeline,
+  backgrounds,
   audioUrls,
   sceneMs,
   onSceneMsChange,
@@ -45,6 +73,8 @@ export function StudioPreview({
 }: {
   verses: DisplayVerse[];
   timeline: CompiledTimeline;
+  /** Each screen's background. */
+  backgrounds: Array<BackgroundAsset | null>;
   audioUrls: Record<string, string>;
   sceneMs: number;
   onSceneMsChange: (ms: number) => void;
@@ -57,13 +87,16 @@ export function StudioPreview({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const audioElsRef = useRef<Map<string, HTMLAudioElement>>(new Map());
   const rafRef = useRef<number>(0);
-  const drawableRef = useRef<Drawable>(null);
+  const drawablesRef = useRef(new Map<string, Drawable>());
+  /** URL of the background on screen. */
+  const shownUrlRef = useRef<string | null>(null);
   const loopRef = useRef<() => void>(() => {});
 
   // Mutable playback state read by the rAF loop without re-subscribing.
   const configRef = useRef(config);
   const versesRef = useRef(verses);
   const timelineRef = useRef(timeline);
+  const backgroundsRef = useRef(backgrounds);
   const sceneMsRef = useRef(sceneMs);
   const playingRef = useRef(playing);
   const activeSliceRef = useRef<{
@@ -83,7 +116,15 @@ export function StudioPreview({
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     const v = versesRef.current[index];
-    const d = drawableRef.current;
+    const bg = backgroundsRef.current[index];
+    const d = bg && drawablesRef.current.get(bg.url);
+    if (d && shownUrlRef.current !== bg.url) {
+      shownUrlRef.current = bg.url;
+      for (const { el } of drawablesRef.current.values()) if (el instanceof HTMLVideoElement && el !== d.el) el.pause();
+      if (d.el instanceof HTMLVideoElement && bg.syncOffsetSec === undefined) {
+        restartVideo(d.el);
+      }
+    }
     drawScene(ctx, canvas.width, canvas.height, {
       config: configRef.current,
       arabic: v?.arabic ?? "",
@@ -101,15 +142,15 @@ export function StudioPreview({
 
   const syncBackground = useCallback(
     (sourceSec: number, isPlaying: boolean, onSettled?: () => void) => {
-      const drawable = drawableRef.current;
-      const bg = configRef.current.background;
+      const bg = backgroundsRef.current[activeEntryAtSceneMs(timelineRef.current, sceneMsRef.current)];
+      const drawable = bg && drawablesRef.current.get(bg.url);
       if (!drawable || !(drawable.el instanceof HTMLVideoElement) || !bg) return;
       const target = syncedVideoTime(bg, sourceSec);
       if (target === null) return;
       const video = drawable.el;
       if (Math.abs(video.currentTime - target) > SYNC_TOLERANCE_SEC) {
         if (onSettled) video.addEventListener("seeked", onSettled, { once: true });
-        video.currentTime = target;
+        seekVideo(video, target);
       }
       if (isPlaying && video.paused) void video.play().catch(() => {});
       if (!isPlaying && !video.paused) video.pause();
@@ -122,77 +163,59 @@ export function StudioPreview({
     configRef.current = config;
     versesRef.current = verses;
     timelineRef.current = timeline;
+    backgroundsRef.current = backgrounds;
     sceneMsRef.current = sceneMs;
     playingRef.current = playing;
   });
 
-  // Load background whenever config.background changes.
+  // Load the backgrounds in use, and unload the rest.
+  const backgroundsKey = [...new Set(backgrounds.flatMap((bg) => (bg ? [bg.url] : [])))].join("\n");
   useEffect(() => {
     let cancelled = false;
-    const teardownVideo = (el: HTMLVideoElement) => {
-      el.pause();
-      el.removeAttribute("src");
-      el.load();
-    };
-    const prev = drawableRef.current;
-    if (prev && prev.el instanceof HTMLVideoElement) teardownVideo(prev.el);
-
-    const bg: BackgroundAsset | null = config.background;
-    if (!bg) {
-      drawableRef.current = null;
-      paint(activeEntryAtSceneMs(timelineRef.current, sceneMsRef.current));
-      return;
+    const drawables = drawablesRef.current;
+    const wanted = new Map(backgroundsRef.current.flatMap((bg) => (bg ? [[bg.url, bg] as const] : [])));
+    for (const [url, { el }] of drawables) {
+      if (wanted.has(url)) continue;
+      if (el instanceof HTMLVideoElement) unloadVideo(el);
+      drawables.delete(url);
     }
-    const url = resolveBackgroundUrl(bg);
-    (async () => {
-      try {
-        if (bg.type === "video") {
-          const el = await createBackgroundVideo(url);
-          if (cancelled) {
-            teardownVideo(el);
-            return;
-          }
-          drawableRef.current = {
-            el,
-            size: { width: el.videoWidth, height: el.videoHeight },
-          };
-          if (bg.syncOffsetSec === undefined) {
-            el.play().catch(() => {});
-          } else {
-            el.loop = false;
-            const pos = sourcePositionAtSceneMs(timelineRef.current, sceneMsRef.current);
-            syncBackground((pos?.sourceMs ?? 0) / 1000, playingRef.current, () =>
-              paint(activeEntryAtSceneMs(timelineRef.current, sceneMsRef.current)),
-            );
-          }
-        } else {
-          const el = await loadBackgroundImage(url);
-          if (cancelled) return;
-          drawableRef.current = {
-            el,
-            size: { width: el.naturalWidth, height: el.naturalHeight },
-          };
-        }
-        paint(activeEntryAtSceneMs(timelineRef.current, sceneMsRef.current));
-      } catch {
-        drawableRef.current = null;
+    shownUrlRef.current = null;
+    const repaint = () => paint(activeEntryAtSceneMs(timelineRef.current, sceneMsRef.current));
+    repaint();
+
+    const load = async (bg: BackgroundAsset) => {
+      const drawable = await loadDrawable(bg);
+      if (cancelled) {
+        if (drawable.el instanceof HTMLVideoElement) unloadVideo(drawable.el);
+        return;
       }
-    })();
+      drawables.set(bg.url, drawable);
+      if (bg.syncOffsetSec !== undefined) {
+        const pos = sourcePositionAtSceneMs(timelineRef.current, sceneMsRef.current);
+        syncBackground((pos?.sourceMs ?? 0) / 1000, playingRef.current, repaint);
+      }
+      repaint();
+    };
+    for (const [url, bg] of wanted) {
+      if (!drawables.has(url)) load(bg).catch((err) => console.warn("A background did not load", err));
+    }
     return () => {
       cancelled = true;
-      const current = drawableRef.current;
-      if (current && current.el instanceof HTMLVideoElement) {
-        teardownVideo(current.el);
-        drawableRef.current = null;
-      }
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [config.background]);
+  }, [backgroundsKey, paint, syncBackground]);
+
+  useEffect(() => {
+    const drawables = drawablesRef.current;
+    return () => {
+      for (const { el } of drawables.values()) if (el instanceof HTMLVideoElement) unloadVideo(el);
+      drawables.clear();
+    };
+  }, []);
 
   // Repaint canvas when visual config, verses, or active index changes while paused.
   useEffect(() => {
     ensureFontsReady().then(() => paint(activeIndex));
-  }, [config, verses, activeIndex, paint]);
+  }, [config, verses, backgrounds, activeIndex, paint]);
 
   const pause = useCallback(() => {
     pauseAllAudio();

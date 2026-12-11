@@ -1,4 +1,5 @@
 import type { StudioProject } from "@/lib/projects/types";
+import type { BackgroundAsset } from "@/lib/types";
 
 // A project can't be saved as it is: object URLs die with the page. Packing
 // swaps each one for the recording's own address, or for a key to the file.
@@ -11,6 +12,17 @@ const isFileKey = (url: string) => url.startsWith(LOCAL_PREFIX);
 /** Every file key of a project starts with this. */
 export function fileKeyPrefix(projectId: string): string {
   return `${LOCAL_PREFIX}${projectId}/`;
+}
+
+function withUrls(
+  background: BackgroundAsset,
+  urlFor: (url: string, part: "background" | "background-preview") => string,
+): BackgroundAsset {
+  return {
+    ...background,
+    url: urlFor(background.url, "background"),
+    previewImage: urlFor(background.previewImage, "background-preview"),
+  };
 }
 
 export interface PackedProject {
@@ -34,25 +46,27 @@ export function packProject(projectId: string, project: StudioProject): PackedPr
       { ...source, url: isObjectUrl(source.url) && source.remoteUrl ? source.remoteUrl : fileKey(source.url, id) },
     ]),
   );
-  const { background } = project.config;
-  const packedBackground = background && {
-    ...background,
-    url: fileKey(background.url, "background"),
-    previewImage: fileKey(background.previewImage, "background-preview"),
-  };
+  const background = project.config.background && withUrls(project.config.background, fileKey);
+  const segments = project.segments.map((segment) =>
+    segment.background
+      ? { ...segment, background: withUrls(segment.background, (url, part) => fileKey(url, `${segment.id}-${part}`)) }
+      : segment,
+  );
   return {
-    project: { ...project, sources, config: { ...project.config, background: packedBackground } },
+    project: { ...project, sources, segments, config: { ...project.config, background } },
     files: new Map([...keys].map(([url, key]) => [key, url])),
   };
 }
 
 /** The file keys a packed project needs, and a name to show for each. */
-export function filesNeeded({ sources, config }: StudioProject): Map<string, string> {
+export function filesNeeded({ sources, segments, config }: StudioProject): Map<string, string> {
   const needed = new Map<string, string>();
   for (const { url, name } of Object.values(sources)) if (isFileKey(url)) needed.set(url, name);
-  const { background } = config;
-  for (const url of background ? [background.url, background.previewImage] : []) {
-    if (isFileKey(url) && !needed.has(url)) needed.set(url, "your background file");
+  for (const background of [config.background, ...segments.map((segment) => segment.background)]) {
+    if (!background) continue;
+    for (const url of [background.url, background.previewImage]) {
+      if (isFileKey(url) && !needed.has(url)) needed.set(url, background.id.replace(/^upload-/, ""));
+    }
   }
   return needed;
 }
@@ -63,16 +77,15 @@ export function unpackProject(project: StudioProject, urls: Map<string, string>)
   const { background } = project.config;
   return {
     ...project,
+    segments: project.segments.map((segment) =>
+      segment.background ? { ...segment, background: withUrls(segment.background, urlFor) } : segment,
+    ),
     sources: Object.fromEntries(
       Object.entries(project.sources).map(([id, source]) => [id, { ...source, url: urlFor(source.url) }]),
     ),
     config: {
       ...project.config,
-      background: background && {
-        ...background,
-        url: urlFor(background.url),
-        previewImage: urlFor(background.previewImage),
-      },
+      background: background && withUrls(background, urlFor),
     },
   };
 }

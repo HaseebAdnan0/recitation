@@ -3,6 +3,8 @@
 // ─────────────────────────────────────────────────────────────────────────
 
 /** Lightweight surah metadata (for the library grid + pickers). */
+import type { PlatformId } from "@/lib/platforms";
+
 export interface SurahMeta {
   /** 1‑114 */
   number: number;
@@ -174,6 +176,8 @@ export interface TimelineSegment {
   words?: WordSegment[];
   /** Optional clip group ID so combined clips remain visually grouped and separated at cuts. */
   clipId?: string;
+  /** Background for this ayah, in place of the video's. */
+  background?: BackgroundAsset;
 }
 
 export interface BackgroundAsset {
@@ -204,6 +208,8 @@ export interface StudioConfig {
   /** When set, streams Haramain Taraweeh for this mosque and Hijri year instead of a Quran.com reciter. */
   archiveRecitation: ArchiveRecitationRef | null;
   aspectRatio: AspectRatio;
+  /** Where the video will be posted, when chosen. */
+  platform?: PlatformId;
   /** Output resolution tier (applied on top of the aspect ratio at export). */
   resolution: ExportResolution;
   /** Arabic font size in px, expressed at the 1080-wide reference canvas. */

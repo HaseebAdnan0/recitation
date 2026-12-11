@@ -6,7 +6,8 @@ import { ReciterSelect } from "@/components/ui/ReciterSelect";
 import { ArchiveYearSelect } from "@/components/ui/ArchiveYearSelect";
 import { Eyebrow, Segmented, Slider, Toggle } from "@/components/ui/controls";
 import { TranslationPicker } from "@/components/studio/TranslationPicker";
-import { BackgroundPanel } from "@/components/studio/BackgroundPanel";
+import { BackgroundSection } from "@/components/studio/BackgroundSection";
+import { PlatformPresets } from "@/components/studio/PlatformPresets";
 import { FadeControls } from "@/components/studio/FadeControls";
 import { StudioClipsPanel } from "@/components/studio/StudioClipsPanel";
 import { cn, formatEstimate, resolveExportDimensions, RESOLUTION_OPTIONS } from "@/lib/utils";
@@ -52,7 +53,6 @@ export function ControlPanel({
   const config = useStudio((s) => s.config);
   const updateConfig = useStudio((s) => s.updateConfig);
   const setTranslationId = useStudio((s) => s.setTranslationId);
-  const setBackground = useStudio((s) => s.setBackground);
   const setFades = useStudio((s) => s.setFades);
 
   const exportDims = resolveExportDimensions(config.aspectRatio, config.resolution);
@@ -100,13 +100,15 @@ export function ControlPanel({
 
       {tab === "style" && (
         <div className="space-y-5">
+          <PlatformPresets config={config} durationMs={estimateMs} onChoose={updateConfig} />
+
           {/* Format */}
           <div className="space-y-2">
             <Eyebrow>Video format</Eyebrow>
             <Segmented
               options={FORMAT_OPTIONS}
               value={config.aspectRatio}
-              onChange={(v) => updateConfig({ aspectRatio: v })}
+              onChange={(v) => updateConfig({ aspectRatio: v, platform: undefined })}
             />
           </div>
 
@@ -207,14 +209,7 @@ export function ControlPanel({
           />
 
           {/* Background */}
-          <div className="space-y-2">
-            <Eyebrow>Background</Eyebrow>
-            <BackgroundPanel
-              aspectRatio={config.aspectRatio}
-              value={config.background}
-              onChange={setBackground}
-            />
-          </div>
+          <BackgroundSection />
         </div>
       )}
 

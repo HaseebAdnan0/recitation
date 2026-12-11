@@ -45,6 +45,7 @@ import {
   type ExportInput,
   type ExportOptions,
 } from "@/lib/render/export-shared";
+import { openBackgroundFrames } from "@/lib/render/background-frames";
 import { openSyncedFrames, type SyncedFrames } from "@/lib/render/synced-frames";
 import type {
   WorkerAudioPayload,
@@ -330,7 +331,7 @@ export async function exportVideoWebCodecs(
   input: ExportInput,
   opts: ExportOptions,
 ): Promise<Blob> {
-  const { config, background, verses, compiledTimeline } = input;
+  const { config, background, backgroundRuns, verses, compiledTimeline } = input;
   const timeline = compiledTimeline ?? input.timeline;
   const { onProgress, signal } = opts;
 
@@ -373,7 +374,7 @@ export async function exportVideoWebCodecs(
   let drawable: CanvasImageSource | null = null;
   let backgroundSize: { width: number; height: number } | null = null;
   let bgVideo: HTMLVideoElement | null = null;
-  if (background) {
+  if (background && !backgroundRuns) {
     const url = resolveBackgroundUrl(background);
     if (background.type === "video") {
       bgVideo = await createBackgroundVideo(url);
@@ -480,7 +481,7 @@ export async function exportVideoWebCodecs(
   // Static background (image / none): composite background + overlay ONCE and
   // blit it each frame.
   let staticBg: HTMLCanvasElement | null = null;
-  if (!bgVideo) {
+  if (!bgVideo && !backgroundRuns) {
     staticBg = document.createElement("canvas");
     staticBg.width = width;
     staticBg.height = height;
@@ -498,6 +499,8 @@ export async function exportVideoWebCodecs(
   // O(totalFrames) seeks into O(loopFrames). The cache is always sampled at 30fps
   // so background motion is never choppy; if the whole loop won't fit the memory
   // budget at 30fps we cache a 30fps prefix and loop that shorter segment.
+  let runFrames: SyncedFrames | null = null;
+  let runFrame: ImageBitmap | null = null;
   let bgCache: ImageBitmap[] | null = null;
   const bgCacheFps = FPS;
   const bgDuration = bgVideo?.duration || 0;
@@ -539,6 +542,17 @@ export async function exportVideoWebCodecs(
     // the last decoded frame in between.
     const seekStep = Math.max(1, Math.round(FPS / BG_SAMPLE_FPS));
     let lastSeekFrame = -seekStep;
+    if (backgroundRuns && compiledTimeline) {
+      runFrames = openBackgroundFrames(backgroundRuns, {
+        fps: FPS,
+        frameCount: totalFrames,
+        width,
+        height,
+        maxVideoEdge: BG_CACHE_MAX_EDGE,
+        timeline: compiledTimeline,
+        signal,
+      });
+    }
 
     for (let f = 0; f < totalFrames; f++) {
       throwIfAborted();
@@ -548,7 +562,18 @@ export async function exportVideoWebCodecs(
       const audioMs = timeline.audioStartMs + sceneSec * 1000;
 
       // ── Background layer ──
-      if (staticBg) {
+      if (runFrames) {
+        const next = await runFrames.next();
+        if (next) {
+          runFrame?.close();
+          runFrame = next;
+        }
+        drawBackground(ctx, width, height, {
+          background: runFrame,
+          backgroundSize: runFrame && { width: runFrame.width, height: runFrame.height },
+          overlayOpacity: config.overlayOpacity,
+        });
+      } else if (staticBg) {
         ctx.drawImage(staticBg, 0, 0);
       } else if (bgCache) {
         const bmp = bgCache[Math.floor(sceneSec * bgCacheFps) % bgCache.length];
@@ -669,6 +694,8 @@ export async function exportVideoWebCodecs(
     const { buffer } = muxer.target;
     return new Blob([buffer], { type: "video/mp4" });
   } finally {
+    runFrames?.dispose();
+    runFrame?.close();
     // Best-effort teardown (no-ops if already closed).
     try {
       if (videoEncoder.state !== "closed") videoEncoder.close();
@@ -710,7 +737,7 @@ export async function exportVideoWebCodecsWorker(
   input: ExportInput,
   opts: ExportOptions,
 ): Promise<Blob> {
-  const { config, background, verses, compiledTimeline } = input;
+  const { config, background, backgroundRuns, verses, compiledTimeline } = input;
   const timeline = compiledTimeline ?? input.timeline;
   const { onProgress, signal } = opts;
 
@@ -768,7 +795,17 @@ export async function exportVideoWebCodecsWorker(
     };
 
     const syncStartSec = background ? syncedVideoTime(background, timeline.audioStartMs / 1000) : null;
-    if (background?.type === "video" && syncStartSec !== null) {
+    if (backgroundRuns && compiledTimeline) {
+      syncedFrames = openBackgroundFrames(backgroundRuns, {
+        fps: FPS,
+        frameCount: totalFrames,
+        width,
+        height,
+        maxVideoEdge: BG_CACHE_MAX_EDGE,
+        timeline: compiledTimeline,
+        signal,
+      });
+    } else if (background?.type === "video" && syncStartSec !== null) {
       // Synced to the recitation: stream one frame per output frame on demand.
       const timestampAtFrame = compiledTimeline
         ? (frameIdx: number) => {

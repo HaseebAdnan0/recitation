@@ -43,6 +43,14 @@ describe("packProject", () => {
     expect([...files]).toEqual([["local:p/src", "blob:video"]]);
   });
 
+  it("keeps the files of ayahs' own backgrounds", () => {
+    const segment = { id: "seg", sourceId: "src", verseKey: "3:1", surah: 3, ayah: 1, startMs: 0, endMs: 1 };
+    const original = { ...project([source({})]), segments: [{ ...segment, background: background("blob:own") }] };
+    const { project: packed, files } = packProject("p", original);
+    expect([...files.keys()]).toEqual(["local:p/src", "local:p/seg-background"]);
+    expect(unpackProject(packed, files)).toEqual(original);
+  });
+
   it("comes back the same with the files' URLs", () => {
     const original = project([source({})], background("blob:bg"));
     const { project: packed } = packProject("p", original);

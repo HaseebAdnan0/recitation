@@ -146,6 +146,8 @@ interface StudioState {
   removeSegment: (id: string) => void;
   addSegment: (segment: Omit<TimelineSegment, "id">, afterId?: string | null) => void;
   duplicateSegment: (id: string) => void;
+  /** Give segments a background of their own, or null to use the video's. */
+  setSegmentBackground: (ids: string[], background: BackgroundAsset | null) => void;
   /** Change a segment's place on the timeline. */
   moveSegment: (id: string, toIndex: number, options?: { sameEdit?: boolean }) => void;
   /** From `atMs` to its end, a segment becomes another ayah. */
@@ -559,6 +561,15 @@ export const useStudio = create<StudioState>((set) => ({
       };
     }),
 
+  setSegmentBackground: (ids, background) =>
+    set((s) => ({
+      history: pushHistory(s.history, s.segments),
+      future: [],
+      segments: s.segments.map((seg) =>
+        ids.includes(seg.id) ? { ...seg, background: background ?? undefined } : seg,
+      ),
+    })),
+
   splitSegment: (id, atMs, ayah) =>
     set((s) => {
       const idx = s.segments.findIndex((seg) => seg.id === id);
@@ -569,6 +580,7 @@ export const useStudio = create<StudioState>((set) => ({
         id: nextSegmentId("seg"),
         sourceId: current.sourceId,
         clipId: current.clipId,
+        background: current.background,
         startMs: atMs,
         endMs: current.endMs,
       };
