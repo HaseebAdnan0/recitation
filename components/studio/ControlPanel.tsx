@@ -7,29 +7,13 @@ import { ArchiveYearSelect } from "@/components/ui/ArchiveYearSelect";
 import { Eyebrow, Segmented, Slider, Toggle } from "@/components/ui/controls";
 import { TranslationPicker } from "@/components/studio/TranslationPicker";
 import { BackgroundSection } from "@/components/studio/BackgroundSection";
-import { PlatformPresets } from "@/components/studio/PlatformPresets";
+import { VideoFormat } from "@/components/studio/VideoFormat";
 import { FadeControls } from "@/components/studio/FadeControls";
 import { StudioClipsPanel } from "@/components/studio/StudioClipsPanel";
-import { cn, formatEstimate, resolveExportDimensions, RESOLUTION_OPTIONS } from "@/lib/utils";
-import type { AspectRatio, ExportResolution, TextSplit, TranslationFont } from "@/lib/types";
+import { cn, formatEstimate } from "@/lib/utils";
+import type { TextSplit, TranslationFont } from "@/lib/types";
 
 export type InspectorTab = "style" | "audio" | "clips";
-
-const FORMAT_OPTIONS: Array<{ value: AspectRatio; label: React.ReactNode; sub?: string }> = [
-  { value: "16:9", label: <FormatIcon w={20} h={12} />, sub: "16:9" },
-  { value: "9:16", label: <FormatIcon w={11} h={19} />, sub: "9:16" },
-  { value: "1:1", label: <FormatIcon w={15} h={15} />, sub: "1:1" },
-  { value: "4:5", label: <FormatIcon w={13} h={16} />, sub: "4:5" },
-];
-
-function FormatIcon({ w, h }: { w: number; h: number }) {
-  return (
-    <span
-      className="block rounded-[3px] border-2 border-current"
-      style={{ width: w, height: h }}
-    />
-  );
-}
 
 export function ControlPanel({
   tab,
@@ -55,7 +39,6 @@ export function ControlPanel({
   const setTranslationId = useStudio((s) => s.setTranslationId);
   const setFades = useStudio((s) => s.setFades);
 
-  const exportDims = resolveExportDimensions(config.aspectRatio, config.resolution);
   const primarySource = sources[0] ?? null;
 
   return (
@@ -100,33 +83,7 @@ export function ControlPanel({
 
       {tab === "style" && (
         <div className="space-y-5">
-          <PlatformPresets config={config} durationMs={estimateMs} onChoose={updateConfig} />
-
-          {/* Format */}
-          <div className="space-y-2">
-            <Eyebrow>Video format</Eyebrow>
-            <Segmented
-              options={FORMAT_OPTIONS}
-              value={config.aspectRatio}
-              onChange={(v) => updateConfig({ aspectRatio: v, platform: undefined })}
-            />
-          </div>
-
-          {/* Resolution */}
-          <div className="space-y-2">
-            <Eyebrow>
-              Resolution
-              <span className="text-muted tabular-nums"> ({exportDims.width} × {exportDims.height})</span>
-            </Eyebrow>
-            <Segmented<ExportResolution>
-              options={RESOLUTION_OPTIONS.map((r) => ({
-                value: r,
-                label: <span className="text-sm">{r}</span>,
-              }))}
-              value={config.resolution}
-              onChange={(v) => updateConfig({ resolution: v })}
-            />
-          </div>
+          <VideoFormat config={config} durationMs={estimateMs} onChange={updateConfig} />
 
           <div data-tour="studio-text" className="space-y-5">
             <div className="space-y-2">
@@ -141,8 +98,7 @@ export function ControlPanel({
               />
               {config.textSplit === "phrase" && (
                 <p className="text-xs text-muted">
-                  Follows the reciter&apos;s pauses and repeats. Translations are split by estimate, so check them before
-                  you post.
+                  Translations are split by estimate, so check them before you post.
                 </p>
               )}
             </div>

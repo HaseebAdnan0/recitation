@@ -22,5 +22,5 @@ const YOUTUBE_SHORT_MAX_MS = 3 * 60 * 1000;
 /** Something to know before posting a video of this length, or null. */
 export function platformNote(id: PlatformId | undefined, durationMs: number): string | null {
   if (id !== "youtube-short" || durationMs <= YOUTUBE_SHORT_MAX_MS) return null;
-  return "YouTube Shorts stop at 3 minutes. YouTube will post this as a regular video unless you remove some ayahs.";
+  return "Over 3 minutes, so YouTube will post this as a regular video.";
 }
