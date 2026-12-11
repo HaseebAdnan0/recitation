@@ -13,9 +13,9 @@ export const TRANSLATION_FAMILY: Record<TranslationFont, string> = {
 const BRAND_GOLD = "#cf9f52";
 const BRAND_DARK = "#07090b";
 const BRAND_OPACITY = 0.9;
-const LOGO_PX = 60;
-const LOGO_GAP_PX = 14;
-const FOOTER_PX = 34;
+const LOGO_PX = 78;
+const LOGO_GAP_PX = 16;
+const FOOTER_PX = 44;
 const FOOTER_OPACITY = 0.75;
 const FOOTER_SHADOW = { shadowOpacity: 0.55, shadowBlur: 10 };
 const END_SCREEN = {
@@ -164,7 +164,7 @@ interface Corner {
 }
 
 /** Reels, TikTok and Shorts put buttons over the top of a tall video, and down the lower right. */
-const BRAND_CORNER_TALL: Corner = { right: 0.06, top: 0.155 };
+const BRAND_CORNER_TALL: Corner = { right: 0.045, top: 0.105 };
 const BRAND_CORNER: Corner = { right: 0.04, top: 0.065 };
 const FOOTER_TOP_TALL = 0.84;
 const FOOTER_TOP = 0.95;
