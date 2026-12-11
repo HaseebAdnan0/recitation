@@ -182,7 +182,7 @@ async function exportVideoRealtime(
   // ── Stage: preparing ──────────────────────────────────────────────────
   onProgress({ stage: "preparing", progress: 0 });
 
-  await ensureFontsReady();
+  await ensureFontsReady(verses);
   onProgress({ stage: "preparing", progress: 0.2 });
 
   const { width, height } = resolveExportDimensions(config.aspectRatio, config.resolution);

@@ -8,7 +8,7 @@
 import { sliceTranslation } from "@/lib/render/translation-slice";
 import type { Screen } from "@/lib/render/screens";
 import type { WordTime } from "@/lib/render/timing";
-import type { Ayah, SpokenWord, TimelineSegment } from "@/lib/types";
+import type { Ayah, ScriptText, SpokenWord, TimelineSegment } from "@/lib/types";
 
 /** A silence this long between two words is a stop. */
 const STOP_MS = 450;
@@ -131,7 +131,7 @@ interface Span {
   to: number;
 }
 
-type PhraseText = Pick<Screen, "arabic" | "arabicWords" | "wordTimes" | "translation">;
+type PhraseText = Pick<Screen, "arabic" | "arabicWords" | "scriptWords" | "wordTimes" | "translation">;
 
 /** The words to show for a phrase. A very short one is shown with the words around it. */
 function spansToShow({ words }: Phrase, previous: Span[], context: PhraseContext): Span[] {
@@ -153,13 +153,28 @@ function spansToShow({ words }: Phrase, previous: Span[], context: PhraseContext
 
 const ayahEndMark = (verseKey: string) => `\u06dd${ayahNumber(verseKey).toLocaleString("ar-EG", { useGrouping: false })}`;
 
+interface ShownWord {
+  /** Verse key and position, or empty for an end sign. */
+  key: string;
+  text: string;
+  script?: ScriptText;
+}
+
 /** The text of a phrase. Words missed between two heard ones are included. */
 function phraseText({ words }: Phrase, spans: Span[], context: PhraseContext, isTimed: boolean): PhraseText {
   const shown = spans.flatMap(({ verseKey, from, to }, i) => {
     const inSpan = ayahWords(verseKey, context).filter(({ position }) => position >= from && position <= to);
-    const texts = inSpan.map(({ position, textUthmani }) => ({ key: `${verseKey}/${position}`, text: textUthmani }));
-    return i < spans.length - 1 ? [...texts, { key: "", text: ayahEndMark(verseKey) }] : texts;
+    const texts: ShownWord[] = inSpan.map(({ position, textUthmani, script }) => ({
+      key: `${verseKey}/${position}`,
+      text: textUthmani,
+      script,
+    }));
+    const end = { key: "", text: ayahEndMark(verseKey), script: context.ayahs.get(verseKey)?.end };
+    return i < spans.length - 1 ? [...texts, end] : texts;
   });
+  const last = spans[spans.length - 1];
+  const endsAyah = last.to === ayahWords(last.verseKey, context).at(-1)?.position;
+  const closingEnd = endsAyah ? context.ayahs.get(last.verseKey)?.end : undefined;
   const translation = spans.map(({ verseKey, from, to }) =>
     sliceTranslation(context.translations?.get(verseKey) ?? "", ayahWords(verseKey, context), from, to),
   );
@@ -167,6 +182,7 @@ function phraseText({ words }: Phrase, spans: Span[], context: PhraseContext, is
   return {
     arabic: arabicWords.join(" "),
     arabicWords,
+    scriptWords: [...shown.map(({ script }) => script), ...(closingEnd ? [closingEnd] : [])],
     wordTimes: isTimed
       ? words.flatMap(([verseKey, position, startMs]): WordTime[] => {
           const index = shown.findIndex(({ key }) => key === `${verseKey}/${position}`);

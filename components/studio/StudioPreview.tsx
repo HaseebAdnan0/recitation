@@ -238,7 +238,7 @@ export function StudioPreview({
 
   // Repaint canvas when visual config, verses, or active index changes while paused.
   useEffect(() => {
-    ensureFontsReady().then(() => paint(activeIndex));
+    ensureFontsReady(verses).then(() => paint(activeIndex));
   }, [config, verses, backgroundRuns, activeIndex, playing, paint]);
 
   const pause = useCallback(() => {

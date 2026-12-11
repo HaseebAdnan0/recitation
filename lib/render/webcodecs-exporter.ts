@@ -376,7 +376,7 @@ export async function exportVideoWebCodecs(
   }
   onProgress({ stage: "preparing", progress: 0.1 });
 
-  await ensureFontsReady();
+  await ensureFontsReady(verses);
   onProgress({ stage: "preparing", progress: 0.2 });
 
   const canvas = document.createElement("canvas");
@@ -777,7 +777,7 @@ export async function exportVideoWebCodecsWorker(
   }
   onProgress({ stage: "preparing", progress: 0.1 });
 
-  await ensureFontsReady();
+  await ensureFontsReady(verses);
   onProgress({ stage: "preparing", progress: 0.15 });
 
   let staticBitmap: ImageBitmap | null = null;

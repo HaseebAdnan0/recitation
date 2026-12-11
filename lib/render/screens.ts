@@ -12,7 +12,7 @@
 // ─────────────────────────────────────────────────────────────────────────
 
 import type { WordTime } from "@/lib/render/timing";
-import type { AyahWord, VerseTiming, WaqfMark } from "@/lib/types";
+import type { AyahWord, ScriptText, VerseTiming, WaqfMark } from "@/lib/types";
 
 /** Ayahs longer than this are split across screens. */
 export const MAX_WORDS_PER_SCREEN = 24;
@@ -29,6 +29,8 @@ export interface Screen {
   arabic: string;
   /** The same Arabic a word at a time, where words are known. */
   arabicWords?: string[];
+  /** Those words in every script, then the ayah's end sign when the screen ends the ayah. */
+  scriptWords?: Array<ScriptText | undefined>;
   /** When those words are said, in the source's time. */
   wordTimes?: WordTime[];
   /** Shows the same words as the screen before. */
@@ -45,6 +47,8 @@ interface ScreenSource {
   timing: VerseTiming;
   /** The ayah's words, or undefined when only whole-ayah text is known. */
   words?: AyahWord[];
+  /** The ayah's end sign. */
+  end?: ScriptText;
   arabic: string;
   translation?: string;
   /** Words heard, in the order they were said, by position in the ayah. */
@@ -155,8 +159,13 @@ function screensForAyah(source: ScreenSource): Screen[] {
   const recited = source.words.filter(
     (w) => w.position >= (source.fromWord ?? 1) && w.position <= (source.toWord ?? Infinity),
   );
+  const lastPosition = source.words.at(-1)?.position;
   const wordsShown = (words: AyahWord[], startMs: number, endMs: number) => ({
     arabicWords: words.map(({ textUthmani }) => textUthmani),
+    scriptWords: [
+      ...words.map(({ script }) => script),
+      ...(source.end && words.at(-1)?.position === lastPosition ? [source.end] : []),
+    ],
     wordTimes: source.heard?.flatMap(([position, ms]): WordTime[] => {
       const index = words.findIndex((word) => word.position === position);
       return index >= 0 && ms >= startMs && ms < endMs ? [[index, ms]] : [];

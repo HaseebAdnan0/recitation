@@ -1,9 +1,9 @@
 import { BRAND_SITE } from "@/lib/brand";
+import { loadArabicFamilies, scriptFamily } from "@/lib/render/arabic-fonts";
 import type { TextState } from "@/lib/render/text-state";
 import type { StudioConfig, TranslationFont } from "@/lib/types";
 
 /** Canvas-usable font families (loaded via the Google Fonts <link>). */
-export const ARABIC_FAMILY = '"Amiri", serif';
 export const TRANSLATION_FAMILY: Record<TranslationFont, string> = {
   sans: 'Arial, "Helvetica Neue", Helvetica, sans-serif',
   cinzel: '"Cinzel", serif',
@@ -44,8 +44,12 @@ type Canvas2DContext = CanvasRenderingContext2D | OffscreenCanvasRenderingContex
 /** The words of one screen. */
 export interface TextContent {
   arabic: string;
+  /** The family `arabic` is drawn in. */
+  arabicFamily?: string;
   /** The same Arabic a word at a time, so the one being said can stand out. */
   arabicWords?: string[];
+  /** The family of each of those words, when they differ, as mushaf pages do. */
+  arabicFamilies?: string[];
   translation?: string;
   /** Surah and ayah, for the footer. */
   reference?: string;
@@ -66,12 +70,16 @@ export interface SceneInput extends TextLayer {
   backgroundOpacity?: number;
 }
 
-/** Ensure the canvas fonts are ready before drawing text. */
-export async function ensureFontsReady(): Promise<void> {
+/** Ensure the canvas fonts, those of `contents` included, are ready before drawing text. */
+export async function ensureFontsReady(contents: readonly (TextContent | undefined)[] = []): Promise<void> {
   if (typeof document === "undefined" || !document.fonts) return;
+  const arabicFamilies = contents.flatMap((content) => [
+    content?.arabicFamily ?? DEFAULT_ARABIC_FAMILY,
+    ...(content?.arabicFamilies ?? []),
+  ]);
   try {
     await Promise.all([
-      document.fonts.load('700 72px "Amiri"'),
+      loadArabicFamilies([DEFAULT_ARABIC_FAMILY, ...arabicFamilies]),
       document.fonts.load('400 32px "Cinzel"'),
       document.fonts.load('400 32px Arial'),
     ]);
@@ -103,6 +111,44 @@ function drawCover(
   ctx.drawImage(src, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
 }
 
+/** One Arabic word, with the font it is drawn in and its width there. */
+interface PlacedWord {
+  text: string;
+  font: string;
+  width: number;
+}
+
+const DEFAULT_ARABIC_FAMILY = scriptFamily("uthmani");
+const arabicFont = (px: number, family: string) => `400 ${px}px "${family}"`;
+
+/** Measure each Arabic word in its own font. */
+function placeWords(ctx: Canvas2DContext, content: TextContent | undefined, px: number): PlacedWord[] {
+  const baseFamily = content?.arabicFamily ?? DEFAULT_ARABIC_FAMILY;
+  const words = content?.arabicWords ?? wordsOf(content?.arabic ?? "");
+  return words.map((text, i) => {
+    const font = arabicFont(px, content?.arabicFamilies?.[i] ?? baseFamily);
+    ctx.font = font;
+    return { text, font, width: ctx.measureText(text).width };
+  });
+}
+
+/** Greedy wrap of measured words into lines that fit `maxWidth`. */
+function wrapPlaced(words: PlacedWord[], space: number, maxWidth: number): PlacedWord[][] {
+  const lines: PlacedWord[][] = [];
+  let lineWidth = 0;
+  for (const word of words) {
+    const line = lines.at(-1);
+    if (line && lineWidth + space + word.width <= maxWidth) {
+      line.push(word);
+      lineWidth += space + word.width;
+    } else {
+      lines.push([word]);
+      lineWidth = word.width;
+    }
+  }
+  return lines;
+}
+
 /** Greedy wrap of words into lines that fit `maxWidth`. */
 function wrapWords(ctx: Canvas2DContext, words: string[], maxWidth: number): string[][] {
   const lines: string[][] = [];
@@ -120,28 +166,36 @@ function setDirection(ctx: Canvas2DContext, direction: "rtl" | "ltr") {
   (ctx as CanvasRenderingContext2D).direction = direction;
 }
 
-/** Draw a centered line of Arabic with one of its words, if any, in the highlight color. */
+/** Draw a centered line of Arabic, right to left, with one of its words, if any, in the highlight color. */
 function drawArabicLine(
   ctx: Canvas2DContext,
-  words: string[],
+  words: PlacedWord[],
+  space: number,
   highlighted: number,
   centerX: number,
   y: number,
   { textColor: color, highlightColor, shadowSpread: spread }: StudioConfig,
 ) {
-  // A canvas shadow has no spread, so an outline in the shadow's color widens it.
-  if (spread > 0) ctx.strokeText(words.join(" "), centerX, y);
-  ctx.fillStyle = color;
-  if (highlighted < 0 || highlighted >= words.length) {
-    ctx.fillText(words.join(" "), centerX, y);
-    return;
+  const lineWidth = words.reduce((sum, word) => sum + word.width, 0) + space * (words.length - 1);
+  const rightEdges: number[] = [];
+  let x = centerX + lineWidth / 2;
+  for (const word of words) {
+    rightEdges.push(x);
+    x -= word.width + space;
   }
-  const rightX = centerX + ctx.measureText(words.join(" ")).width / 2;
   ctx.textAlign = "right";
+  // A canvas shadow has no spread, so an outline in the shadow's color widens it. Outlines go
+  // under every word's fill, so one word's outline never covers the next.
+  if (spread > 0) {
+    words.forEach((word, i) => {
+      ctx.font = word.font;
+      ctx.strokeText(word.text, rightEdges[i], y);
+    });
+  }
   words.forEach((word, i) => {
-    const before = i > 0 ? ctx.measureText(`${words.slice(0, i).join(" ")} `).width : 0;
+    ctx.font = word.font;
     ctx.fillStyle = i === highlighted ? highlightColor : color;
-    ctx.fillText(word, rightX - before, y);
+    ctx.fillText(word.text, rightEdges[i], y);
   });
   ctx.textAlign = "center";
 }
@@ -313,16 +367,15 @@ export function drawTextLayer(ctx: Canvas2DContext, cw: number, ch: number, { co
   const translationPx = config.translationSize * scale;
   const translationLH = translationPx * 1.5;
   const gap = config.showArabic ? arabicPx * 0.7 : 0;
-  const arabicFont = `700 ${arabicPx}px ${ARABIC_FAMILY}`;
   const translationFont = `400 ${translationPx}px ${TRANSLATION_FAMILY[config.translationFont]}`;
 
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
 
-  ctx.font = arabicFont;
   setDirection(ctx, "rtl");
-  const arabicWords = content?.arabicWords ?? wordsOf(content?.arabic ?? "");
-  const arabicLines = config.showArabic ? wrapWords(ctx, arabicWords, maxWidth) : [];
+  ctx.font = arabicFont(arabicPx, DEFAULT_ARABIC_FAMILY);
+  const space = ctx.measureText(" ").width;
+  const arabicLines = config.showArabic ? wrapPlaced(placeWords(ctx, content, arabicPx), space, maxWidth) : [];
 
   const translation = config.showTranslation ? content?.translation : undefined;
   ctx.font = translationFont;
@@ -339,12 +392,11 @@ export function drawTextLayer(ctx: Canvas2DContext, cw: number, ch: number, { co
   ctx.strokeStyle = ctx.shadowColor;
 
   ctx.globalAlpha = state.opacity;
-  ctx.font = arabicFont;
   setDirection(ctx, "rtl");
   let firstOfLine = 0;
   for (const line of arabicLines) {
     const highlighted = state.word === null ? -1 : state.word - firstOfLine;
-    drawArabicLine(ctx, line, highlighted, cw / 2, y + arabicPx, config);
+    drawArabicLine(ctx, line, space, highlighted, cw / 2, y + arabicPx, config);
     firstOfLine += line.length;
     y += arabicLH;
   }

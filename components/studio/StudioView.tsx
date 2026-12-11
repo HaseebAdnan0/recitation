@@ -13,6 +13,7 @@ import {
 import { canTrim, END_SCREEN_MS, trimTimings } from "@/lib/render/timing";
 import { buildPhraseScreens, heardWords } from "@/lib/render/phrases";
 import { buildScreens } from "@/lib/render/screens";
+import { scriptArabic } from "@/lib/render/arabic-fonts";
 import { compileTimeline, type TimelineScreenInput } from "@/lib/render/audio-fades";
 import { placeBackgrounds } from "@/lib/render/backgrounds";
 import { passageOf, reviewPassage } from "@/lib/quran/waqf";
@@ -292,6 +293,7 @@ export function StudioView() {
         return {
           timing,
           words: ayah?.words,
+          end: ayah?.end,
           arabic: ayahText(ayah, seg.startWord, seg.endWord),
           translation: translationMap?.get(seg.verseKey),
           heard: heardWords(seg, { spoken }),
@@ -330,15 +332,15 @@ export function StudioView() {
 
   const displayVerses = useMemo<DisplayVerse[]>(
     () =>
-      screens.map(({ number, verseKey, surah, arabic, arabicWords, translation }) => ({
+      screens.map(({ number, verseKey, surah, arabic, arabicWords, scriptWords, translation }) => ({
         number,
         verseKey,
         arabic,
-        arabicWords,
+        ...scriptArabic(arabicWords, scriptWords, config.arabicScript),
         translation,
         reference: `${getSurah(surah ?? 0)?.nameSimple ?? ""} ${verseKey}`.trim(),
       })),
-    [screens],
+    [screens, config.arabicScript],
   );
 
   // Stop-point review only applies to a clean single-surah contiguous passage.
