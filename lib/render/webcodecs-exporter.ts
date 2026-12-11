@@ -22,6 +22,7 @@ import { decodeAudioSpan } from "@/lib/clips/audio-span";
 import { Muxer, ArrayBufferTarget } from "mp4-muxer";
 import { resolveExportDimensions } from "@/lib/utils";
 import { drawBackground, drawTextLayer, ensureFontsReady } from "@/lib/render/draw";
+import { videoDurationMs } from "@/lib/render/timing";
 import { textStateAt, textStateKey, type TextState } from "@/lib/render/text-state";
 import {
   assembleTimelinePcm,
@@ -286,6 +287,17 @@ function cutBuffer(buffer: AudioBuffer, startSec: number, endSec: number): Sourc
   return { sampleRate, channelData };
 }
 
+/** The same audio with silence after it. */
+function addSilence(pcm: PlanarPcm, ms: number): PlanarPcm {
+  const totalFrames = pcm.totalFrames + Math.round((ms / 1000) * pcm.sampleRate);
+  const channelData = pcm.channelData.map((samples) => {
+    const longer = new Float32Array(totalFrames);
+    longer.set(samples);
+    return longer;
+  });
+  return { ...pcm, channelData, totalFrames };
+}
+
 /**
  * Decode every audio source referenced by `input` and assemble the final
  * planar PCM (handling multi-clip cuts, silence padding, and fade-in/fade-out).
@@ -306,7 +318,8 @@ export async function prepareExportPcm(
       sourceEndMs: slice.sourceEndMs - slice.sourceStartMs,
     }));
     const sources = new Map(cuts.map((cut, i) => [String(i), cut]));
-    return assembleTimelinePcm({ ...compiledTimeline, slices }, sources, cuts[0].sampleRate, channels);
+    const pcm = assembleTimelinePcm({ ...compiledTimeline, slices }, sources, cuts[0].sampleRate, channels);
+    return addSilence(pcm, compiledTimeline.endScreenMs ?? 0);
   }
 
   const audioBuffer = await decodeAudio(audioUrl, signal);
@@ -533,8 +546,7 @@ export async function exportVideoWebCodecs(
 
   try {
     // ── Stage: rendering (video frames) ─────────────────────────────────
-    const durationMs = Math.max(1, timeline.durationMs);
-    const totalFrames = Math.max(1, Math.round((durationMs / 1000) * FPS));
+    const totalFrames = Math.max(1, Math.round((videoDurationMs(timeline) / 1000) * FPS));
     // Seek fallback: only re-seek every Nth frame (≈ BG_SAMPLE_FPS), holding
     // the last decoded frame in between.
     const seekStep = Math.max(1, Math.round(FPS / BG_SAMPLE_FPS));
@@ -772,7 +784,7 @@ export async function exportVideoWebCodecsWorker(
   let framesFps = 0;
   let bgVideo: HTMLVideoElement | null = null;
   let syncedFrames: SyncedFrames | null = null;
-  const totalFrames = Math.max(1, Math.round((Math.max(1, timeline.durationMs) / 1000) * FPS));
+  const totalFrames = Math.max(1, Math.round((videoDurationMs(timeline) / 1000) * FPS));
   // Flag flips true the instant the bitmaps are transferred to the worker; until
   // then a thrown error (e.g. abort) must close them to avoid leaking GPU memory.
   let transferred = false;

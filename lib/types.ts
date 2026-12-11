@@ -239,6 +239,8 @@ export interface StudioConfig {
   highlightColor: string;
   /** Show the surah and ayah number in the footer. */
   showReference: boolean;
+  /** Close the video with an invitation to make one. */
+  showEndScreen: boolean;
   translationId: number;
   translationSize: number;
   translationFont: TranslationFont;

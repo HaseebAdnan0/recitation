@@ -41,6 +41,7 @@ export const DEFAULT_CONFIG: StudioConfig = {
   highlightWords: true,
   highlightColor: "#e0b063",
   showReference: true,
+  showEndScreen: true,
   translationId: DEFAULT_TRANSLATION_ID,
   translationSize: 32,
   translationFont: "sans",

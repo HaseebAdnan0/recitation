@@ -24,6 +24,15 @@ export interface Timeline {
   audioEndMs: number;
   /** Total playable duration (audioEndMs - audioStartMs). */
   durationMs: number;
+  /** How long the end screen stays after the recitation. */
+  endScreenMs?: number;
+}
+
+export const END_SCREEN_MS = 3000;
+
+/** How long the whole video is. */
+export function videoDurationMs({ durationMs, endScreenMs = 0 }: Timeline): number {
+  return Math.max(1, durationMs + endScreenMs);
 }
 
 /**

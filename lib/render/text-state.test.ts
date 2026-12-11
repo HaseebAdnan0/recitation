@@ -26,6 +26,13 @@ describe("textStateAt", () => {
     expect(textStateAt(shown, 4400).opacity).toBe(1);
   });
 
+  it("brings in the end screen after the recitation", () => {
+    const shown = { ...timeline(entry(0)), endScreenMs: 3000 };
+    expect(textStateAt(shown, 4000).endScreen).toBeUndefined();
+    expect(textStateAt(shown, 4500).endScreen).toBe(0.5);
+    expect(textStateAt(shown, 6900).endScreen).toBe(1);
+  });
+
   it("holds still where the same words carry on", () => {
     const shown = timeline(entry(0), entry(1, { continues: true }));
     expect([3999, 4000].map((ms) => textStateAt(shown, ms).opacity)).toEqual([1, 1]);

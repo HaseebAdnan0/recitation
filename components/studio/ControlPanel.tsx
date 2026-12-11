@@ -153,6 +153,11 @@ export function ControlPanel({
             checked={config.showReference}
             onChange={(v) => updateConfig({ showReference: v })}
           />
+          <Toggle
+            label="End screen"
+            checked={config.showEndScreen}
+            onChange={(v) => updateConfig({ showEndScreen: v })}
+          />
 
           {/* Translation */}
           <div data-tour="studio-translation" className="space-y-3">

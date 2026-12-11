@@ -7,6 +7,8 @@ const FADE_MS = 300;
 const MAX_FADE_SHARE = 0.25;
 /** Opacity moves in steps, so frames that look the same are drawn once. */
 const OPACITY_STEPS = 10;
+const END_SCREEN_FADE_MS = 1000;
+const END_SCREEN_STEPS = 30;
 
 /** What the text looks like at one moment. */
 export interface TextState {
@@ -15,9 +17,11 @@ export interface TextState {
   /** The word being said, if its time is known. */
   word: number | null;
   opacity: number;
+  /** How far the end screen has come in, up to 1. */
+  endScreen?: number;
 }
 
-export const textStateKey = ({ index, word, opacity }: TextState) => `${index}/${word}/${opacity}`;
+export const textStateKey = ({ index, word, opacity, endScreen }: TextState) => `${index}/${word}/${opacity}/${endScreen}`;
 
 /** The text on screen at a time on the timeline, fading between one screen and the next. */
 export function textStateAt(timeline: Timeline, ms: number): TextState {
@@ -31,5 +35,8 @@ export function textStateAt(timeline: Timeline, ms: number): TextState {
   const fadeOut = !next || next.continues ? 1 : (endMs - ms) / fadeMs;
   const opacity = Math.round(clamp(Math.min(fadeIn, fadeOut), 0, 1) * OPACITY_STEPS) / OPACITY_STEPS;
   const word = entry.wordTimes?.findLast(([, startMs]) => startMs <= ms)?.[0] ?? null;
-  return { index, word, opacity };
+  const pastEndMs = ms - timeline.audioEndMs;
+  if (!timeline.endScreenMs || pastEndMs <= 0) return { index, word, opacity };
+  const endScreen = Math.ceil(clamp(pastEndMs / END_SCREEN_FADE_MS, 0, 1) * END_SCREEN_STEPS) / END_SCREEN_STEPS;
+  return { index, word, opacity, endScreen };
 }

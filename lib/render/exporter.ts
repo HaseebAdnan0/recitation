@@ -23,6 +23,7 @@
 
 import { resolveExportDimensions } from "@/lib/utils";
 import { drawScene, ensureFontsReady } from "@/lib/render/draw";
+import { videoDurationMs } from "@/lib/render/timing";
 import { textStateAt } from "@/lib/render/text-state";
 import {
   resolveBackgroundUrl,
@@ -293,8 +294,8 @@ async function exportVideoRealtime(
   onProgress({ stage: "preparing", progress: 1 });
 
   // ── Stage: rendering ──────────────────────────────────────────────────
-  const durationMs = Math.max(1, timeline.durationMs);
-  const endMs = timeline.audioEndMs;
+  const durationMs = videoDurationMs(timeline);
+  const endMs = timeline.audioEndMs + (timeline.endScreenMs ?? 0);
 
   let rafId = 0;
   let stopped = false;

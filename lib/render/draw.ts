@@ -18,6 +18,14 @@ const LOGO_GAP_PX = 14;
 const FOOTER_PX = 34;
 const FOOTER_OPACITY = 0.75;
 const FOOTER_SHADOW = { shadowOpacity: 0.55, shadowBlur: 10 };
+const END_SCREEN = {
+  callToAction: "Make Quran videos like this",
+  callPx: 46,
+  sitePx: 84,
+  logoPx: 220,
+  /** How much smaller it starts. */
+  growth: 0.08,
+};
 const SHADOW_OFFSET_PX = 2;
 /** Taller than this, height to width, is a reel, short or story. */
 const TALL_RATIO = 1.5;
@@ -46,7 +54,7 @@ export interface TextContent {
 export interface TextLayer {
   config: StudioConfig;
   content: TextContent | undefined;
-  state: Pick<TextState, "word" | "opacity">;
+  state: Pick<TextState, "word" | "opacity" | "endScreen">;
 }
 
 export interface SceneInput extends TextLayer {
@@ -216,6 +224,34 @@ function drawBrand(ctx: Canvas2DContext, cw: number, ch: number, scale: number) 
   ctx.globalAlpha = 1;
 }
 
+/** The closing invitation, coming in as `shown` goes from 0 to 1. */
+function drawEndScreen(ctx: Canvas2DContext, cw: number, ch: number, scale: number, shown: number) {
+  const { callToAction, callPx, sitePx, logoPx, growth } = END_SCREEN;
+  ctx.save();
+  // The ayah is gone before the invitation appears, so neither covers the other.
+  const covered = Math.min(1, shown * 2);
+  const invited = Math.max(0, shown * 2 - 1);
+  ctx.globalAlpha = covered;
+  ctx.fillStyle = BRAND_DARK;
+  ctx.fillRect(0, 0, cw, ch);
+
+  ctx.globalAlpha = invited;
+  const size = scale * (1 - growth * (1 - invited) ** 2);
+  ctx.translate(cw / 2, ch / 2);
+  ctx.scale(size, size);
+  drawLogoMark(ctx, 0, -logoPx * 0.75, logoPx);
+  setDirection(ctx, "ltr");
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = `400 ${callPx}px ${TRANSLATION_FAMILY.sans}`;
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText(callToAction, 0, callPx * 1.7);
+  ctx.font = `700 ${sitePx}px ${TRANSLATION_FAMILY.sans}`;
+  ctx.fillStyle = BRAND_GOLD;
+  ctx.fillText(BRAND_SITE, 0, callPx * 1.7 + sitePx * 1.25);
+  ctx.restore();
+}
+
 function drawFooter(ctx: Canvas2DContext, cw: number, ch: number, scale: number, reference: string) {
   ctx.globalAlpha = FOOTER_OPACITY;
   setShadow(ctx, scale, FOOTER_SHADOW);
@@ -329,6 +365,8 @@ export function drawTextLayer(ctx: Canvas2DContext, cw: number, ch: number, { co
   ctx.shadowColor = "transparent";
   ctx.shadowBlur = 0;
   ctx.shadowOffsetY = 0;
+
+  if (state.endScreen) drawEndScreen(ctx, cw, ch, scale, state.endScreen);
 }
 
 /**
