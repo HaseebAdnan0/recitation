@@ -198,6 +198,39 @@ export async function publishReel(account: InstagramAccount, containerId: string
   }
 }
 
+/** What Meta reports about the connected token and account, for diagnosing failed posts. */
+export async function describeConnection(account: InstagramAccount): Promise<Record<string, unknown>> {
+  const settle = (promise: Promise<unknown>) =>
+    promise.catch((err) => ({ error: err instanceof Error ? err.message : String(err) }));
+  const [token, assigned, profile, publishingLimit] = await Promise.all([
+    settle(
+      graphGet<{ data: unknown }>(
+        `${GRAPH}/debug_token`,
+        { input_token: account.token, access_token: `${META_APP_ID}|${appSecret()}` },
+        "debug_token",
+      ).then(({ data }) => data),
+    ),
+    settle(
+      graphGet(
+        `${GRAPH}/me/assigned_instagram_accounts`,
+        { fields: "id,username,tasks", access_token: account.token },
+        "assigned_instagram_accounts",
+      ),
+    ),
+    settle(
+      graphGet(`${GRAPH}/${account.id}`, { fields: "id,username,media_count", access_token: account.token }, "profile"),
+    ),
+    settle(
+      graphGet(
+        `${GRAPH}/${account.id}/content_publishing_limit`,
+        { fields: "config,quota_usage", access_token: account.token },
+        "content_publishing_limit",
+      ),
+    ),
+  ]);
+  return { accountId: account.id, username: account.username, token, assigned, profile, publishingLimit };
+}
+
 /** Whether a stored video belongs to this account. */
 export function ownsVideo(account: InstagramAccount, key: string): boolean {
   const prefix = `${VIDEO_PREFIX}${account.id}/`;
