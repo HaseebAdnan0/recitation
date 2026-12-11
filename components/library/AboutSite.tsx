@@ -17,7 +17,7 @@ const FEATURES = [
   },
 ];
 
-/** What the site does and how it treats account data, for visitors and app reviewers. */
+/** What the site does, with links to the privacy policy and terms. */
 export function AboutSite() {
   return (
     <section id="about" aria-labelledby="about-heading" className="mt-16 scroll-mt-20 border-y border-border py-12">
@@ -36,18 +36,6 @@ export function AboutSite() {
           </div>
         ))}
       </dl>
-      <h3 className="mt-10 font-medium text-fg">How {BRAND_NAME} uses Google APIs</h3>
-      <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
-        {BRAND_NAME} uses one Google API, the YouTube Data API, for one purpose: uploading the Quran recitation video
-        you made to your own YouTube channel, after you press Upload to YouTube. Your Google data is never sold,
-        shared, or used to train AI.
-      </p>
-      <h3 className="mt-8 font-medium text-fg">What {BRAND_NAME} does not do</h3>
-      <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
-        {BRAND_NAME} has no AI image or video generator, and does not create or edit pictures of people. AI is used
-        only to recognize which ayahs are recited in audio. {BRAND_NAME} does not use Google APIs to create, upload or
-        share non-consensual intimate imagery (NCII), AI-generated or otherwise, and the terms ban all such content.
-      </p>
       <p className="mt-8 max-w-2xl text-sm leading-relaxed text-muted">
         Read the{" "}
         <Link href="/privacy-policy" className={LEGAL_LINK_CLASS}>
