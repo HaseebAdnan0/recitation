@@ -1,8 +1,11 @@
 import { INSTAGRAM_CHANNEL, type InstagramMessage, type InstagramResult } from "@/lib/publish/channel";
+import type { ReelOptions } from "@/lib/publish/reel";
 import { putVideo, UploadCancelled } from "@/lib/publish/upload";
 
 const POLL_MS = 5000;
 const POLL_LIMIT = 120;
+/** Checks in a row that may fail before giving up. */
+const MAX_FAILED_CHECKS = 12;
 const POPUP = "popup,width=520,height=720";
 
 /** Open Instagram sign-in. Call straight from a click. Returns a function that stops listening. */
@@ -54,7 +57,7 @@ function wait(ms: number, signal: AbortSignal): Promise<void> {
 /** Post a video as a reel. Returns the link to the post, when Instagram gives one. */
 export async function postToInstagram(
   file: Blob,
-  caption: string,
+  reel: ReelOptions,
   options: {
     onProgress: (fraction: number) => void;
     onProcessing: () => void;
@@ -68,16 +71,21 @@ export async function postToInstagram(
   if (status >= 300) throw new Error("The upload failed. Try again.");
 
   options.onProcessing();
-  const { containerId } = await post<{ containerId: string }>("/api/instagram/publish", { key, caption }, signal);
+  const { containerId } = await post<{ containerId: string }>("/api/instagram/publish", { key, ...reel }, signal);
 
+  let failedChecks = 0;
   for (let i = 0; i < POLL_LIMIT; i++) {
     await wait(POLL_MS, signal);
-    const state = await post<{ done: boolean; permalink?: string | null }>(
+    const state = await post<{ done: boolean; permalink?: string | null; problem?: string }>(
       "/api/instagram/status",
       { key, containerId },
       signal,
     );
     if (state.done) return state.permalink ?? null;
+    failedChecks = state.problem ? failedChecks + 1 : 0;
+    if (failedChecks >= MAX_FAILED_CHECKS) {
+      throw new Error(`${state.problem} Check your profile before posting again.`);
+    }
   }
   throw new Error("Instagram is still processing the video. Check your profile before posting again.");
 }

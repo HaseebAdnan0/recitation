@@ -6,6 +6,7 @@
 import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
 import { META_APP_ID, META_LOGIN_CONFIG_ID } from "@/lib/publish/apps";
+import { reelFields, type ReelOptions } from "@/lib/publish/reel";
 import { seal, unseal } from "@/lib/publish/sealed";
 import { isR2Configured } from "@/lib/storage/r2";
 
@@ -13,6 +14,8 @@ const GRAPH = "https://graph.facebook.com/v27.0";
 const TOKEN_TTL_SEC = 60 * 24 * 60 * 60;
 const ACCOUNT_COOKIE = "ig_account";
 const REQUEST_TIMEOUT_MS = 30_000;
+const CREATE_ATTEMPTS = 3;
+const CREATE_RETRY_MS = 3000;
 
 export const STATE_COOKIE = "ig_state";
 export const STATE_TTL_SEC = 600;
@@ -84,13 +87,29 @@ export async function connectedAccount(): Promise<InstagramAccount | null> {
   return account && account.expiresAt > Date.now() ? account : null;
 }
 
-export class InstagramError extends Error {}
+/** Codes Meta gives for its own failures, which often pass. */
+const TEMPORARY_CODES = [-1, 1, 2];
+
+export class InstagramError extends Error {
+  constructor(
+    message: string,
+    readonly isTemporary = false,
+  ) {
+    super(message);
+  }
+}
 
 async function readJson<T>(res: Response): Promise<T> {
   const data = await res.json().catch(() => null);
   if (!res.ok || !data) {
     const reason = data?.error?.error_user_msg ?? data?.error?.message ?? data?.error_message;
-    throw new InstagramError(reason ?? `Instagram answered with status ${res.status}.`);
+    const { code, error_subcode: subcode, is_transient: isTransient, fbtrace_id: trace } = data?.error ?? {};
+    console.error("instagram request failed:", { status: res.status, code, subcode, trace, reason });
+    const label = [code, subcode].filter(Boolean).join("/");
+    throw new InstagramError(
+      `${reason ?? `Instagram answered with status ${res.status}.`}${label ? ` (Instagram error ${label})` : ""}`,
+      res.status >= 500 || isTransient === true || TEMPORARY_CODES.includes(code),
+    );
   }
   return data as T;
 }
@@ -136,14 +155,21 @@ export async function connectAccount(code: string, redirect: string): Promise<In
 }
 
 /** Ask Instagram to fetch a video as a reel. Returns the container id. */
-export async function createReel(account: InstagramAccount, videoUrl: string, caption: string): Promise<string> {
-  const { id } = await graphPost<{ id: string }>(account, `/${account.id}/media`, {
-    media_type: "REELS",
-    video_url: videoUrl,
-    caption,
-    share_to_feed: "true",
-  });
-  return id;
+export async function createReel(account: InstagramAccount, videoUrl: string, reel: ReelOptions): Promise<string> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const { id } = await graphPost<{ id: string }>(account, `/${account.id}/media`, {
+        media_type: "REELS",
+        video_url: videoUrl,
+        ...reelFields(reel),
+      });
+      return id;
+    } catch (err) {
+      const canRetry = err instanceof InstagramError && err.isTemporary && attempt < CREATE_ATTEMPTS;
+      if (!canRetry) throw err;
+      await new Promise((resolve) => setTimeout(resolve, CREATE_RETRY_MS));
+    }
+  }
 }
 
 export type ReelStatus = "IN_PROGRESS" | "FINISHED" | "PUBLISHED" | "ERROR" | "EXPIRED";

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { useStudio } from "@/lib/store";
 import { drawScene, ensureFontsReady, type TextContent } from "@/lib/render/draw";
+import { END_SCREEN_MS } from "@/lib/render/timing";
 import { textStateAt } from "@/lib/render/text-state";
 import {
   activeEntryAtSceneMs,
@@ -71,6 +72,7 @@ export function StudioPreview({
   onPlayingChange,
   onSourceDuration,
   seekRequest,
+  isCovered,
 }: {
   verses: DisplayVerse[];
   timeline: CompiledTimeline;
@@ -82,6 +84,8 @@ export function StudioPreview({
   onPlayingChange: (playing: boolean) => void;
   onSourceDuration?: (sourceId: string, durationMs: number) => void;
   seekRequest?: { ms: number; nonce: number } | null;
+  /** Something else fills the window, so nothing should play. */
+  isCovered: boolean;
 }) {
   const config = useStudio((s) => s.config);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -99,6 +103,8 @@ export function StudioPreview({
   const timelineRef = useRef(timeline);
   const runsRef = useRef(backgroundRuns);
   const sceneMsRef = useRef(sceneMs);
+  /** Time since the recitation ended, while the end screen plays. */
+  const pastEndMsRef = useRef(0);
   const playingRef = useRef(playing);
   const activeSliceRef = useRef<{
     sliceIndex: number;
@@ -116,7 +122,10 @@ export function StudioPreview({
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    const { word, opacity } = textStateAt(timelineRef.current, sceneMsRef.current);
+    const { word, opacity, endScreen } = textStateAt(
+      { ...timelineRef.current, endScreenMs: END_SCREEN_MS },
+      sceneMsRef.current + pastEndMsRef.current,
+    );
     const run = runAt(runsRef.current, sceneMsRef.current);
     const bg = run?.background;
     const d = bg && drawablesRef.current.get(bg.url);
@@ -137,7 +146,7 @@ export function StudioPreview({
       config: configRef.current,
       content: versesRef.current[index],
       // Paused mid-fade, the text or background would be missing.
-      state: { word, opacity: playingRef.current ? opacity : 1 },
+      state: { word, opacity: playingRef.current ? opacity : 1, endScreen },
       background: d?.el ?? null,
       backgroundSize: d?.size ?? null,
       backgroundOpacity: playingRef.current
@@ -235,11 +244,16 @@ export function StudioPreview({
   const pause = useCallback(() => {
     pauseAllAudio();
     activeSliceRef.current = null;
+    pastEndMsRef.current = 0;
     cancelAnimationFrame(rafRef.current);
     const pos = sourcePositionAtSceneMs(timelineRef.current, sceneMsRef.current);
     if (pos) syncBackground(pos.sourceMs / 1000, false);
     onPlayingChange(false);
   }, [pauseAllAudio, syncBackground, onPlayingChange]);
+
+  useEffect(() => {
+    if (isCovered) pause();
+  }, [isCovered, pause]);
 
   /** Start playing a specific scene timestamp inside `timelineRef.current`. */
   const engagePlaybackAt = useCallback(
@@ -323,7 +337,18 @@ export function StudioPreview({
       paint(lastIdx);
       const endPos = sourcePositionAtSceneMs(tl, tl.durationMs);
       if (endPos) syncBackground(endPos.sourceMs / 1000, false);
-      onPlayingChange(false);
+      if (!configRef.current.showEndScreen) {
+        onPlayingChange(false);
+        return;
+      }
+      const endedAt = performance.now();
+      const playEndScreen = () => {
+        pastEndMsRef.current = performance.now() - endedAt;
+        paint(lastIdx);
+        if (pastEndMsRef.current >= END_SCREEN_MS) pause();
+        else rafRef.current = requestAnimationFrame(playEndScreen);
+      };
+      playEndScreen();
       return;
     }
 
@@ -389,6 +414,7 @@ export function StudioPreview({
         cancelAnimationFrame(rafRef.current);
       }
       sceneMsRef.current = clamped;
+      pastEndMsRef.current = 0;
       shownRunRef.current = null;
       onSceneMsChange(clamped);
       const idx = activeEntryAtSceneMs(tl, clamped);

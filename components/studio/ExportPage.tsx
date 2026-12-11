@@ -1,27 +1,41 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
-import { Modal, Spinner } from "@/components/ui/Modal";
+import { useEffect, useMemo, useRef } from "react";
+import { createPortal } from "react-dom";
+import { Spinner } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { ExportResult } from "@/components/publish/ExportResult";
 import { useVideoExport, type ExportInput } from "@/hooks/useVideoExport";
-import { formatEstimate } from "@/lib/utils";
+import type { PostSubject } from "@/lib/publish/post-text";
+import { cn, formatEstimate } from "@/lib/utils";
 
-export function ExportModal({
+/** Marks the page in the address, so the browser's Back button returns to the editor. */
+export const EXPORT_HASH = "#export";
+
+/** Go back to the editor. */
+function leave(onClose: () => void) {
+  if (window.location.hash === EXPORT_HASH) window.history.back();
+  else onClose();
+}
+
+/** Fills the window while a video is exported and published. */
+export function ExportPage({
   open,
   onClose,
   input,
   title,
+  subject,
 }: {
   open: boolean;
   onClose: () => void;
   input: ExportInput | null;
   /** Suggested title when publishing the video. */
   title: string;
+  subject: PostSubject;
 }) {
   const { status, progress, resultUrl, resultBlob, error, start, cancel, reset } = useVideoExport();
 
-  // Auto-start when the modal opens with a fresh input.
+  // Auto-start when the page opens with a fresh input.
   useEffect(() => {
     if (open && input && status === "idle") {
       void start(input);
@@ -29,11 +43,34 @@ export function ExportModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, input]);
 
-  // Reset state when the modal closes so re-opening starts clean.
+  // Reset state when the page closes so re-opening starts clean.
   useEffect(() => {
     if (!open) reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  const inProgress = status === "preparing" || status === "rendering" || status === "encoding";
+  const hasWork = open && (inProgress || status === "done");
+  const pageRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    window.addEventListener("popstate", onClose);
+    const scrolling = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    pageRef.current?.focus();
+    return () => {
+      window.removeEventListener("popstate", onClose);
+      document.body.style.overflow = scrolling;
+    };
+  }, [open, onClose]);
+
+  useEffect(() => {
+    if (!hasWork) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [hasWork]);
 
   const fileName = input?.fileName || "recitation.mp4";
   const estimate = useMemo(
@@ -42,10 +79,8 @@ export function ExportModal({
   );
 
   const handleClose = () => {
-    if (status === "preparing" || status === "rendering" || status === "encoding") {
-      cancel();
-    }
-    onClose();
+    if (inProgress) cancel();
+    leave(onClose);
   };
 
   const handleRenderAgain = () => {
@@ -54,9 +89,6 @@ export function ExportModal({
     // start() guards against concurrent runs; reset() returns us to idle.
     void start(input);
   };
-
-  const inProgress =
-    status === "preparing" || status === "rendering" || status === "encoding";
 
   const stageLabel = (() => {
     switch (status) {
@@ -71,9 +103,33 @@ export function ExportModal({
     }
   })();
 
-  return (
-    <Modal open={open} onClose={handleClose} title="Export video">
-      <div className="max-h-[calc(100dvh-6rem)] space-y-5 overflow-y-auto p-5">
+  if (!open) return null;
+
+  return createPortal(
+    <div
+      ref={pageRef}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Export video"
+      tabIndex={-1}
+      className="fixed inset-0 z-50 flex flex-col bg-bg outline-none"
+    >
+      <header className="flex shrink-0 items-center gap-3 border-b border-border bg-bg-soft px-4 py-3">
+        <button
+          type="button"
+          onClick={handleClose}
+          className="flex items-center gap-1.5 text-sm text-muted transition-colors hover:text-fg"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M15 18l-6-6 6-6" />
+          </svg>
+          Back to editing
+        </button>
+        <span className="h-4 w-px bg-border" />
+        <h1 className="truncate text-sm font-medium text-fg">Export video</h1>
+      </header>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className={cn("mx-auto space-y-5 p-5 sm:py-8", status === "done" ? "max-w-5xl" : "max-w-lg")}>
         {/* ── In progress ──────────────────────────────────────────── */}
         {inProgress && (
           <div className="space-y-4">
@@ -105,6 +161,7 @@ export function ExportModal({
             blob={resultBlob}
             fileName={fileName}
             title={title}
+            subject={subject}
             onExportAgain={handleRenderAgain}
           />
         )}
@@ -116,7 +173,7 @@ export function ExportModal({
               {error || "Export failed. Select Export again to retry."}
             </div>
             <div className="flex justify-end gap-2">
-              <Button variant="ghost" size="md" onClick={onClose}>
+              <Button variant="ghost" size="md" onClick={handleClose}>
                 Close
               </Button>
               <Button
@@ -140,14 +197,16 @@ export function ExportModal({
                 : "Nothing to export. Select a recitation first."}
             </p>
             <div className="flex justify-end">
-              <Button variant="ghost" size="md" onClick={onClose}>
+              <Button variant="ghost" size="md" onClick={handleClose}>
                 Close
               </Button>
             </div>
           </div>
         )}
+        </div>
       </div>
-    </Modal>
+    </div>,
+    document.body,
   );
 }
 

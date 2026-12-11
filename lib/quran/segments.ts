@@ -89,6 +89,12 @@ export function segmentLabel({ surah, fromAyah, toAyah }: AyahSegment): string {
   return fromAyah === toAyah ? `${name} ${fromAyah}` : `${name} ${fromAyah} to ${toAyah}`;
 }
 
+/** Such as "Al-Fatihah 1:1-7". */
+export function segmentReference({ surah, fromAyah, toAyah }: AyahSegment): string {
+  const range = fromAyah === toAyah ? fromAyah : `${fromAyah}-${toAyah}`;
+  return `${getSurah(surah)?.nameSimple ?? "Surah"} ${surah}:${range}`;
+}
+
 /** Such as "Al-Fatihah 1 to 7, Al-Ahzab 1 to 33". */
 export function segmentsLabel(segments: AyahSegment[]): string {
   return segments.map(segmentLabel).join(", ");

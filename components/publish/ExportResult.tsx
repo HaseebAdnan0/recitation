@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { FormError } from "@/components/publish/PublishForm";
 import { InstagramForm } from "@/components/publish/InstagramForm";
@@ -8,7 +8,7 @@ import { ShareButton } from "@/components/publish/ShareButton";
 import { YouTubeForm } from "@/components/publish/YouTubeForm";
 import { usePublishing } from "@/hooks/usePublishing";
 import type { VideoFacts } from "@/lib/publish/limits";
-import { cn } from "@/lib/utils";
+import type { PostSubject } from "@/lib/publish/post-text";
 
 type View = "result" | "youtube" | "instagram";
 
@@ -18,12 +18,14 @@ export function ExportResult({
   blob,
   fileName,
   title,
+  subject,
   onExportAgain,
 }: {
   url: string;
   blob: Blob;
   fileName: string;
   title: string;
+  subject: PostSubject;
   onExportAgain: () => void;
 }) {
   const [view, setView] = useState<View>("result");
@@ -32,18 +34,28 @@ export function ExportResult({
   const { youtubeClientId, instagram } = usePublishing();
   const file = useMemo(() => new File([blob], fileName, { type: "video/mp4" }), [blob, fileName]);
 
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  function showMoment(seconds: number) {
+    const video = videoRef.current;
+    if (!video) return;
+    video.pause();
+    video.currentTime = seconds;
+  }
+
   const back = () => setView("result");
   return (
-    <div className="space-y-4">
-      <div className="overflow-hidden rounded-xl border border-border bg-black">
+    <div className="grid items-start gap-6 md:grid-cols-2">
+      <div className="overflow-hidden rounded-xl border border-border bg-black md:sticky md:top-0">
         <video
+          ref={videoRef}
           src={url}
           controls
           playsInline
           onLoadedMetadata={({ currentTarget: video }) =>
             setFacts({ bytes: blob.size, seconds: video.duration, width: video.videoWidth })
           }
-          className={cn("w-full bg-black", view === "result" ? "max-h-[50vh]" : "max-h-[22vh]")}
+          className="max-h-[40vh] w-full bg-black md:max-h-[75vh]"
         />
       </div>
 
@@ -54,13 +66,14 @@ export function ExportResult({
         <InstagramForm
           username={instagram.username}
           file={file}
+          onPickCover={showMoment}
           facts={facts}
-          defaultCaption={title}
+          subject={subject}
           onBack={back}
         />
       )}
       {view === "result" && (
-        <>
+        <div className="space-y-4">
           {error && <FormError>{error}</FormError>}
           {(youtubeClientId || instagram) && (
             <div className="grid gap-2 sm:grid-flow-col sm:auto-cols-fr">
@@ -87,7 +100,7 @@ export function ExportResult({
               </a>
             </div>
           </div>
-        </>
+        </div>
       )}
     </div>
   );

@@ -2,36 +2,96 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
+import { Slider, Toggle } from "@/components/ui/controls";
 import { Field, FIELD_CLASS, FormError, PublishDone, UploadProgress } from "@/components/publish/PublishForm";
 import { useInstagramConnection } from "@/hooks/useInstagramConnection";
 import { postToInstagram } from "@/lib/publish/instagram-client";
 import { INSTAGRAM_CAPTION_MAX, instagramProblem, type VideoFacts } from "@/lib/publish/limits";
+import { composePost, type PostSubject, type WrittenPost } from "@/lib/publish/post-text";
+import { joinCaption, readUsernames, reelProblem, type PostText, type ReelOptions } from "@/lib/publish/reel";
 
 type Stage = "form" | "uploading" | "processing" | "done";
+type Settings = Omit<ReelOptions, "caption" | "collaborators">;
+
+const DEFAULT_SETTINGS: Settings = {
+  coverMs: 0,
+  audioName: "",
+  shareToFeed: true,
+  isTrial: false,
+  isAiGenerated: false,
+};
+
+async function writeWithAi(subject: PostSubject, signal: AbortSignal): Promise<WrittenPost> {
+  const res = await fetch("/api/publish/caption", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(subject),
+    signal,
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data) throw new Error(data?.error ?? "Writing with AI failed. Try again.");
+  return data;
+}
 
 export function InstagramForm({
   username,
   file,
   facts,
-  defaultCaption,
+  subject,
+  onPickCover,
   onBack,
 }: {
   username: string | null;
   file: File;
   /** Null until the preview has read the video's size and length. */
   facts: VideoFacts | null;
-  defaultCaption: string;
+  subject: PostSubject;
+  onPickCover: (seconds: number) => void;
   onBack: () => void;
 }) {
-  const [caption, setCaption] = useState(defaultCaption);
+  const [post, setPost] = useState<PostText>(() => composePost(subject));
+  const [collaborators, setCollaborators] = useState("");
+  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+  const [writing, setWriting] = useState(false);
   const [stage, setStage] = useState<Stage>("form");
   const [progress, setProgress] = useState(0);
   const [link, setLink] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const writingRef = useRef<AbortController | null>(null);
   const { error: connectionError, connect, disconnect } = useInstagramConnection();
 
-  useEffect(() => () => abortRef.current?.abort(), []);
+  useEffect(
+    () => () => {
+      abortRef.current?.abort();
+      writingRef.current?.abort();
+    },
+    [],
+  );
+
+  const editPost = (change: Partial<PostText>) => setPost((current) => ({ ...current, ...change }));
+  const editSettings = (change: Partial<Settings>) => setSettings((current) => ({ ...current, ...change }));
+
+  async function write() {
+    const controller = new AbortController();
+    writingRef.current = controller;
+    setError(null);
+    setWriting(true);
+    try {
+      const written = await writeWithAi(subject, controller.signal);
+      if (!controller.signal.aborted) setPost(composePost(subject, written));
+    } catch (err) {
+      if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "Writing with AI failed. Try again.");
+    }
+    if (!controller.signal.aborted) setWriting(false);
+  }
+
+  function pickCover(seconds: number) {
+    editSettings({ coverMs: Math.round(seconds * 1000) });
+    onPickCover(seconds);
+  }
+
+  const reel: ReelOptions = { ...settings, caption: joinCaption(post), collaborators: readUsernames(collaborators) };
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -42,7 +102,7 @@ export function InstagramForm({
     setProgress(0);
     setStage("uploading");
     try {
-      const permalink = await postToInstagram(file, caption.trim(), {
+      const permalink = await postToInstagram(file, reel, {
         onProgress: setProgress,
         onProcessing: () => setStage("processing"),
         signal,
@@ -85,15 +145,13 @@ export function InstagramForm({
     );
   }
 
-  const message = error ?? connectionError ?? (facts && instagramProblem(facts));
-  const unsuitable = Boolean(facts && instagramProblem(facts));
+  const problem = (facts && instagramProblem(facts)) ?? reelProblem(reel);
+  const message = error ?? connectionError ?? problem;
   const busy = stage !== "form";
   return (
     <form onSubmit={submit} className="space-y-4">
       <div className="flex items-center justify-between gap-3 text-sm">
-        <span className="truncate text-muted">
-          Posting to <span className="text-fg">@{username}</span>
-        </span>
+        <span className="truncate text-fg">@{username}</span>
         <button
           type="button"
           onClick={() => void disconnect()}
@@ -103,16 +161,78 @@ export function InstagramForm({
           Disconnect
         </button>
       </div>
-      <Field label="Caption">
-        <textarea
-          value={caption}
-          onChange={(e) => setCaption(e.target.value)}
-          maxLength={INSTAGRAM_CAPTION_MAX}
-          rows={4}
-          disabled={busy}
-          className={FIELD_CLASS}
+      <fieldset disabled={busy || writing} className="min-w-0 space-y-3">
+        <Field label="Title">
+          <input value={post.title} onChange={(e) => editPost({ title: e.target.value })} className={FIELD_CLASS} />
+        </Field>
+        <Field label="Caption">
+          <textarea
+            value={post.caption}
+            onChange={(e) => editPost({ caption: e.target.value })}
+            rows={7}
+            className={FIELD_CLASS}
+          />
+        </Field>
+        <Field label="Hashtags">
+          <textarea
+            value={post.hashtags}
+            onChange={(e) => editPost({ hashtags: e.target.value })}
+            rows={2}
+            className={FIELD_CLASS}
+          />
+        </Field>
+        <div className="flex items-center justify-between gap-3">
+          <Button type="button" size="sm" variant="secondary" onClick={() => void write()} disabled={writing}>
+            {writing ? "Writing…" : "Write with AI"}
+          </Button>
+          <span className="text-xs tabular-nums text-muted">
+            {reel.caption.length} / {INSTAGRAM_CAPTION_MAX}
+          </span>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Collaborators">
+            <input
+              value={collaborators}
+              onChange={(e) => setCollaborators(e.target.value)}
+              placeholder="@username, up to 3"
+              autoCapitalize="none"
+              className={FIELD_CLASS}
+            />
+          </Field>
+          <Field label="Audio name">
+            <input
+              value={settings.audioName}
+              onChange={(e) => editSettings({ audioName: e.target.value })}
+              placeholder="Original audio"
+              className={FIELD_CLASS}
+            />
+          </Field>
+        </div>
+        <Slider
+          label="Cover"
+          value={settings.coverMs / 1000}
+          min={0}
+          max={Math.max(0.1, Math.floor((facts?.seconds ?? 0) * 10) / 10)}
+          step={0.1}
+          suffix="s"
+          onChange={pickCover}
         />
-      </Field>
+        <Toggle
+          label="Show on profile grid"
+          checked={settings.shareToFeed}
+          onChange={(shareToFeed) => editSettings({ shareToFeed })}
+        />
+        <Toggle
+          label="Trial: only non-followers see it"
+          checked={settings.isTrial}
+          onChange={(isTrial) => editSettings({ isTrial })}
+        />
+        <Toggle
+          label="Label as made with AI"
+          checked={settings.isAiGenerated}
+          onChange={(isAiGenerated) => editSettings({ isAiGenerated })}
+        />
+      </fieldset>
 
       {message && <FormError>{message}</FormError>}
       {stage === "uploading" && <UploadProgress label="Uploading" progress={progress} />}
@@ -130,7 +250,7 @@ export function InstagramForm({
         >
           {busy ? "Cancel" : "Back"}
         </Button>
-        <Button type="submit" variant="primary" disabled={busy || unsuitable}>
+        <Button type="submit" variant="primary" disabled={busy || writing || Boolean(problem)}>
           Post reel
         </Button>
       </div>

@@ -10,17 +10,18 @@ import {
   getSurah,
   reciterLabel,
 } from "@/lib/quran/api";
-import { canTrim, trimTimings } from "@/lib/render/timing";
+import { canTrim, END_SCREEN_MS, trimTimings } from "@/lib/render/timing";
 import { buildPhraseScreens, heardWords } from "@/lib/render/phrases";
 import { buildScreens } from "@/lib/render/screens";
 import { compileTimeline, type TimelineScreenInput } from "@/lib/render/audio-fades";
 import { placeBackgrounds } from "@/lib/render/backgrounds";
 import { passageOf, reviewPassage } from "@/lib/quran/waqf";
-import { segmentsLabel, segmentsOfTimings } from "@/lib/quran/segments";
+import { segmentReference, segmentsLabel, segmentsOfTimings } from "@/lib/quran/segments";
 import { nextSegmentId, timingsToSegments } from "@/lib/clips/to-segments";
 import { useStudioShortcuts } from "@/hooks/useStudioShortcuts";
 import { useManySurahWords } from "@/hooks/useSurahWords";
 import { PassageWarnings } from "@/components/passage/PassageWarnings";
+import type { PostSubject } from "@/lib/publish/post-text";
 import { proxied } from "@/lib/proxy-hosts";
 import { Button } from "@/components/ui/Button";
 import { Modal, Spinner } from "@/components/ui/Modal";
@@ -28,7 +29,7 @@ import { StudioPreview, type DisplayVerse } from "@/components/studio/StudioPrev
 import { BACKGROUND_SECTION_ID } from "@/components/studio/BackgroundSection";
 import { ControlPanel, type InspectorTab } from "@/components/studio/ControlPanel";
 import { SaveControl } from "@/components/studio/SaveControl";
-import { ExportModal } from "@/components/studio/ExportModal";
+import { EXPORT_HASH, ExportPage } from "@/components/studio/ExportPage";
 import { STUDIO_GUIDES, STUDIO_TOUR } from "@/components/studio/guides";
 import { TimelineDock } from "@/components/studio/TimelineDock";
 import { StudioEmptyState } from "@/components/studio/StudioEmptyState";
@@ -75,6 +76,7 @@ export function StudioView() {
   const [audioErr, setAudioErr] = useState<string | null>(null);
   const [translationMap, setTranslationMap] = useState<Map<string, string> | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
+  const closeExport = useCallback(() => setExportOpen(false), []);
   const [exportInput, setExportInput] = useState<ExportInput | null>(null);
   const [tourOpen, setTourOpen] = useState(false);
   const [guide, setGuide] = useState(STUDIO_TOUR);
@@ -368,6 +370,14 @@ export function StudioView() {
     [passage, surahWords],
   );
   const primarySource = Object.values(sources)[0];
+  const postSubject = useMemo<PostSubject>(() => {
+    const reciter = primarySource?.kind === "reciter" ? getReciter(primarySource.reciterId ?? 0) : undefined;
+    return {
+      passage: passageSummarySegments.map(segmentReference).join(", "),
+      translation: [...new Set(displayVerses.map(({ translation }) => translation).filter(Boolean))].join(" "),
+      reciter: reciter?.name ?? null,
+    };
+  }, [primarySource, passageSummarySegments, displayVerses]);
   const timedAyahs = useMemo(
     () => new Set((primarySource?.availableTimings ?? []).map((t) => t.number)),
     [primarySource],
@@ -410,6 +420,7 @@ export function StudioView() {
     const primaryUrl = Object.values(audioUrls)[0];
     if (!primaryUrl) return;
     const fileBase = (title || headingText || "ayahtv-recitation").replace(/[^\w-]+/g, "");
+    const exportTimeline = config.showEndScreen ? { ...compiledTimeline, endScreenMs: END_SCREEN_MS } : compiledTimeline;
     setExportInput({
       config,
       audioUrl: primaryUrl,
@@ -417,10 +428,11 @@ export function StudioView() {
       background: backgroundRuns[0]?.background ?? null,
       backgroundRuns: backgroundRuns.length > 1 ? backgroundRuns : undefined,
       verses: displayVerses,
-      timeline: compiledTimeline,
-      compiledTimeline,
+      timeline: exportTimeline,
+      compiledTimeline: exportTimeline,
       fileName: `${fileBase || "recitation"}.mp4`,
     });
+    window.history.pushState(window.history.state, "", EXPORT_HASH);
     setExportOpen(true);
   }
 
@@ -475,6 +487,7 @@ export function StudioView() {
                 verses={displayVerses}
                 timeline={compiledTimeline}
                 backgroundRuns={backgroundRuns}
+                isCovered={exportOpen}
                 audioUrls={audioUrls}
                 sceneMs={sceneMs}
                 onSceneMsChange={setSceneMs}
@@ -533,7 +546,7 @@ export function StudioView() {
         />
       )}
 
-      <ExportModal open={exportOpen} onClose={() => setExportOpen(false)} input={exportInput} title={title || headingText} />
+      <ExportPage open={exportOpen} onClose={closeExport} input={exportInput} title={title || headingText} subject={postSubject} />
 
       <Modal open={guidesOpen} onClose={() => setGuidesOpen(false)} title="Guides">
         <ul className="space-y-1 p-3">

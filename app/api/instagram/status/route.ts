@@ -28,6 +28,7 @@ export async function POST(req: NextRequest) {
 
     if (code === "ERROR" || code === "EXPIRED") {
       await deleteObject(key).catch(() => undefined);
+      console.error("instagram rejected a video:", status);
       return NextResponse.json({ error: status ?? "Instagram rejected the video." }, { status: 422 });
     }
 
@@ -36,6 +37,10 @@ export async function POST(req: NextRequest) {
     await deleteObject(key).catch(() => undefined);
     return NextResponse.json({ done: true, permalink });
   } catch (err) {
+    // The next check finds out whether the reel was published anyway.
+    if (err instanceof InstagramError && err.isTemporary) {
+      return NextResponse.json({ done: false, problem: err.message });
+    }
     const reason = err instanceof InstagramError ? err.message : "Instagram did not respond. Check your profile before posting again.";
     return NextResponse.json({ error: reason }, { status: 502 });
   }
