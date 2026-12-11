@@ -4,7 +4,7 @@ import { RecordingsBrowser } from "@/components/recordings/RecordingsBrowser";
 export const metadata: Metadata = {
   title: "Recordings",
   description:
-    "Listen to Yasser Al-Dosari's highlights, Taraweeh nights, daily prayers and complete Quran recordings, and open any recitation in the Studio.",
+    "Listen to highlights, Taraweeh nights, daily prayers and complete Quran recordings from reciters and the imams of Makkah and Madinah, and open a recitation in the Studio.",
 };
 
 export default function RecordingsPage() {
@@ -13,11 +13,15 @@ export default function RecordingsPage() {
       <header className="space-y-2">
         <h1 className="font-display text-3xl text-fg">Recordings</h1>
         <p className="max-w-2xl text-sm text-muted">
-          Yasser Al-Dosari&apos;s best moments, Ramadan nights, prayers and complete Quran
-          recordings, year by year. Listen here, or open a recitation in the Studio to make a
+          Highlights, Ramadan nights, prayers and complete Quran recordings from reciters around
+          the world, year by year. Listen here, or open a recitation in the Studio to make a
           video. Audio from{" "}
           <a href="https://yaldosry.com" target="_blank" rel="noreferrer" className="underline hover:text-fg">
             yaldosry.com
+          </a>{" "}
+          and{" "}
+          <a href="https://archive.org" target="_blank" rel="noreferrer" className="underline hover:text-fg">
+            archive.org
           </a>
           .
         </p>

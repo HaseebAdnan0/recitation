@@ -26,7 +26,7 @@ export interface Recording {
   /** Key into RECORDING_RECITERS. */
   reciter: string;
   kind: RecordingKind;
-  /** Arabic title, as the source wrote it. */
+  /** The source's own title, in Arabic or English. */
   title: string;
   surahs: number[];
   /** Surah, first ayah, last ayah named in the title. The audio may run past them. */
@@ -49,6 +49,44 @@ export interface Recording {
 
 export const RECORDING_RECITERS: Record<string, string> = {
   "yasser-al-dosari": "Yasser Al-Dosari",
+  "makkah-imams": "Imams of Makkah",
+  "madinah-imams": "Imams of Madinah",
+  "abdulrahman-al-sudais": "Abdulrahman Al-Sudais",
+  "saud-al-shuraim": "Saud Al-Shuraim",
+  "abdullah-al-juhany": "Abdullah Al-Juhany",
+  "maher-al-muaiqly": "Maher Al-Muaiqly",
+  "bandar-baleelah": "Bandar Baleelah",
+  "khalid-al-ghamdi": "Khalid Al-Ghamdi",
+  "al-waleed-al-shamsan": "Al-Waleed Al-Shamsan",
+  "badr-al-turki": "Badr Al-Turki",
+  "hassan-bukhari": "Hassan Bukhari",
+  "salah-al-budair": "Salah Al-Budair",
+  "abdulmohsin-al-qasim": "Abdulmohsin Al-Qasim",
+  "abdullah-al-buayjan": "Abdullah Al-Buayjan",
+  "ahmad-al-hudhaify": "Ahmad Al-Hudhaify",
+  "ali-al-hudhaify": "Ali Al-Hudhaify",
+  "ahmad-talib-hameed": "Ahmad Talib Hameed",
+  "hussain-al-sheikh": "Hussain Al Ash-Sheikh",
+  "khalid-al-muhanna": "Khalid Al-Muhanna",
+  "muhammad-khalil-al-qari": "Muhammad Khalil Al-Qari",
+  "mahmoud-al-qari": "Mahmoud Khalil Al-Qari",
+  "salah-ba-uthman": "Salah Ba-Uthman",
+  "muhammad-ayyub": "Muhammad Ayyub",
+  "muhammad-barhaji": "Muhammad Barhaji",
+  "abdullah-al-qarafi": "Abdullah Al-Qarafi",
+  "nasser-al-qatami": "Nasser Al-Qatami",
+  "khalid-al-jaleel": "Khalid Al-Jaleel",
+  "muhammad-al-luhaidan": "Muhammad Al-Luhaidan",
+  "asim-al-luhaidan": "Asim Al-Luhaidan",
+  "muhammad-al-hazza": "Muhammad Al-Hazza",
+  "walid-al-saeedan": "Walid Al-Saeedan",
+  "abdulrahman-al-majid": "Abdulrahman Al-Majid",
+  "abdulrahman-al-shahat": "Abdulrahman Al-Shahat",
+  "muhammad-al-muhaisni": "Muhammad Al-Muhaisni",
+  "abdulrashid-sufi": "Abdulrashid Ali Sufi",
+  "ahmad-kasab": "Ahmad Kasab",
+  "muhammad-husni": "Muhammad Husni",
+  "abdullah-ali-jabir": "Ali Jaber",
 };
 
 export const RECORDING_TABS = [
@@ -108,7 +146,7 @@ export interface RecordingListResponse {
   results: Recording[];
   total: number;
   hasMore: boolean;
-  /** Filter choices that exist within the tab. */
+  /** Filter choices that exist within the tab, for the chosen reciter. */
   options: {
     reciters: string[];
     kinds: RecordingKind[];

@@ -45,6 +45,13 @@ describe("queryRecordings", () => {
     expect(ids(all, { reciter: "someone-else" })).toEqual(["b"]);
   });
 
+  it("offers only the chosen reciter's filter choices", () => {
+    const all = [recording({ year: 1447 }), recording({ reciter: "someone-else", year: 1430 })];
+    const { options } = queryRecordings(all, { tab: "highlights", page: 1, reciter: "someone-else" });
+    expect(options.years).toEqual([1430]);
+    expect(options.reciters).toHaveLength(2);
+  });
+
   it("finds a surah among several and by English name", () => {
     const all = [recording({ id: "a", surahs: [95, 113] }), recording({ id: "b", surahs: [3] })];
     expect(ids(all, { surah: 113 })).toEqual(["a"]);

@@ -43,9 +43,9 @@ export function queryRecordings(all: Recording[], query: RecordingQuery): Record
   const inTab = all.filter((r) => kinds.includes(r.kind));
   const words = searchKey(query.search ?? "").split(" ").filter(Boolean);
 
-  const matches = inTab.filter(
+  const byReciter = inTab.filter((r) => !query.reciter || r.reciter === query.reciter);
+  const matches = byReciter.filter(
     (r) =>
-      (!query.reciter || r.reciter === query.reciter) &&
       (!query.kind || r.kind === query.kind) &&
       (!query.surah || r.surahs.includes(query.surah)) &&
       (!query.year || r.year === query.year) &&
@@ -64,10 +64,10 @@ export function queryRecordings(all: Recording[], query: RecordingQuery): Record
     hasMore: start + PAGE_SIZE < matches.length,
     options: {
       reciters: distinct(inTab.map((r) => r.reciter)),
-      kinds: tab.kinds.filter((kind) => inTab.some((r) => r.kind === kind)),
-      surahs: distinct(inTab.flatMap((r) => r.surahs)).sort((a, b) => a - b),
-      years: distinct(inTab.flatMap((r) => (r.year ? [r.year] : []))).sort((a, b) => b - a),
-      sets: distinct(inTab.flatMap((r) => (r.set ? [r.set] : []))),
+      kinds: tab.kinds.filter((kind) => byReciter.some((r) => r.kind === kind)),
+      surahs: distinct(byReciter.flatMap((r) => r.surahs)).sort((a, b) => a - b),
+      years: distinct(byReciter.flatMap((r) => (r.year ? [r.year] : []))).sort((a, b) => b - a),
+      sets: distinct(byReciter.flatMap((r) => (r.set ? [r.set] : []))),
     },
   };
 }

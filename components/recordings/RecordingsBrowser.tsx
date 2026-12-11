@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { Tabs } from "@/components/ui/controls";
 import { Spinner } from "@/components/ui/Modal";
 import { getSurah } from "@/lib/quran/api";
-import { recordingHeading, recordingOccasion } from "@/lib/recordings/labels";
+import { recordingHeading, recordingOccasion, setLabel } from "@/lib/recordings/labels";
 import { prepareForStudio } from "@/lib/recordings/open-in-studio";
 import {
   FEEL_LABELS,
@@ -42,10 +42,12 @@ function filtersFor(tab: RecordingTab, options: RecordingListResponse["options"]
     {
       name: "reciter",
       label: "All reciters",
-      choices: options.reciters.map((id) => ({ value: id, label: RECORDING_RECITERS[id] ?? id })),
+      choices: options.reciters
+        .map((id) => ({ value: id, label: RECORDING_RECITERS[id] ?? id }))
+        .sort((a, b) => a.label.localeCompare(b.label)),
     },
     { name: "kind", label: "All types", choices: options.kinds.map((k) => ({ value: k, label: KIND_LABELS[k] })) },
-    { name: "set", label: "All sets", choices: options.sets.map((s) => ({ value: s, label: s })) },
+    { name: "set", label: "All sets", choices: options.sets.map((s) => ({ value: s, label: setLabel(s) })) },
     {
       name: "surah",
       label: "All surahs",
@@ -145,7 +147,8 @@ export function RecordingsBrowser() {
   function chooseFilter(name: FilterName, value: string) {
     setError(null);
     setFilters((prev) => {
-      const next = { ...prev };
+      // The other filters list one reciter's choices, so they don't carry over.
+      const next = name === "reciter" ? {} : { ...prev };
       if (value) next[name] = value;
       else delete next[name];
       return next;
@@ -200,7 +203,7 @@ export function RecordingsBrowser() {
           type="search"
           value={searchText}
           onChange={(e) => setSearchText(e.target.value)}
-          placeholder="Search surah or Arabic title"
+          placeholder="Search surah or title"
           aria-label="Search recordings"
           className="h-9 min-w-52 flex-1 rounded-xl border border-border bg-surface px-3 text-sm text-fg outline-none transition-colors focus:border-border-strong"
         />

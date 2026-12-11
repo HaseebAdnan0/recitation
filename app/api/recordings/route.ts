@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import archiveOrg from "@/data/recordings/archive-org.json";
 import yasserAlDosari from "@/data/recordings/yasser-al-dosari.json";
 import { queryRecordings } from "@/lib/recordings/query";
 import { RECORDING_TABS, type Recording } from "@/lib/recordings/types";
 
-const CATALOG = [yasserAlDosari].flat() as unknown as Recording[];
+const CATALOG = [yasserAlDosari, archiveOrg].flat() as unknown as Recording[];
 
 /** GET /api/recordings: one page of the recordings library, filtered. */
 export function GET(req: NextRequest) {
