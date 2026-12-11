@@ -58,10 +58,15 @@ export const DEFAULT_CONFIG: StudioConfig = {
 
 const MAX_HISTORY = 40;
 
+/** Changes to the same setting this close together, such as a slider's, are one undo step. */
+const SAME_CHANGE_MS = 800;
+
 /** What undo brings back. */
-interface TimelineSnapshot {
+interface StudioSnapshot {
   segments: TimelineSegment[];
-  backgrounds: BackgroundClip[];
+  config: StudioConfig;
+  /** The settings changed next, and when they last changed. */
+  settings?: { names: string; changedAt: number };
 }
 
 interface StudioState {
@@ -93,9 +98,9 @@ interface StudioState {
   selectedBackgroundId: string | null;
   /** Suggested clips discovered for the loaded recording(s), ready to load or combine inside Studio. */
   clipSuggestions: StoredClipSuggestion[];
-  /** Undo/redo history for timeline edits. */
-  history: TimelineSnapshot[];
-  future: TimelineSnapshot[];
+  /** Undo/redo history for edits to the timeline and settings. */
+  history: StudioSnapshot[];
+  future: StudioSnapshot[];
 
   config: StudioConfig;
 
@@ -215,8 +220,24 @@ function neighbour(segments: TimelineSegment[], index: number, step: -1 | 1): Ti
   return earlier.endMs <= later.startMs ? other : null;
 }
 
-function snapshot({ segments, config }: Pick<StudioState, "segments" | "config">): TimelineSnapshot {
-  return { segments, backgrounds: config.backgrounds };
+function snapshot({ segments, config }: Pick<StudioState, "segments" | "config">): StudioSnapshot {
+  return { segments, config };
+}
+
+function editSettings(state: StudioState, patch: Partial<StudioConfig>): Partial<StudioState> {
+  const isChanged = Object.entries(patch).some(([name, value]) => state.config[name as keyof StudioConfig] !== value);
+  if (!isChanged) return {};
+  const settings = { names: Object.keys(patch).sort().join(), changedAt: Date.now() };
+  const last = state.history.at(-1);
+  const isSameChange =
+    last?.settings?.names === settings.names && settings.changedAt - last.settings.changedAt < SAME_CHANGE_MS;
+  return {
+    history: isSameChange
+      ? [...state.history.slice(0, -1), { ...last, settings }]
+      : pushHistory(state.history, { ...snapshot(state), settings }),
+    future: [],
+    config: { ...state.config, ...patch },
+  };
 }
 
 function editBackgrounds(
@@ -231,7 +252,7 @@ function editBackgrounds(
   };
 }
 
-function pushHistory(history: TimelineSnapshot[], current: TimelineSnapshot): TimelineSnapshot[] {
+function pushHistory(history: StudioSnapshot[], current: StudioSnapshot): StudioSnapshot[] {
   const next = [...history, current];
   return next.length > MAX_HISTORY ? next.slice(next.length - MAX_HISTORY) : next;
 }
@@ -343,42 +364,42 @@ export const useStudio = create<StudioState>((set) => ({
     }),
 
   setTranslationId: (id) =>
-    set((s) => ({ config: { ...s.config, translationId: id } })),
+    set((s) => editSettings(s, { translationId: id })),
 
   setTitle: (title) => set({ title }),
 
   setArchiveRecitation: (archiveRecitation) =>
     set((s) => ({
       config: { ...s.config, archiveRecitation },
+      history: [],
+      future: [],
       // Reset reciter/archive segments so Studio loads the newly chosen recitation source.
       segments: s.customAudio ? s.segments : [],
       sources: s.customAudio ? s.sources : {},
     })),
 
   setFades: (patch) =>
-    set((s) => ({
-      config: {
-        ...s.config,
+    set((s) =>
+      editSettings(s, {
         fades: {
           fadeIn: patch.fadeIn ?? s.config.fades.fadeIn,
           fadeOut: patch.fadeOut ?? s.config.fades.fadeOut,
         },
-      },
-    })),
+      }),
+    ),
 
   updateConfig: (partial) =>
-    set((s) => ({
-      config: {
-        ...s.config,
-        ...partial,
+    set((s) => {
+      if (partial.reciterId === undefined) return editSettings(s, partial);
+      return {
         // Choosing a Quran.com reciter clears any active archive-by-year override.
-        ...(partial.reciterId !== undefined && partial.archiveRecitation === undefined
-          ? { archiveRecitation: null }
-          : {}),
-      },
-      // Switching reciter clears cached reciter-only segments so Studio re-loads timings.
-      ...(partial.reciterId !== undefined && !s.customAudio ? { segments: [], sources: {} } : {}),
-    })),
+        config: { ...s.config, archiveRecitation: null, ...partial },
+        history: [],
+        future: [],
+        // Switching reciter clears cached reciter-only segments so Studio re-loads timings.
+        ...(s.customAudio ? {} : { segments: [], sources: {} }),
+      };
+    }),
 
   setCustomProject: ({
     surahNumber,
@@ -686,7 +707,7 @@ export const useStudio = create<StudioState>((set) => ({
         history: s.history.slice(0, -1),
         future: [snapshot(s), ...s.future].slice(0, MAX_HISTORY),
         segments: previous.segments,
-        config: { ...s.config, backgrounds: previous.backgrounds },
+        config: previous.config,
         selectedSegmentId: previous.segments.some((seg) => seg.id === s.selectedSegmentId)
           ? s.selectedSegmentId
           : (previous.segments[0]?.id ?? null),
@@ -701,7 +722,7 @@ export const useStudio = create<StudioState>((set) => ({
         history: pushHistory(s.history, snapshot(s)),
         future: rest,
         segments: next.segments,
-        config: { ...s.config, backgrounds: next.backgrounds },
+        config: next.config,
         selectedSegmentId: next.segments.some((seg) => seg.id === s.selectedSegmentId)
           ? s.selectedSegmentId
           : (next.segments[0]?.id ?? null),

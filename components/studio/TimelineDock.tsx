@@ -356,7 +356,7 @@ export function TimelineDock({
             onClick={undo}
             disabled={!canUndo}
             title="Undo (Ctrl+Z)"
-            aria-label="Undo timeline change"
+            aria-label="Undo"
             className="rounded-lg border border-border bg-surface px-2 py-1 text-[13px] text-muted transition-colors hover:text-fg disabled:opacity-35"
           >
             Undo
@@ -366,7 +366,7 @@ export function TimelineDock({
             onClick={redo}
             disabled={!canRedo}
             title="Redo (Ctrl+Shift+Z)"
-            aria-label="Redo timeline change"
+            aria-label="Redo"
             className="rounded-lg border border-border bg-surface px-2 py-1 text-[13px] text-muted transition-colors hover:text-fg disabled:opacity-35"
           >
             Redo
