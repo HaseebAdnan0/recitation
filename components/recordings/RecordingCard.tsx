@@ -2,7 +2,7 @@ import { Button } from "@/components/ui/Button";
 import { Spinner } from "@/components/ui/Modal";
 import { recordingHeading, recordingOccasion } from "@/lib/recordings/labels";
 import { studioLimit } from "@/lib/recordings/open-in-studio";
-import { RECORDING_RECITERS, type Recording } from "@/lib/recordings/types";
+import { KIND_LABELS, RECORDING_RECITERS, type Recording } from "@/lib/recordings/types";
 import { cn } from "@/lib/utils";
 
 export function RecordingCard({
@@ -44,6 +44,7 @@ export function RecordingCard({
           </svg>
         </button>
         <div className="min-w-0 flex-1">
+          <div className="text-xs text-gold">{KIND_LABELS[recording.kind]}</div>
           <div className="truncate text-sm font-medium text-fg">{heading}</div>
           <div className="mt-0.5 text-xs text-muted">{details.filter(Boolean).join(", ")}</div>
           {recording.title !== heading && (

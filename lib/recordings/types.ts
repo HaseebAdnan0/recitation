@@ -18,7 +18,6 @@ export type RecordingKind =
   | "visit";
 
 export type RecordingPrayer = "fajr" | "maghrib" | "isha" | "jumuah" | "eclipse" | "rain";
-export type RecordingFeel = "moving" | "humble" | "beautiful";
 
 export interface Recording {
   /** The source's own section and id, e.g. "taraweeh/2797". */
@@ -38,7 +37,6 @@ export interface Recording {
   /** Night of Ramadan. */
   night: number | null;
   prayer: RecordingPrayer | null;
-  feels: RecordingFeel[];
   /** Which complete Quran a `mushaf` recording belongs to. */
   set: string | null;
   audioUrl: string;
@@ -89,23 +87,28 @@ export const RECORDING_RECITERS: Record<string, string> = {
   "abdullah-ali-jabir": "Ali Jaber",
 };
 
-export const RECORDING_TABS = [
-  { value: "highlights", label: "Highlights", kinds: ["highlight"] },
-  { value: "ramadan", label: "Ramadan", kinds: ["full-night", "full-surah", "taraweeh", "dua"] },
-  { value: "prayers", label: "Prayers", kinds: ["prayer"] },
-  { value: "quran", label: "Full Quran", kinds: ["mushaf"] },
-  { value: "more", label: "More", kinds: ["release", "monthly-mix", "sermon", "talk", "visit"] },
-] as const satisfies ReadonlyArray<{ value: string; label: string; kinds: readonly RecordingKind[] }>;
+/** What a listener can ask for, in the order shown. */
+export const RECORDING_TYPES = {
+  clip: { label: "Clips", kinds: ["highlight"] },
+  salah: { label: "Salah", kinds: ["prayer"] },
+  "full-taraweeh": { label: "Full Taraweeh night", kinds: ["full-night"] },
+  taraweeh: { label: "Part of Taraweeh", kinds: ["taraweeh"] },
+  surah: { label: "Full surah", kinds: ["full-surah"] },
+  quran: { label: "Full Quran", kinds: ["mushaf"] },
+  dua: { label: "Dua", kinds: ["dua"] },
+  compilation: { label: "Compilations", kinds: ["release", "monthly-mix"] },
+  talk: { label: "Sermons and talks", kinds: ["sermon", "talk", "visit"] },
+} as const satisfies Record<string, { label: string; kinds: readonly RecordingKind[] }>;
 
-export type RecordingTab = (typeof RECORDING_TABS)[number]["value"];
+export type RecordingType = keyof typeof RECORDING_TYPES;
 
 export const KIND_LABELS: Record<RecordingKind, string> = {
-  highlight: "Highlight",
+  highlight: "Clip",
   "full-night": "Full night",
   "full-surah": "Full surah",
   dua: "Dua",
   taraweeh: "Taraweeh",
-  prayer: "Prayer",
+  prayer: "Salah",
   mushaf: "Full Quran",
   release: "Compilation",
   "monthly-mix": "Monthly mix",
@@ -123,35 +126,26 @@ export const PRAYER_LABELS: Record<RecordingPrayer, string> = {
   rain: "Prayer for rain",
 };
 
-export const FEEL_LABELS: Record<RecordingFeel, string> = {
-  moving: "Moving",
-  humble: "Humble",
-  beautiful: "Beautiful",
-};
+export const RECORDING_FILTERS = ["type", "reciter", "year", "prayer", "surah", "set"] as const;
+export type RecordingFilter = (typeof RECORDING_FILTERS)[number];
+export type RecordingFilters = Partial<Record<RecordingFilter, string>>;
 
 export interface RecordingQuery {
-  tab: RecordingTab;
-  reciter?: string;
-  kind?: string;
-  surah?: number;
-  year?: number;
-  prayer?: string;
-  feel?: string;
-  set?: string;
+  filters: RecordingFilters;
   search?: string;
   page: number;
+}
+
+/** A filter choice and how many recordings it would show. */
+export interface RecordingOption {
+  value: string;
+  count: number;
 }
 
 export interface RecordingListResponse {
   results: Recording[];
   total: number;
   hasMore: boolean;
-  /** Filter choices that exist within the tab, for the chosen reciter. */
-  options: {
-    reciters: string[];
-    kinds: RecordingKind[];
-    surahs: number[];
-    years: number[];
-    sets: string[];
-  };
+  /** Choices for each filter, given what the other filters are set to. */
+  options: Record<RecordingFilter, RecordingOption[]>;
 }

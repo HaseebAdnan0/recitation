@@ -1,4 +1,14 @@
-import { RECORDING_TABS, type Recording, type RecordingListResponse, type RecordingQuery } from "@/lib/recordings/types";
+import {
+  RECORDING_FILTERS,
+  RECORDING_TYPES,
+  type Recording,
+  type RecordingFilter,
+  type RecordingFilters,
+  type RecordingKind,
+  type RecordingListResponse,
+  type RecordingOption,
+  type RecordingQuery,
+} from "@/lib/recordings/types";
 import { getSurah } from "@/lib/quran/api";
 
 export const PAGE_SIZE = 24;
@@ -33,41 +43,62 @@ function byDate(a: Recording, b: Recording): number {
   );
 }
 
-function distinct<T>(values: T[]): T[] {
-  return [...new Set(values)];
+const TYPE_OF_KIND = new Map<RecordingKind, string>(
+  Object.entries(RECORDING_TYPES).flatMap(([type, { kinds }]) =>
+    kinds.map((kind): [RecordingKind, string] => [kind, type]),
+  ),
+);
+
+const FILTER_VALUES: Record<RecordingFilter, (recording: Recording) => unknown[]> = {
+  type: (r) => [TYPE_OF_KIND.get(r.kind)],
+  reciter: (r) => [r.reciter],
+  year: (r) => [r.year],
+  prayer: (r) => [r.prayer],
+  surah: (r) => r.surahs,
+  set: (r) => [r.set],
+};
+
+function valuesOf(recording: Recording, filter: RecordingFilter): string[] {
+  return FILTER_VALUES[filter](recording).filter(Boolean).map(String);
 }
 
-export function queryRecordings(all: Recording[], query: RecordingQuery): RecordingListResponse {
-  const tab = RECORDING_TABS.find((t) => t.value === query.tab) ?? RECORDING_TABS[0];
-  const kinds: readonly string[] = tab.kinds;
-  const inTab = all.filter((r) => kinds.includes(r.kind));
-  const words = searchKey(query.search ?? "").split(" ").filter(Boolean);
+function matchesFilters(recording: Recording, filters: RecordingFilters, except?: RecordingFilter): boolean {
+  return RECORDING_FILTERS.every((filter) => {
+    const wanted = filters[filter];
+    return !wanted || filter === except || valuesOf(recording, filter).includes(wanted);
+  });
+}
 
-  const byReciter = inTab.filter((r) => !query.reciter || r.reciter === query.reciter);
-  const matches = byReciter.filter(
-    (r) =>
-      (!query.kind || r.kind === query.kind) &&
-      (!query.surah || r.surahs.includes(query.surah)) &&
-      (!query.year || r.year === query.year) &&
-      (!query.prayer || r.prayer === query.prayer) &&
-      (!query.feel || r.feels.some((feel) => feel === query.feel)) &&
-      (!query.set || r.set === query.set) &&
-      matchesSearch(r, words),
-  );
+function countOptions(recordings: Recording[], filter: RecordingFilter): RecordingOption[] {
+  const counts = new Map<string, number>();
+  for (const recording of recordings) {
+    for (const value of valuesOf(recording, filter)) counts.set(value, (counts.get(value) ?? 0) + 1);
+  }
+  return [...counts].map(([value, count]) => ({ value, count }));
+}
+
+export function queryRecordings(all: Recording[], { filters, search, page }: RecordingQuery): RecordingListResponse {
+  const words = searchKey(search ?? "").split(" ").filter(Boolean);
+  const searched = words.length > 0 ? all.filter((r) => matchesSearch(r, words)) : all;
+
+  const matches = searched.filter((r) => matchesFilters(r, filters));
   // A complete Quran is already in surah order.
-  if (tab.value !== "quran") matches.sort(byDate);
+  if (filters.type !== "quran") matches.sort(byDate);
 
-  const start = (query.page - 1) * PAGE_SIZE;
+  const start = (page - 1) * PAGE_SIZE;
+  const optionsFor = (filter: RecordingFilter) =>
+    countOptions(searched.filter((r) => matchesFilters(r, filters, filter)), filter);
   return {
     results: matches.slice(start, start + PAGE_SIZE),
     total: matches.length,
     hasMore: start + PAGE_SIZE < matches.length,
     options: {
-      reciters: distinct(inTab.map((r) => r.reciter)),
-      kinds: tab.kinds.filter((kind) => byReciter.some((r) => r.kind === kind)),
-      surahs: distinct(byReciter.flatMap((r) => r.surahs)).sort((a, b) => a - b),
-      years: distinct(byReciter.flatMap((r) => (r.year ? [r.year] : []))).sort((a, b) => b - a),
-      sets: distinct(byReciter.flatMap((r) => (r.set ? [r.set] : []))),
+      type: optionsFor("type"),
+      reciter: optionsFor("reciter"),
+      year: optionsFor("year"),
+      prayer: optionsFor("prayer"),
+      surah: optionsFor("surah"),
+      set: optionsFor("set"),
     },
   };
 }

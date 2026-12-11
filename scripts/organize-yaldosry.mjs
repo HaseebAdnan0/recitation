@@ -163,7 +163,6 @@ function findAyahSpan(title, surah, versesCount) {
 // Order matters: الفجر, العصر and الجمعة are also surah names, and Friday's name
 // appears in the dates of other prayers, so the unambiguous prayers come first.
 const PRAYERS = [["maghrib", /مغرب/], ["isha", /عشا/], ["fajr", /فجر/], ["jumuah", /جمعه/], ["eclipse", /كسوف|خسوف/], ["rain", /استسقا/]];
-const FEELS = [["moving", /موثر|يبكي|بكا|باكي|مبكي|ابكي/], ["humble", /خاشع|خشوع|اخشع/], ["beautiful", /مميز|رايع|روايع|اروع|بديع|ابداع|جميل|اجمل|ماتع/]];
 const MAQAMS = [["bayati", /بيات/], ["hijaz", /حجاز/], ["kurd", /كرد/], ["rast", /رست/], ["nahawand", /نهاوند/], ["saba", /صبا/], ["sikah", /سيكا/], ["iraqi", /عراقي/]];
 const ORDINALS = ["الاولي", "الثانيه", "الثالثه", "الرابعه", "الخامسه", "السادسه", "السابعه", "الثامنه", "التاسعه", "العاشره"];
 const UNITS = ["الحاديه", ...ORDINALS.slice(1, 9)];
@@ -228,7 +227,6 @@ const library = catalog.recordings.map((recording) => {
     ...findDate(recording),
     night: findNight(text),
     prayer: recording.section === "prayers" ? (tagsIn(text, PRAYERS)[0] ?? null) : null,
-    feels: tagsIn(text, FEELS),
     maqams: tagsIn(text, MAQAMS),
     audioUrl: recording.audioUrl,
     videoUrls: recording.embedUrls,
@@ -253,7 +251,6 @@ const siteRecordings = library
     day: entry.hijriDay,
     night: entry.night,
     prayer: entry.prayer,
-    feels: entry.feels,
     set: entry.kind === "mushaf" ? entry.original.path.at(-1) : null,
     audioUrl: entry.audioUrl,
     bytes: sizes[entry.audioUrl]?.bytes ?? null,

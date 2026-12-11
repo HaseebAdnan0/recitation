@@ -76,7 +76,6 @@ function toRecording(itemId, file, fields) {
     day: null,
     night: null,
     prayer: null,
-    feels: [],
     set: null,
     ...fields,
     audioUrl: `https://archive.org/download/${encodeURIComponent(itemId)}/${encodedName}`,
