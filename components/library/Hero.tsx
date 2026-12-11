@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import { LogoMark } from "@/components/layout/Logo";
 import { buttonClass } from "@/components/ui/Button";
-import { LEGAL_LINK_CLASS } from "@/components/legal/LegalPage";
 import { BRAND_NAME } from "@/lib/brand";
 import { GuidedTour, HelpTourButton, type TourStep } from "@/components/tour/GuidedTour";
 
@@ -61,15 +60,6 @@ export function Hero() {
       </div>
       <p className="mt-4 max-w-md text-pretty text-sm text-faint">
         Short clips: upload a long recitation and AyahTV finds complete passages for reels and shorts.
-      </p>
-      <p className="mt-3 text-sm text-faint">
-        <Link href="/privacy-policy" className={LEGAL_LINK_CLASS}>
-          Privacy policy
-        </Link>{" "}
-        and{" "}
-        <Link href="/terms" className={LEGAL_LINK_CLASS}>
-          Terms of service
-        </Link>
       </p>
 
       <GuidedTour
