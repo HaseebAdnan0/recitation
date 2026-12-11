@@ -83,7 +83,7 @@ export function queryRecordings(all: Recording[], { filters, search, page }: Rec
 
   const matches = searched.filter((r) => matchesFilters(r, filters));
   // A complete Quran is already in surah order.
-  if (filters.type !== "quran") matches.sort(byDate);
+  if (filters.type !== "surah") matches.sort(byDate);
 
   const start = (page - 1) * PAGE_SIZE;
   const optionsFor = (filter: RecordingFilter) =>

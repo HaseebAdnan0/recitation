@@ -18,7 +18,7 @@ const TOUR_STEPS: TourStep[] = [
   {
     target: "recordings-filters",
     title: "Find what you want",
-    body: "Choose a type, such as a clip, Salah or Full Quran, then a reciter and year. The numbers show how many recordings each choice has. Search works in Arabic and English.",
+    body: "Choose a type, such as a clip, Salah or full surah, then a reciter and year. The numbers show how many recordings each choice has. Search works in Arabic and English.",
   },
   {
     target: "recordings-list",
