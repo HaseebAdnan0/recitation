@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 
 const NAV = [
   { href: "/", label: "Library" },
+  { href: "/recordings", label: "Recordings" },
   { href: "/studio", label: "Studio" },
   { href: "/clips", label: "Clips" },
   { href: "/community", label: "Community" },
@@ -26,12 +27,12 @@ export function SiteHeader() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-bg/80 backdrop-blur">
-      <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between gap-4 px-5 sm:px-8">
-        <div className="flex items-center gap-5">
+      <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-x-4 px-5 pt-2 sm:h-14 sm:flex-nowrap sm:px-8 sm:pt-0">
+        <div className="contents sm:flex sm:items-center sm:gap-5">
           <Link href="/" className="flex">
             <Logo />
           </Link>
-          <nav className="flex items-center gap-1">
+          <nav className="order-last -mx-2.5 flex w-full items-center overflow-x-auto py-1 sm:order-none sm:mx-0 sm:w-auto sm:gap-1 sm:py-0">
             {nav.map((item) => {
               const active =
                 item.href === "/"
@@ -42,7 +43,7 @@ export function SiteHeader() {
                   key={item.href}
                   href={item.href}
                   className={cn(
-                    "rounded-lg px-2.5 py-1.5 text-sm transition-colors",
+                    "rounded-lg px-2 py-1.5 text-sm sm:px-2.5 transition-colors",
                     active ? "text-fg" : "text-muted hover:text-fg",
                   )}
                 >
