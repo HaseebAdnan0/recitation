@@ -125,8 +125,7 @@ async function graphGet<T>(url: string, params: Record<string, string>, step: st
 async function graphPost<T>(account: InstagramAccount, path: string, body: Record<string, string>): Promise<T> {
   const res = await fetch(`${GRAPH}${path}`, {
     method: "POST",
-    headers: { Authorization: `Bearer ${account.token}` },
-    body: new URLSearchParams(body),
+    body: new URLSearchParams({ ...body, access_token: account.token }),
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
   return readJson<T>(res, path.slice(path.lastIndexOf("/") + 1));
