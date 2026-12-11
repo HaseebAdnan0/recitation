@@ -8,6 +8,7 @@ import type {
   Ayah,
   AyahWord,
   Reciter,
+  ScriptText,
   SurahMeta,
   TranslationResource,
   VerseTiming,
@@ -115,6 +116,9 @@ interface RawWord {
   char_type_name: string;
   text_uthmani?: string;
   text_indopak?: string;
+  text_qpc_hafs?: string;
+  code_v2?: string;
+  v2_page?: number;
   text?: string;
   translation?: { text: string };
   transliteration?: { text: string };
@@ -131,17 +135,32 @@ interface VersesResponse {
   pagination: { next_page: number | null; total_pages: number };
 }
 
+const WORD = "word";
+const AYAH_END = "end";
+
+function scriptText(w: RawWord): ScriptText | undefined {
+  if (!w.text_qpc_hafs || !w.text_indopak || !w.code_v2 || !w.v2_page) return undefined;
+  return { uthmani: w.text_qpc_hafs, indopak: w.text_indopak, mushaf: w.code_v2, mushafPage: w.v2_page };
+}
+
 function mapWords(raw?: RawWord[]): AyahWord[] | undefined {
   if (!raw) return undefined;
   return raw
-    .filter((w) => w.char_type_name === "word")
+    .filter((w) => w.char_type_name === WORD)
     .map((w) => ({
       position: w.position,
       textUthmani: w.text_uthmani ?? w.text ?? "",
+      script: scriptText(w),
       translation: w.translation?.text,
       transliteration: w.transliteration?.text,
       stopMark: readStopMark(w.text_uthmani, w.text_indopak),
     }));
+}
+
+function mapEnd(raw?: RawWord[]): ScriptText | undefined {
+  const end = raw?.find((w) => w.char_type_name === AYAH_END);
+  const text = end && scriptText(end);
+  return text && { ...text, isAyahEnd: true };
 }
 
 /**
@@ -164,8 +183,8 @@ export async function getChapterVerses(
     if (translationId) params.set("translations", String(translationId));
     if (words) {
       params.set("words", "true");
-      // Indo-Pak text carries the لا sign on ayah ends that Uthmani leaves out.
-      params.set("word_fields", "text_uthmani,text_indopak");
+      // Indo-Pak text also carries the لا sign on ayah ends that Uthmani leaves out.
+      params.set("word_fields", "text_uthmani,text_indopak,text_qpc_hafs,code_v2,v2_page");
     }
     const data: VersesResponse = await fetchJson<VersesResponse>(
       `/verses/by_chapter/${chapter}?${params.toString()}`,
@@ -176,6 +195,7 @@ export async function getChapterVerses(
         verseKey: v.verse_key,
         arabic: v.text_uthmani ?? "",
         words: words ? mapWords(v.words) : undefined,
+        end: words ? mapEnd(v.words) : undefined,
         translation: v.translations?.[0]?.text
           ? cleanTranslation(v.translations[0].text)
           : undefined,

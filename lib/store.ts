@@ -34,6 +34,7 @@ export const DEFAULT_CONFIG: StudioConfig = {
   aspectRatio: "16:9",
   resolution: "1080p",
   arabicSize: 72,
+  arabicScript: "uthmani",
   lineSpacing: 2.1,
   textSplit: "phrase",
   showArabic: true,

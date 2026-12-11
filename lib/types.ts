@@ -30,10 +30,26 @@ export interface SurahMeta {
  */
 export type WaqfMark = "lazim" | "mutlaq" | "qili" | "jaiz" | "sila" | "muanaqa" | "la";
 
+/** How the Arabic is written: Madinah mushaf Uthmani, South Asian Indo-Pak, or the printed mushaf's own glyphs. */
+export type ArabicScript = "uthmani" | "indopak" | "mushaf";
+
+/** One word, or an ayah's end sign, as each script writes it. */
+export interface ScriptText {
+  uthmani: string;
+  indopak: string;
+  /** Its glyph in the font of its mushaf page. */
+  mushaf: string;
+  mushafPage: number;
+  /** An ayah's end sign rather than a word. */
+  isAyahEnd?: boolean;
+}
+
 /** A single word inside an ayah. */
 export interface AyahWord {
   position: number;
+  /** Plain Uthmani text, used to match recitations to the words. */
   textUthmani: string;
+  script?: ScriptText;
   transliteration?: string;
   translation?: string;
   /** Pause sign printed after this word, if any. */
@@ -67,6 +83,8 @@ export interface Ayah {
   /** Uthmani Arabic text. */
   arabic: string;
   words?: AyahWord[];
+  /** The ayah's end sign, with its number. */
+  end?: ScriptText;
   /** Plain-text translation for the active translation resource. */
   translation?: string;
 }
@@ -227,6 +245,7 @@ export interface StudioConfig {
   resolution: ExportResolution;
   /** Arabic font size in px, expressed at the 1080-wide reference canvas. */
   arabicSize: number;
+  arabicScript: ArabicScript;
   /** Arabic line height, as a multiple of `arabicSize`. */
   lineSpacing: number;
   /** How much text is on screen at once: a whole ayah, or what is said between two pauses. */
