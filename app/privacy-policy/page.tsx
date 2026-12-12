@@ -167,7 +167,7 @@ export default function PrivacyPage() {
           </li>
           <li>
             <span className="text-fg">Saved projects and likes:</span> the Studio projects saved to your account, meaning
-            your ayah times and style choices, and the recordings and reciters you like. Audio and video files you add to
+            your ayah times, style choices and any logo of your own, and the recordings and reciters you like. Audio and video files you add to
             a project stay in your browser. We also count the minutes of audio you have ayahs found in each month.
           </li>
           <li>
