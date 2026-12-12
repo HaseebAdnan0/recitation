@@ -272,7 +272,7 @@ export function TimelineDock({
     const position = sourcePositionAtSceneMs(timeline, sceneMs);
     const entry = timeline.compiledEntries[activeEntryAtSceneMs(timeline, sceneMs)];
     const segment = segments.find((s) => s.id === entry?.segmentId);
-    if (!position || !segment) return null;
+    if (!position || !segment || position.sourceId !== segment.sourceId) return null;
     const atMs = Math.round(position.sourceMs);
     const hasRoom = atMs - segment.startMs >= MIN_SPLIT_MS && segment.endMs - atMs >= MIN_SPLIT_MS;
     return hasRoom ? { segment, atMs } : null;

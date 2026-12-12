@@ -5,6 +5,7 @@ import { createBatchQueue, type BatchQueue } from "@/lib/batch/queue";
 import { createSharedAudio } from "@/lib/batch/shared-audio";
 import { translationsOf } from "@/lib/batch/translations";
 import { createVideoFiles, downloadVideo, type VideoFile } from "@/lib/batch/video-files";
+import { spokenUrls } from "@/lib/spoken/clips";
 import { restyledExport, type VideoContent } from "@/lib/render/assemble-video";
 import { exportVideo, type ExportInput } from "@/lib/render/exporter";
 
@@ -32,7 +33,7 @@ export function makeBatch(jobs: BatchJob[], style: ExportInput, content: VideoCo
         translationsOf(job),
       ]);
       const input = restyledExport(
-        { ...style, audioUrls, audioUrl: Object.values(audioUrls)[0] ?? style.audioUrl },
+        { ...style, audioUrls: { ...audioUrls, ...spokenUrls(content.spoken) }, audioUrl: Object.values(audioUrls)[0] ?? style.audioUrl },
         { ...content, segments: job.segments, translations: translations ?? content.translations },
         job,
       );

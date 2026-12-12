@@ -35,6 +35,8 @@ export interface Screen {
   wordTimes?: WordTime[];
   /** Shows the same words as the screen before. */
   continues?: boolean;
+  /** Shown while a voice reads the translation, not during the recitation. */
+  isSpoken?: boolean;
   translation?: string;
   /** Optional segment metadata carried through for multi-clip timelines. */
   surah?: number;

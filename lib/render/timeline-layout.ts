@@ -34,12 +34,13 @@ export interface TimelineLayout {
 type UnplacedCut = Omit<TimelineCut, "laneStartMs" | "laneEndMs">;
 
 function findCuts(
-  { slices, compiledEntries }: CompiledTimeline,
+  { slices, compiledEntries, durationMs }: CompiledTimeline,
   segments: TimelineSegment[],
   sources: Record<string, StudioSource>,
 ): UnplacedCut[] {
-  const first = slices[0];
-  const last = slices.at(-1);
+  const recited = [...slices.keys()].filter((i) => !slices[i].isSpoken);
+  const first = slices[recited[0]];
+  const last = slices[recited.at(-1) ?? 0];
   if (!first || !last) return [];
   // A reciter's file is a whole surah, so what's unused there was never a cut.
   const isRecording = (sourceId: string) => sources[sourceId]?.kind === "custom";
@@ -49,12 +50,12 @@ function findCuts(
 
   const cuts: UnplacedCut[] = [];
   if (isRecording(first.sourceId)) {
-    cuts.push({ sourceId: first.sourceId, startMs: 0, endMs: first.sourceStartMs, beforeId: null, afterId: firstIdIn(0), sceneMs: 0 });
+    cuts.push({ sourceId: first.sourceId, startMs: 0, endMs: first.sourceStartMs, beforeId: null, afterId: firstIdIn(recited[0]), sceneMs: 0 });
   }
-  for (let i = 1; i < slices.length; i++) {
-    const before = slices[i - 1];
-    const after = slices[i];
-    const [beforeId, afterId] = [lastIdIn(i - 1), firstIdIn(i)];
+  for (let i = 1; i < recited.length; i++) {
+    const before = slices[recited[i - 1]];
+    const after = slices[recited[i]];
+    const [beforeId, afterId] = [lastIdIn(recited[i - 1]), firstIdIn(recited[i])];
     const sameClip = beforeId !== null && afterId !== null && clipOf.get(beforeId) === clipOf.get(afterId);
     if (!isRecording(after.sourceId) || before.sourceId !== after.sourceId || !sameClip) continue;
     cuts.push({
@@ -71,9 +72,9 @@ function findCuts(
       sourceId: last.sourceId,
       startMs: last.sourceEndMs,
       endMs: sources[last.sourceId].durationMs ?? 0,
-      beforeId: lastIdIn(slices.length - 1),
+      beforeId: lastIdIn(recited[recited.length - 1]),
       afterId: null,
-      sceneMs: last.sceneEndMs,
+      sceneMs: durationMs,
     });
   }
   // After reordering, the audio between two neighbours can be playing elsewhere.

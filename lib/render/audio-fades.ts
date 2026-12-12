@@ -17,6 +17,8 @@ import type { Timeline, WordTime } from "@/lib/render/timing";
 const CONTINUOUS_GAP_MAX_MS = 2500;
 /** Short anti-click micro-fade applied at hard cut seams between disjoint slices. */
 const CUT_RAMP_MS = 12;
+/** Quiet before and after a translation is read. */
+const SPOKEN_PAUSE_MS = 400;
 
 export const NO_FADES: AudioFadeConfig = {
   fadeIn: { durationMs: 0, overlapMs: 0 },
@@ -33,6 +35,8 @@ export interface TimelineScreenInput {
   segmentId: string;
   clipId?: string;
   continues?: boolean;
+  /** A translation read aloud, not the recitation. */
+  isSpoken?: boolean;
   /** In the source's time. */
   wordTimes?: WordTime[];
 }
@@ -52,6 +56,8 @@ export interface AudioSlice {
   sceneStartMs: number;
   /** Output scene end time (ms). */
   sceneEndMs: number;
+  /** A translation read aloud, not the recitation. */
+  isSpoken?: boolean;
 }
 
 export interface CompiledEntry {
@@ -148,6 +154,7 @@ export function compileTimeline(
     padBeforeMs: number;
     padAfterMs: number;
     screenIndices: number[];
+    isSpoken?: boolean;
   }
   const rawSlices: RawSlice[] = [];
   for (let i = 0; i < screens.length; i++) {
@@ -155,6 +162,12 @@ export function compileTimeline(
     const startMs = Math.max(0, Math.round(s.startMs));
     const endMs = Math.max(startMs + 1, Math.round(s.endMs));
     const last = rawSlices[rawSlices.length - 1];
+    const previousRecited = last?.isSpoken ? screens.findLastIndex((screen, j) => j < i && !screen.isSpoken) : -1;
+    if (previousRecited >= 0 && !s.isSpoken && canJoinContinuously(screens[previousRecited], s)) {
+      // The natural pause between the two ayahs stays, so the end of the recitation is never clipped.
+      const recited = rawSlices[rawSlices.length - 2];
+      recited.sourceEndMs = Math.max(recited.sourceEndMs, startMs);
+    }
     if (last && canJoinContinuously(screens[i - 1], s)) {
       last.sourceEndMs = Math.max(last.sourceEndMs, endMs);
       last.screenIndices.push(i);
@@ -163,9 +176,10 @@ export function compileTimeline(
         sourceId: s.sourceId,
         sourceStartMs: startMs,
         sourceEndMs: endMs,
-        padBeforeMs: 0,
-        padAfterMs: 0,
+        padBeforeMs: s.isSpoken ? SPOKEN_PAUSE_MS : 0,
+        padAfterMs: s.isSpoken ? SPOKEN_PAUSE_MS : 0,
         screenIndices: [i],
+        ...(s.isSpoken ? { isSpoken: true } : {}),
       });
     }
   }
@@ -186,10 +200,10 @@ export function compileTimeline(
   const lastSlice = rawSlices[rawSlices.length - 1];
   if (fadeOut.outsideMs > 0) {
     const desiredEnd = lastSlice.sourceEndMs + fadeOut.outsideMs;
-    const srcDur = sourceDurations?.get(lastSlice.sourceId);
+    const srcDur = lastSlice.isSpoken ? lastSlice.sourceEndMs : sourceDurations?.get(lastSlice.sourceId);
     if (srcDur !== undefined && srcDur > 0 && desiredEnd > srcDur) {
       lastSlice.sourceEndMs = Math.max(lastSlice.sourceEndMs, Math.round(srcDur));
-      lastSlice.padAfterMs = Math.max(0, desiredEnd - lastSlice.sourceEndMs);
+      lastSlice.padAfterMs += Math.max(0, desiredEnd - lastSlice.sourceEndMs);
     } else {
       lastSlice.sourceEndMs = desiredEnd;
     }
@@ -212,6 +226,7 @@ export function compileTimeline(
       padAfterMs: raw.padAfterMs,
       sceneStartMs: sliceSceneStart,
       sceneEndMs: sliceSceneEnd,
+      ...(raw.isSpoken ? { isSpoken: true } : {}),
     });
 
     const audioOriginInScene = sliceSceneStart + raw.padBeforeMs - raw.sourceStartMs;
@@ -319,7 +334,7 @@ export function sourcePositionAtSceneMs(
     };
   }
   const intoAudioMs = localMs - slice.padBeforeMs;
-  if (intoAudioMs > audioSpanMs) {
+  if (intoAudioMs > audioSpanMs || (intoAudioMs === audioSpanMs && slice.padAfterMs > 0)) {
     return {
       sliceIndex,
       sourceId: slice.sourceId,
@@ -333,6 +348,16 @@ export function sourcePositionAtSceneMs(
     sourceMs: slice.sourceStartMs + intoAudioMs,
     inSilence: false,
   };
+}
+
+/** Where the recitation is at `sceneMs`. It waits where it stopped while a translation is read. */
+export function recitationPositionAtSceneMs(timeline: CompiledTimeline, sceneMs: number): SceneAudioPosition | null {
+  const position = sourcePositionAtSceneMs(timeline, sceneMs);
+  if (!position || !timeline.slices[position.sliceIndex].isSpoken) return position;
+  const sliceIndex = timeline.slices.findLastIndex((slice, i) => i < position.sliceIndex && !slice.isSpoken);
+  if (sliceIndex < 0) return position;
+  const { sourceId, sourceEndMs } = timeline.slices[sliceIndex];
+  return { sliceIndex, sourceId, sourceMs: sourceEndMs, inSilence: true };
 }
 
 /**
