@@ -94,3 +94,40 @@ export async function createPlanItems(userId: number, items: NewPlanItem[]): Pro
   }
   return created;
 }
+
+/** The user's plan item, or null when they own no such item. */
+export async function readPlanItemOf(userId: number, id: string): Promise<PlanItem | null> {
+  await ensurePlanItems();
+  const [row] = await dbQuery<PlanItemRow>("SELECT * FROM plan_items WHERE id = ? AND user_id = ?", [id, userId]);
+  return row ? toPlanItem(row) : null;
+}
+
+export async function updatePlanItem(userId: number, item: PlanItem): Promise<void> {
+  const { id, title, passage, reciter, platforms, postAt, status, projectId } = item;
+  await ensurePlanItems();
+  await dbExecute(
+    `UPDATE plan_items SET title = ?, surah = ?, from_ayah = ?, to_ayah = ?, reciter = ?, platforms = ?,
+            post_at = ?, status = ?, project_id = ?
+      WHERE id = ? AND user_id = ?`,
+    [
+      title,
+      passage?.surah ?? null,
+      passage?.fromAyah ?? null,
+      passage?.toAyah ?? null,
+      reciter,
+      platforms.join(","),
+      new Date(postAt),
+      status,
+      projectId,
+      id,
+      userId,
+    ],
+  );
+}
+
+/** False when the user owns no such item. */
+export async function deletePlanItem(userId: number, id: string): Promise<boolean> {
+  await ensurePlanItems();
+  const { affectedRows } = await dbExecute("DELETE FROM plan_items WHERE id = ? AND user_id = ?", [id, userId]);
+  return affectedRows > 0;
+}

@@ -259,3 +259,31 @@ CREATE TABLE IF NOT EXISTS plan_items (
   KEY idx_plan_item_autopilot (autopilot_id),
   CONSTRAINT fk_plan_item_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- A video that went out, with the numbers Instagram gave for it. The app also
+-- creates this table.
+CREATE TABLE IF NOT EXISTS posted_videos (
+  id             CHAR(36)        CHARACTER SET ascii NOT NULL,
+  user_id        BIGINT UNSIGNED NOT NULL,
+  platform       ENUM('youtube','instagram','tiktok','facebook') NOT NULL,
+  url            VARCHAR(500)    NOT NULL,
+  external_id    VARCHAR(100)    CHARACTER SET ascii NULL,
+  title          VARCHAR(160)    NOT NULL,
+  surah          SMALLINT UNSIGNED NULL,
+  from_ayah      SMALLINT UNSIGNED NULL,
+  to_ayah        SMALLINT UNSIGNED NULL,
+  reciter        VARCHAR(120)    NULL,
+  duration_ms    INT UNSIGNED    NULL,
+  plan_item_id   CHAR(36)        CHARACTER SET ascii NULL,
+  posted_at      DATETIME        NOT NULL,
+  views          BIGINT UNSIGNED NULL,
+  likes          BIGINT UNSIGNED NULL,
+  stats_at       DATETIME        NULL,
+  stats_tried_at DATETIME        NULL,
+  created_at     TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_posted_user (user_id, posted_at),
+  KEY idx_posted_plan_item (plan_item_id),
+  CONSTRAINT fk_posted_user      FOREIGN KEY (user_id)      REFERENCES users(id)      ON DELETE CASCADE,
+  CONSTRAINT fk_posted_plan_item FOREIGN KEY (plan_item_id) REFERENCES plan_items(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
