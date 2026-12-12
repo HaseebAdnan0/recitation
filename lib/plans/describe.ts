@@ -10,6 +10,7 @@ const FEATURE_LABELS: Record<PlanFeature, string> = {
   reviewLinks: "Links for others to review a video",
   autopilot: "Autopilot: a month of videos planned for you",
   masjidMode: "Masjid mode: clips from your salah recordings",
+  lectureCaptions: "Captions for lectures and khutbahs",
 };
 
 /** The comparison shows seats and autopilots as numbers instead. */

@@ -18,6 +18,12 @@ describe("plans", () => {
     expect(planAllows("agency", "masjidMode")).toBe(true);
   });
 
+  it("keeps lecture captions for Team and up", () => {
+    expect(planAllows("pro", "lectureCaptions")).toBe(false);
+    expect(planAllows("team", "lectureCaptions")).toBe(true);
+    expect(planAllows("agency", "lectureCaptions")).toBe(true);
+  });
+
   it("names the cheapest plan with a feature", () => {
     expect(planWith("exports4k").id).toBe("pro");
     expect(planWith("teamSeats").id).toBe("team");
