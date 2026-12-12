@@ -18,6 +18,12 @@ describe("sliceTranslation", () => {
     expect(sliceTranslation(text, words, 1, 6)).toBe(text);
   });
 
+  it("splits a translation written without spaces", () => {
+    const chinese = "一切赞颂全归真主，众世界的主至仁至慈";
+    const parts = [sliceTranslation(chinese, words, 1, 3), sliceTranslation(chinese, words, 4, 6)];
+    expect(parts).toEqual(["一切赞颂全归真主，", "众世界的主至仁至慈"]);
+  });
+
   it("splits by length when no meanings match", () => {
     const parts = [sliceTranslation("uno dos tres, cuatro cinco seis", words, 1, 3), sliceTranslation("uno dos tres, cuatro cinco seis", words, 4, 6)];
     expect(parts).toEqual(["uno dos tres,", "cuatro cinco seis"]);

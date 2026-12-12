@@ -6,6 +6,7 @@
 // Pure + unit-testable.
 // ─────────────────────────────────────────────────────────────────────────
 
+import { textPieces } from "@/lib/render/translation-text";
 import type { AyahWord } from "@/lib/types";
 
 /** Words compare by their first letters, so "believed" matches "believers". */
@@ -35,10 +36,10 @@ interface Anchor {
 }
 
 function wordsIn(text: string): TextWord[] {
-  return [...text.matchAll(/\S+/g)].map((match) => ({
-    stem: match[0].toLowerCase().replace(/[^\p{L}]/gu, "").slice(0, STEM_LENGTH),
-    start: match.index,
-    end: match.index + match[0].length,
+  return textPieces(text).map(({ start, end }) => ({
+    stem: text.slice(start, end).toLowerCase().replace(/[^\p{L}]/gu, "").slice(0, STEM_LENGTH),
+    start,
+    end,
   }));
 }
 
@@ -83,7 +84,7 @@ function cutPoints(text: string, words: AyahWord[]): number[] {
   const anchors = [{ index: 0, at: 0 }, ...findAnchors(textWords, words), { index: words.length, at: text.length }];
   const breaks = textWords.slice(1).map(({ start }, i) => {
     const previous = text.slice(textWords[i].start, textWords[i].end);
-    const isPunctuated = /[.,;:!?—–]["'”’\])]*$/.test(previous);
+    const isPunctuated = /[.,;:!?—–،؛؟۔।。，、；：！？]["'”’\])]*$/.test(previous);
     const cost = isPunctuated ? -PUNCTUATION_PULL : DANGLING.has(previous.toLowerCase()) ? DANGLING_PUSH : 0;
     return { at: start, cost: isInsideBrackets(text, start) ? cost + BRACKET_PUSH : cost };
   });

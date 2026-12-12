@@ -3,6 +3,8 @@ import { AYAHTV_BRANDING, endScreenText, type BrandCorner, type Branding } from 
 import { loadArabicFamilies, scriptFamily } from "@/lib/render/arabic-fonts";
 import { readyLogo } from "@/lib/render/brand-logo";
 import type { TextState } from "@/lib/render/text-state";
+import { loadTranslationFonts } from "@/lib/render/translation-fonts";
+import { textDirection, translationFamily, wrapText } from "@/lib/render/translation-text";
 import type { StudioConfig, TranslationFont } from "@/lib/types";
 
 /** Canvas-usable font families (loaded via the Google Fonts <link>). */
@@ -83,10 +85,12 @@ export async function ensureFontsReady(contents: readonly (TextContent | undefin
     content?.arabicFamily ?? DEFAULT_ARABIC_FAMILY,
     ...(content?.arabicFamilies ?? []),
   ]);
+  const translationLetters = [...new Set(contents.flatMap((content) => [...(content?.translation ?? "")]))].join("");
   try {
     await Promise.all([
       loadArabicFamilies([DEFAULT_ARABIC_FAMILY, ...arabicFamilies]),
-      document.fonts.load('400 32px "Cinzel"'),
+      loadTranslationFonts(translationLetters),
+      document.fonts.load('400 32px "Cinzel"', translationLetters || undefined),
       document.fonts.load('400 32px Arial'),
     ]);
     await document.fonts.ready;
@@ -151,17 +155,6 @@ function wrapPlaced(words: PlacedWord[], space: number, maxWidth: number): Place
       lines.push([word]);
       lineWidth = word.width;
     }
-  }
-  return lines;
-}
-
-/** Greedy wrap of words into lines that fit `maxWidth`. */
-function wrapWords(ctx: Canvas2DContext, words: string[], maxWidth: number): string[][] {
-  const lines: string[][] = [];
-  for (const word of words) {
-    const line = lines.at(-1);
-    if (line && ctx.measureText([...line, word].join(" ")).width <= maxWidth) line.push(word);
-    else lines.push([word]);
   }
   return lines;
 }
@@ -321,12 +314,10 @@ function drawBrand(ctx: Canvas2DContext, cw: number, ch: number, scale: number, 
   ctx.globalAlpha = 1;
 }
 
-const RTL_LETTERS = /[\u0590-\u08ff]/;
-
 /** A centered line of the end screen, smaller when it would not fit. */
 function drawEndLine(ctx: Canvas2DContext, text: string, y: number, weight: number, px: number, maxWidth: number) {
   const fontAt = (size: number) => `${weight} ${size}px ${TRANSLATION_FAMILY.sans}`;
-  setDirection(ctx, RTL_LETTERS.test(text) ? "rtl" : "ltr");
+  setDirection(ctx, textDirection(text));
   ctx.font = fontAt(px);
   const { width } = ctx.measureText(text);
   if (width > maxWidth) ctx.font = fontAt((px * maxWidth) / width);
@@ -430,7 +421,6 @@ export function drawTextLayer(ctx: Canvas2DContext, cw: number, ch: number, { co
   const translationPx = config.translationSize * scale;
   const translationLH = translationPx * 1.5;
   const gap = config.showArabic ? arabicPx * 0.7 : 0;
-  const translationFont = `400 ${translationPx}px ${TRANSLATION_FAMILY[config.translationFont]}`;
 
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
@@ -440,10 +430,12 @@ export function drawTextLayer(ctx: Canvas2DContext, cw: number, ch: number, { co
   const space = ctx.measureText(" ").width;
   const arabicLines = config.showArabic ? wrapPlaced(placeWords(ctx, content, arabicPx), space, maxWidth) : [];
 
-  const translation = config.showTranslation ? content?.translation : undefined;
+  const translation = (config.showTranslation && content?.translation) || "";
+  const translationFont = `400 ${translationPx}px ${translationFamily(translation, TRANSLATION_FAMILY[config.translationFont])}`;
+  const translationDirection = textDirection(translation);
   ctx.font = translationFont;
-  setDirection(ctx, "ltr");
-  const translationLines = wrapWords(ctx, wordsOf(translation ?? ""), maxWidth);
+  setDirection(ctx, translationDirection);
+  const translationLines = wrapText(translation, maxWidth, (line) => ctx.measureText(line).width);
 
   const arabicBlock = arabicLines.length * arabicLH;
   const translationBlock = translationLines.length * translationLH;
@@ -466,11 +458,11 @@ export function drawTextLayer(ctx: Canvas2DContext, cw: number, ch: number, { co
 
   ctx.font = translationFont;
   ctx.fillStyle = config.textColor;
-  setDirection(ctx, "ltr");
+  setDirection(ctx, translationDirection);
   y += gap;
   for (const line of translationLines) {
-    if (config.shadowSpread > 0) ctx.strokeText(line.join(" "), cw / 2, y + translationPx);
-    ctx.fillText(line.join(" "), cw / 2, y + translationPx);
+    if (config.shadowSpread > 0) ctx.strokeText(line, cw / 2, y + translationPx);
+    ctx.fillText(line, cw / 2, y + translationPx);
     y += translationLH;
   }
 
