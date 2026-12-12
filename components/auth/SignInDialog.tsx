@@ -4,10 +4,9 @@ import { useState } from "react";
 import { Modal, Spinner } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { Eyebrow } from "@/components/ui/controls";
+import { isValidEmail } from "@/lib/auth/email";
 
 type Status = "idle" | "sending" | "sent" | "error";
-
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
  * Passwordless sign-in. Collects an email, asks the server to mail a one-time
@@ -41,7 +40,7 @@ export function SignInDialog({
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     const value = email.trim().toLowerCase();
-    if (!EMAIL_RE.test(value)) {
+    if (!isValidEmail(value)) {
       setError("Enter a valid email address.");
       return;
     }
