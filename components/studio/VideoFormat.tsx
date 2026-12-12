@@ -95,7 +95,7 @@ export function VideoFormat({
           onChange={(resolution) => onChange({ resolution })}
         />
       </div>
-      {config.platform?.startsWith("instagram") && <InstagramAccount look="row" />}
+      {config.platform?.startsWith("instagram") && <InstagramAccount />}
       <ResolutionNote config={config} />
       {note && <p className="text-xs text-gold">{note}</p>}
     </div>

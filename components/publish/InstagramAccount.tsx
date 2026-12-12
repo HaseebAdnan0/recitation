@@ -7,10 +7,9 @@ import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { useInstagramConnection } from "@/hooks/useInstagramConnection";
 import { usePublishing } from "@/hooks/usePublishing";
-import { cn } from "@/lib/utils";
 
 /** A button that shows whether Instagram is connected, and opens a dialog to change that. */
-export function InstagramAccount({ look }: { look: "icon" | "row" }) {
+export function InstagramAccount() {
   const { instagram } = usePublishing();
   const { error, connect, disconnect } = useInstagramConnection();
   const [open, setOpen] = useState(false);
@@ -26,18 +25,10 @@ export function InstagramAccount({ look }: { look: "icon" | "row" }) {
         onClick={() => setOpen(true)}
         title={label}
         aria-label={username ? `Instagram, connected as ${username}` : label}
-        className={cn(
-          "relative flex items-center rounded-lg transition-colors outline-none focus-visible:ring-2 focus-visible:ring-emerald/60",
-          look === "icon"
-            ? "h-9 w-9 justify-center text-muted hover:text-fg"
-            : "max-w-full gap-1.5 py-1 text-xs text-emerald hover:underline",
-        )}
+        className="flex max-w-full items-center gap-1.5 rounded-lg py-1 text-xs text-emerald outline-none transition-colors hover:underline focus-visible:ring-2 focus-visible:ring-emerald/60"
       >
-        <InstagramIcon size={look === "icon" ? 18 : 14} />
-        {look === "row" && <span className="truncate">{label}</span>}
-        {look === "icon" && username && (
-          <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-emerald" aria-hidden />
-        )}
+        <InstagramIcon size={14} />
+        <span className="truncate">{label}</span>
       </button>
 
       <Modal open={open} onClose={() => setOpen(false)} title="Instagram">

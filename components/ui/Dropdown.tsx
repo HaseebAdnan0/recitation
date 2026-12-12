@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import Link from "next/link";
+import { useDismiss } from "@/hooks/useDismiss";
 import { cn } from "@/lib/utils";
 
 export interface DropdownOption<T extends string> {
@@ -47,21 +48,8 @@ export function Dropdown<T extends string>({
   const wanted = search.trim().toLowerCase();
   const found = options.filter((option) => option.label.toLowerCase().includes(wanted));
 
-  useEffect(() => {
-    if (!open) return;
-    const onPress = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("pointerdown", onPress);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onPress);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
+  const close = useCallback(() => setOpen(false), []);
+  useDismiss(ref, open, close);
 
   return (
     <div ref={ref} className={cn("relative", className)}>

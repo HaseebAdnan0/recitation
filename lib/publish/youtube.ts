@@ -79,6 +79,22 @@ declare global {
 let scriptLoad: Promise<void> | null = null;
 // Held in memory only, so a reload signs out.
 let token: { value: string; expiresAt: number; scopes: string[] } | null = null;
+const accountListeners = new Set<() => void>();
+
+function setToken(next: typeof token): void {
+  token = next;
+  accountListeners.forEach((notify) => notify());
+}
+
+/** Hear about sign-ins and sign-outs. Returns a function that stops listening. */
+export function onGoogleAccountChange(listener: () => void): () => void {
+  accountListeners.add(listener);
+  return () => accountListeners.delete(listener);
+}
+
+export function isSignedInToGoogle(): boolean {
+  return token !== null && token.expiresAt > Date.now();
+}
 
 /** Load Google sign-in ahead of the click: a popup opened after a wait gets blocked. */
 export function loadGoogleSignIn(): Promise<void> {
@@ -100,7 +116,7 @@ export function loadGoogleSignIn(): Promise<void> {
 
 /** Forget the current sign-in so the next upload asks for an account. */
 export function forgetGoogleAccount(): void {
-  token = null;
+  setToken(null);
 }
 
 /** Call straight from a click. Pass `manage` to also allow playlists and subtitles. */
@@ -124,7 +140,7 @@ export function signInToGoogle(clientId: string, manage = false): Promise<string
           return reject(new Error("Allow every YouTube permission Google asks for, then try again."));
         }
         const lifetimeMs = Number(response.expires_in ?? 0) * 1000;
-        token = { value: response.access_token, expiresAt: Date.now() + lifetimeMs - TOKEN_MARGIN_MS, scopes: granted };
+        setToken({ value: response.access_token, expiresAt: Date.now() + lifetimeMs - TOKEN_MARGIN_MS, scopes: granted });
         resolve(response.access_token);
       },
       error_callback: ({ type }) =>
