@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ContactSection, LEGAL_LINK_CLASS, LegalLink, LegalPage, LegalSection } from "@/components/legal/LegalPage";
 import { BRAND_NAME, CONTACT_EMAIL, MAKER_NAME, META_APP_MANAGER } from "@/lib/brand";
+import { REVIEW_DAYS } from "@/lib/review/types";
 
 export const metadata: Metadata = {
   title: "Privacy policy",
@@ -448,6 +449,14 @@ export default function PrivacyPage() {
           <li>
             <span className="text-fg">Paid plan records:</span> your plan and Paddle IDs, until your account is deleted.
             Paddle keeps its own payment records under its policy.
+          </li>
+          <li>
+            <span className="text-fg">Team records:</span> membership until you leave, are removed or delete your account;
+            invited email addresses until the invitation is cancelled or the team owner&apos;s account is deleted.
+          </li>
+          <li>
+            <span className="text-fg">Review links:</span> a link stops working {REVIEW_DAYS} days after you make it, or
+            when you delete it. We then delete its video, viewer names and comments.
           </li>
           <li>
             <span className="text-fg">Audio sent for timing:</span> used for the request and not published.
