@@ -369,7 +369,7 @@ export default function PrivacyPage() {
             video, and see every name, comment and approval on it.
           </li>
           <li>
-            <span className="text-fg">With the public:</span> recitations you choose to publish on the Community page,
+            <span className="text-fg">With the public:</span> recitations you choose to publish in the Library,
             along with your account label unless you publish anonymously.
           </li>
           <li>
@@ -492,7 +492,7 @@ export default function PrivacyPage() {
             security settings.
           </li>
           <li>
-            <span className="text-fg">Account and recitations:</span> delete your own recitations on the Community page.
+            <span className="text-fg">Account and recitations:</span> delete your own recitations in the Library.
             To delete your account, contact us. Cancel any paid plan on your account page first.
           </li>
         </ul>
