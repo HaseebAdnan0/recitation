@@ -54,7 +54,13 @@ function wait(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
-/** Post a video as a reel. Returns the link to the post, when Instagram gives one. */
+export interface PostedReel {
+  /** Each is null when Instagram did not give it. */
+  mediaId: string | null;
+  permalink: string | null;
+}
+
+/** Post a video as a reel. */
 export async function postToInstagram(
   file: Blob,
   reel: ReelOptions,
@@ -63,7 +69,7 @@ export async function postToInstagram(
     onProcessing: () => void;
     signal: AbortSignal;
   },
-): Promise<string | null> {
+): Promise<PostedReel> {
   const { signal } = options;
   const { key, putUrl } = await post<{ key: string; putUrl: string }>("/api/instagram/upload", {}, signal);
 
@@ -76,12 +82,12 @@ export async function postToInstagram(
   let failedChecks = 0;
   for (let i = 0; i < POLL_LIMIT; i++) {
     await wait(POLL_MS, signal);
-    const state = await post<{ done: boolean; permalink?: string | null; problem?: string }>(
+    const state = await post<{ done: boolean; problem?: string } & Partial<PostedReel>>(
       "/api/instagram/status",
       { key, containerId },
       signal,
     );
-    if (state.done) return state.permalink ?? null;
+    if (state.done) return { mediaId: state.mediaId ?? null, permalink: state.permalink ?? null };
     failedChecks = state.problem ? failedChecks + 1 : 0;
     if (failedChecks >= MAX_FAILED_CHECKS) {
       throw new Error(`${state.problem} Check your profile before posting again.`);

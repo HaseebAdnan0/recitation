@@ -3,7 +3,10 @@
 export const POST_PLATFORMS = ["youtube", "instagram", "tiktok", "facebook"] as const;
 export type PostPlatform = (typeof POST_PLATFORMS)[number];
 
-export type PlanStatus = "planned" | "made" | "posted";
+export const PLAN_STATUSES = ["planned", "made", "posted"] as const;
+export type PlanStatus = (typeof PLAN_STATUSES)[number];
+
+export const VIDEO_TITLE_MAX = 160;
 
 export interface VideoPassage {
   surah: number;
@@ -53,3 +56,20 @@ export interface PostedVideo extends NewPostedVideo {
   /** ISO time the numbers were read. */
   statsAt: string | null;
 }
+
+/** How the connected Instagram account did lately. */
+export interface AccountNumbers {
+  username: string;
+  days: number;
+  reach: number | null;
+  views: number | null;
+}
+
+/** What came of reading the numbers from Instagram. */
+export type NumbersOutcome =
+  | { status: "read"; account: AccountNumbers }
+  /** This server can't ask Instagram for numbers yet. */
+  | { status: "unavailable" }
+  | { status: "disconnected" }
+  /** The account was connected without permission to read its numbers. */
+  | { status: "reconnect" };

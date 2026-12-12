@@ -319,14 +319,17 @@ export function StudioView() {
     [passage, surahWords],
   );
   const primarySource = Object.values(sources)[0];
+  const projectId = useStudio((s) => s.projectId);
   const postSubject = useMemo<PostSubject>(() => {
     const reciter = primarySource?.kind === "reciter" ? getReciter(primarySource.reciterId ?? 0) : undefined;
     return {
       passage: passageSummarySegments.map(segmentReference).join(", "),
       translation: [...new Set(displayVerses.map(({ translation }) => translation).filter(Boolean))].join(" "),
       reciter: reciter?.name ?? null,
+      ayahs: passageSummarySegments.length === 1 ? passageSummarySegments[0] : null,
+      projectId,
     };
-  }, [primarySource, passageSummarySegments, displayVerses]);
+  }, [primarySource, passageSummarySegments, displayVerses, projectId]);
   const timedAyahs = useMemo(
     () => new Set((primarySource?.availableTimings ?? []).map((t) => t.number)),
     [primarySource],

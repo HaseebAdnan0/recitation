@@ -1,3 +1,4 @@
+import type { VideoPassage } from "@/lib/content-plan/types";
 import type { PostText } from "@/lib/publish/reel";
 
 const QUOTE_MAX = 500;
@@ -9,6 +10,10 @@ export interface PostSubject {
   passage: string;
   translation: string;
   reciter: string | null;
+  /** The same passage in numbers, when the video has only one. */
+  ayahs?: VideoPassage | null;
+  /** The Studio project the video was made from. */
+  projectId?: string | null;
 }
 
 /** What AI writes. The ayah and reciter are never left to it. */

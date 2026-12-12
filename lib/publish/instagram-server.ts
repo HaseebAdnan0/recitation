@@ -5,6 +5,8 @@
 
 import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
+import type { AccountNumbers } from "@/lib/content-plan/types";
+import type { VideoNumbers } from "@/lib/content-plan/posted-videos";
 import { META_APP_ID, META_LOGIN_CONFIG_ID } from "@/lib/publish/apps";
 import { reelFields, type ReelOptions } from "@/lib/publish/reel";
 import { seal, unseal } from "@/lib/publish/sealed";
@@ -16,6 +18,9 @@ const ACCOUNT_COOKIE = "ig_account";
 const REQUEST_TIMEOUT_MS = 30_000;
 const CREATE_ATTEMPTS = 3;
 const CREATE_RETRY_MS = 3000;
+const INSIGHTS_PERMISSION = "instagram_manage_insights";
+const ACCOUNT_NUMBERS_DAYS = 28;
+const DAY_SEC = 24 * 60 * 60;
 
 export const STATE_COOKIE = "ig_state";
 export const STATE_TTL_SEC = 600;
@@ -30,6 +35,15 @@ export interface InstagramAccount {
 
 export function isInstagramConfigured(): boolean {
   return Boolean(process.env.META_APP_SECRET) && isR2Configured();
+}
+
+/** The login configuration that also asks to read views, likes and reach, once the Meta app has one. */
+function insightsConfigId(): string | null {
+  return process.env.META_INSIGHTS_LOGIN_CONFIG_ID || null;
+}
+
+export function canAskForNumbers(): boolean {
+  return isInstagramConfigured() && insightsConfigId() !== null;
 }
 
 function appSecret(): string {
@@ -47,7 +61,7 @@ export function redirectUri(req: NextRequest): string {
 export function authorizeUrl(req: NextRequest, state: string): string {
   const params = new URLSearchParams({
     client_id: META_APP_ID,
-    config_id: META_LOGIN_CONFIG_ID,
+    config_id: insightsConfigId() ?? META_LOGIN_CONFIG_ID,
     redirect_uri: redirectUri(req),
     response_type: "code",
     override_default_response_type: "true",
@@ -181,8 +195,14 @@ export async function reelStatus(
   return graphGet(`${GRAPH}/${containerId}`, { fields: "status_code,status", access_token: account.token }, "status");
 }
 
-/** Publish a processed reel. Returns the link to the post when Instagram gives one. */
-export async function publishReel(account: InstagramAccount, containerId: string): Promise<string | null> {
+export interface PublishedReel {
+  id: string;
+  /** The link to the post, when Instagram gives one. */
+  permalink: string | null;
+}
+
+/** Publish a processed reel. */
+export async function publishReel(account: InstagramAccount, containerId: string): Promise<PublishedReel> {
   const { id } = await graphPost<{ id: string }>(account, `/${account.id}/media_publish`, {
     creation_id: containerId,
   });
@@ -192,10 +212,61 @@ export async function publishReel(account: InstagramAccount, containerId: string
       { fields: "permalink", access_token: account.token },
       "permalink",
     );
-    return post.permalink ?? null;
+    return { id, permalink: post.permalink ?? null };
   } catch {
-    return null;
+    return { id, permalink: null };
   }
+}
+
+/** Whether the account was connected with permission to read its numbers. */
+export async function mayReadNumbers(account: InstagramAccount): Promise<boolean> {
+  const { data } = await graphGet<{ data: { scopes?: string[] } }>(
+    `${GRAPH}/debug_token`,
+    { input_token: account.token, access_token: `${META_APP_ID}|${appSecret()}` },
+    "debug_token",
+  );
+  return data.scopes?.includes(INSIGHTS_PERMISSION) ?? false;
+}
+
+interface Insights {
+  data: Array<{ name: string; values?: Array<{ value?: number }>; total_value?: { value?: number } }>;
+}
+
+/** A number Instagram gave, or null when it left it out. */
+function insightOf({ data }: Insights, name: string): number | null {
+  const metric = data.find((m) => m.name === name);
+  return metric?.total_value?.value ?? metric?.values?.[0]?.value ?? null;
+}
+
+export async function reelNumbers(account: InstagramAccount, mediaId: string): Promise<VideoNumbers> {
+  const insights = await graphGet<Insights>(
+    `${GRAPH}/${mediaId}/insights`,
+    { metric: "views,likes", access_token: account.token },
+    "media_insights",
+  );
+  return { views: insightOf(insights, "views"), likes: insightOf(insights, "likes") };
+}
+
+export async function accountNumbers(account: InstagramAccount): Promise<AccountNumbers> {
+  const until = Math.floor(Date.now() / 1000);
+  const insights = await graphGet<Insights>(
+    `${GRAPH}/${account.id}/insights`,
+    {
+      metric: "reach,views",
+      period: "day",
+      metric_type: "total_value",
+      since: String(until - ACCOUNT_NUMBERS_DAYS * DAY_SEC),
+      until: String(until),
+      access_token: account.token,
+    },
+    "account_insights",
+  );
+  return {
+    username: account.username,
+    days: ACCOUNT_NUMBERS_DAYS,
+    reach: insightOf(insights, "reach"),
+    views: insightOf(insights, "views"),
+  };
 }
 
 /** What Meta reports about the connected token and account, for diagnosing failed posts. */

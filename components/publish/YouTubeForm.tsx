@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { Slider, Toggle } from "@/components/ui/controls";
 import { Field, FIELD_CLASS, FormError, PublishDone, UploadProgress } from "@/components/publish/PublishForm";
+import { recordPost } from "@/lib/content-plan/client";
 import { YOUTUBE_DESCRIPTION_MAX, YOUTUBE_TITLE_MAX, youtubeText, type VideoFacts } from "@/lib/publish/limits";
 import { composePost, videoTitle, type PostSubject } from "@/lib/publish/post-text";
 import { readHashtags, type PostText } from "@/lib/publish/reel";
@@ -231,6 +232,14 @@ export function YouTubeForm({
       );
       setLink(youtubeLink(id));
       setVideoId(id);
+      recordPost(subject, {
+        platform: "youtube",
+        title: cleanTitle,
+        url: youtubeLink(id),
+        externalId: id,
+        seconds: facts?.seconds ?? null,
+        postedAt: publishTime ?? new Date(),
+      });
       setStage("finishing");
       setNotices(await finish(token, id));
       setStage("done");
@@ -474,7 +483,7 @@ export function YouTubeForm({
       {!busy && (
         <p className="text-xs leading-relaxed text-faint">
           Google will ask you to let AyahTV upload this video
-          {usesManageScope && " and add its subtitles and playlist"}. By selecting Upload, you certify that
+          {usesManageScope && " and add its subtitles and playlist"}. Your Videos page keeps the link. By selecting Upload, you certify that
           you own all rights to this content or are authorized by the owner to publish it on YouTube, and that it complies with the{" "}
           <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer" className="underline hover:text-fg">
             YouTube Terms of Service
