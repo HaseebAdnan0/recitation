@@ -25,7 +25,7 @@ export function LogoMark({ className }: { className?: string }) {
 /** Rosette mark and "AyahTV" wordmark. */
 export function Logo({ className }: { className?: string }) {
   return (
-    <span className={cn("inline-flex items-center gap-2", className)}>
+    <span dir="ltr" className={cn("inline-flex items-center gap-2", className)}>
       <LogoMark className="h-7 w-7 shrink-0" />
       <span className="text-lg font-semibold tracking-tight text-fg">
         Ayah<span className="ms-px text-gold">TV</span>

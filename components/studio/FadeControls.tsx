@@ -61,7 +61,7 @@ function SimpleFadeBar({
 
   return (
     <div className="space-y-1.5">
-      <div className="relative h-10 overflow-hidden rounded-lg border border-border bg-bg/80">
+      <div dir="ltr" className="relative h-10 overflow-hidden rounded-lg border border-border bg-bg/80">
         <div className="absolute inset-y-0 left-0 bg-white/[0.03]" style={{ width: `${cutX}%` }} />
         <div className="absolute inset-y-0 right-0 bg-emerald/[0.08]" style={{ width: `${100 - cutX}%` }} />
         <svg viewBox="0 0 100 36" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">

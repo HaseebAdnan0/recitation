@@ -86,7 +86,7 @@ export function Toggle({
           // travel is exactly content-width − knob-width and can't depend on the
           // button's default padding or the spacing scale. border-2 supplies the
           // 2px inset on every side: track 44px − 4px border = 40px content,
-          // knob 20px ⇒ translate-x-5 (20px) lands it flush on the right.
+          // knob 20px ⇒ translate-x-5 (20px) lands it flush on the end side.
           "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 outline-none transition-colors",
           "focus-visible:ring-2 focus-visible:ring-emerald/50",
           checked
@@ -97,7 +97,7 @@ export function Toggle({
         <span
           className={cn(
             "pointer-events-none inline-block h-5 w-5 rounded-full shadow-sm transition-transform",
-            checked ? "translate-x-5 bg-white" : "translate-x-0 bg-faint",
+            checked ? "translate-x-5 bg-white rtl:-translate-x-5" : "translate-x-0 bg-faint",
           )}
         />
       </button>
