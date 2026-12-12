@@ -259,3 +259,12 @@ CREATE TABLE IF NOT EXISTS plan_items (
   KEY idx_plan_item_autopilot (autopilot_id),
   CONSTRAINT fk_plan_item_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Each account's masjid: its name, logo and imam, put on clips made in Masjid mode.
+CREATE TABLE IF NOT EXISTS masjids (
+  user_id    BIGINT UNSIGNED NOT NULL,
+  data_json  MEDIUMTEXT      NOT NULL,
+  updated_at TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id),
+  CONSTRAINT fk_masjid_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
