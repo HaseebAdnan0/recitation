@@ -286,4 +286,25 @@ CREATE TABLE IF NOT EXISTS posted_videos (
   KEY idx_posted_plan_item (plan_item_id),
   CONSTRAINT fk_posted_user      FOREIGN KEY (user_id)      REFERENCES users(id)      ON DELETE CASCADE,
   CONSTRAINT fk_posted_plan_item FOREIGN KEY (plan_item_id) REFERENCES plan_items(id) ON DELETE SET NULL
+
+-- A series of videos planned a month at a time, with its posting times kept in
+-- the zone they were chosen in. The app also creates this table.
+CREATE TABLE IF NOT EXISTS autopilots (
+  id            CHAR(36)          CHARACTER SET ascii NOT NULL,
+  user_id       BIGINT UNSIGNED   NOT NULL,
+  reciter_id    SMALLINT UNSIGNED NOT NULL,
+  project_id    CHAR(36)          CHARACTER SET ascii NULL,
+  passage_set   VARCHAR(20)       CHARACTER SET ascii NOT NULL,
+  surah         SMALLINT UNSIGNED NULL,
+  max_ayahs     SMALLINT UNSIGNED NOT NULL,
+  weekdays      VARCHAR(20)       CHARACTER SET ascii NOT NULL,
+  post_time     CHAR(5)           CHARACTER SET ascii NOT NULL,
+  time_zone     VARCHAR(64)       CHARACTER SET ascii NOT NULL,
+  platforms     VARCHAR(80)       CHARACTER SET ascii NOT NULL,
+  paused        TINYINT(1)        NOT NULL DEFAULT 0,
+  planned_until DATETIME          NOT NULL,
+  created_at    TIMESTAMP         NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_autopilot_user (user_id, created_at),
+  CONSTRAINT fk_autopilot_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
