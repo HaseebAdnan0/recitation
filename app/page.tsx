@@ -1,8 +1,8 @@
 import { Suspense } from "react";
 import { AboutSite } from "@/components/library/AboutSite";
 import { Hero } from "@/components/library/Hero";
+import { LibraryBrowser } from "@/components/library/LibraryBrowser";
 import { ImportRecitationCard } from "@/components/import/ImportRecitationCard";
-import { RecordingsBrowser } from "@/components/recordings/RecordingsBrowser";
 import { PageSpinner } from "@/components/ui/Modal";
 
 export default function Home() {
@@ -23,7 +23,7 @@ export default function Home() {
           </p>
           <div className="mt-6">
             <Suspense fallback={<PageSpinner />}>
-              <RecordingsBrowser />
+              <LibraryBrowser />
             </Suspense>
           </div>
         </section>

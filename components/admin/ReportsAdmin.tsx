@@ -60,7 +60,7 @@ export function ReportsAdmin() {
   }
 
   async function deleteRecitation(report: AdminReport) {
-    if (!window.confirm(`Delete "${report.title}" and remove the recitation from the community?`)) {
+    if (!window.confirm(`Delete "${report.title}" and remove the recitation from the Library?`)) {
       return;
     }
     setBusy(report.id);

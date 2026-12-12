@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSession } from "@/components/auth/SessionProvider";
 import { SignInDialog } from "@/components/auth/SignInDialog";
+import { LibrarySidebar } from "@/components/library/LibrarySidebar";
 import { SurahPicker } from "@/components/library/SurahPicker";
 import { RecordingCard } from "@/components/recordings/RecordingCard";
 import { RecordingFilterSidebar } from "@/components/recordings/RecordingFilterSidebar";
@@ -13,6 +14,7 @@ import { ShareLink } from "@/components/ui/ShareLink";
 import { useUrlParams } from "@/hooks/useUrlParams";
 import { MessageText } from "@/components/ui/MessageText";
 import { Spinner } from "@/components/ui/Modal";
+import { shareSearchPath } from "@/lib/library/source";
 import { recordingHeading, recordingOccasion } from "@/lib/recordings/labels";
 import { LIKE_ERROR, NO_LIKES, sendLike, toggledLike } from "@/lib/recordings/send-like";
 import { prepareForStudio } from "@/lib/recordings/open-in-studio";
@@ -33,14 +35,7 @@ const SORTS: Array<{ value: RecordingSort; label: string }> = [
   { value: "newest", label: "Newest" },
   { value: "popular", label: "Most liked" },
 ];
-const SEARCH_DELAY_MS = 300;
 const LOAD_ERROR = "The recordings failed to load. Check your connection and try again.";
-
-/** The search on screen. The home page has more above the library, so its links go to it. */
-function shareSearchPath(): string {
-  const { pathname, search } = window.location;
-  return `${pathname}${search}${pathname === "/" ? "#library" : ""}`;
-}
 
 interface Loaded extends RecordingListResponse {
   /** The query these results answer. */
@@ -70,7 +65,6 @@ export function RecordingsBrowser({ reciter }: { reciter?: string }) {
     const value = params.get(name);
     if (value && !(reciter && name === "reciter")) filters[name] = value;
   }
-  const [searchText, setSearchText] = useState(search);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -81,7 +75,6 @@ export function RecordingsBrowser({ reciter }: { reciter?: string }) {
   const audioRef = useRef<HTMLAudioElement>(null);
 
   const [preparing, setPreparing] = useState<{ id: string; status: string } | null>(null);
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -90,13 +83,6 @@ export function RecordingsBrowser({ reciter }: { reciter?: string }) {
       mountedRef.current = false;
     };
   }, []);
-
-  useEffect(() => {
-    const wanted = searchText.trim();
-    if (wanted === search) return;
-    const timer = window.setTimeout(() => setParams({ search: wanted, recording: null }), SEARCH_DELAY_MS);
-    return () => window.clearTimeout(timer);
-  }, [searchText, search, setParams]);
 
   const key = new URLSearchParams({
     sort,
@@ -221,39 +207,17 @@ export function RecordingsBrowser({ reciter }: { reciter?: string }) {
       )}
 
       <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:gap-8">
-        <aside
-          data-tour="recordings-filters"
-          className="space-y-4 rounded-2xl border border-border bg-surface p-4 lg:sticky lg:top-20 lg:z-10 lg:w-72 lg:shrink-0"
-        >
-          <input
-            type="search"
-            value={searchText}
-            onChange={(e) => setSearchText(e.target.value)}
-            placeholder="Search surah, reciter or title"
-            aria-label="Search the library"
-            className="h-10 w-full rounded-xl border border-border bg-surface-2 px-3 text-sm text-fg outline-none transition-colors focus:border-border-strong"
-          />
-          <Button
-            size="sm"
-            variant="secondary"
-            className="w-full lg:hidden"
-            aria-expanded={filtersOpen}
-            onClick={() => setFiltersOpen((open) => !open)}
-          >
-            {filtersOpen ? "Hide filters" : `Filters${activeFilters > 0 ? ` (${activeFilters})` : ""}`}
-          </Button>
+        <LibrarySidebar activeFilters={activeFilters} hideSource={Boolean(reciter)}>
           {loaded && (
-            <div className={cn("lg:block", !filtersOpen && "hidden")}>
-              <RecordingFilterSidebar
-                options={loaded.options}
-                filters={filters}
-                hidden={reciter ? "reciter" : undefined}
-                onChoose={chooseFilter}
-                onClear={clearFilters}
-              />
-            </div>
+            <RecordingFilterSidebar
+              options={loaded.options}
+              filters={filters}
+              hidden={reciter ? "reciter" : undefined}
+              onChoose={chooseFilter}
+              onClear={clearFilters}
+            />
           )}
-        </aside>
+        </LibrarySidebar>
 
         <div className="min-w-0 flex-1 space-y-4">
           {showSurahs && (

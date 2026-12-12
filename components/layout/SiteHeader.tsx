@@ -10,7 +10,6 @@ const NAV = [
   { href: "/", label: "Library" },
   { href: "/studio", label: "Studio" },
   { href: "/clips", label: "Clips" },
-  { href: "/community", label: "Community" },
 ];
 
 /** Pages reached from the library. */

@@ -29,6 +29,7 @@ import { MarkingReview } from "@/components/import/MarkingReview";
 import { PassageEditor } from "@/components/import/PassageEditor";
 import { useSession } from "@/components/auth/SessionProvider";
 import { BRAND_NAME } from "@/lib/brand";
+import { sharedLibraryPath } from "@/lib/library/source";
 import { extractSpeechPieces } from "@/lib/clips/media";
 
 type PublishStatus = "idle" | "uploading" | "saving" | "done" | "error";
@@ -643,14 +644,14 @@ export function ImportRecitationCard() {
               {/* ── Share to community ── */}
               <div className="space-y-3 rounded-2xl border border-border bg-surface-2 p-4">
                 <div className="flex items-center justify-between">
-                  <Eyebrow>Publish to community</Eyebrow>
+                  <Eyebrow>Publish to the Library</Eyebrow>
                   <span className="text-xs text-faint">Public</span>
                 </div>
 
                 {publishStatus === "done" ? (
                   <div className="space-y-3">
                     <div className="rounded-xl border border-emerald/40 bg-emerald/10 px-3 py-2 text-sm text-emerald">
-                      Published to the community.
+                      Published to the Library.
                     </div>
                     <Button
                       variant="secondary"
@@ -658,16 +659,16 @@ export function ImportRecitationCard() {
                       onClick={() => {
                         setOpen(false);
                         setTimeout(resetFlow, 0);
-                        router.push("/community");
+                        router.push(sharedLibraryPath({ sort: "new" }));
                       }}
                     >
-                      Open community page
+                      Open in the Library
                     </Button>
                   </div>
                 ) : !user ? (
                   <p className="text-xs text-muted">
-                    Sign in (top right) to publish this recitation on the public
-                    community page. Others then play, upvote and remix your recitation.
+                    Sign in (top right) to publish this recitation in the public
+                    Library. Others then play, upvote and remix your recitation.
                   </p>
                 ) : (
                   <div className="space-y-3">
@@ -710,7 +711,7 @@ export function ImportRecitationCard() {
                           <Spinner className="h-4 w-4" /> Saving…
                         </>
                       ) : (
-                        "Publish to community"
+                        "Publish to the Library"
                       )}
                     </Button>
                   </div>

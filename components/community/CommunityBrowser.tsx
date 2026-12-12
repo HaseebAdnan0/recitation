@@ -8,23 +8,48 @@ import { getSurah } from "@/lib/quran/api";
 import { cn, formatDuration, range } from "@/lib/utils";
 import { useSession } from "@/components/auth/SessionProvider";
 import { SignInDialog } from "@/components/auth/SignInDialog";
+import { CommunityFilters, type CommunityFilter } from "@/components/community/CommunityFilters";
 import { ReportDialog } from "@/components/community/ReportDialog";
+import { LibrarySidebar } from "@/components/library/LibrarySidebar";
 import { Button } from "@/components/ui/Button";
-import { Dropdown } from "@/components/ui/Dropdown";
 import { ShareLink } from "@/components/ui/ShareLink";
 import { Spinner } from "@/components/ui/Modal";
+import { shareSearchPath, sharedLibraryPath } from "@/lib/library/source";
 import type {
+  CommunityListResponse,
   CommunityRecitation,
   CommunityRecitationDetail,
   CommunitySort,
 } from "@/lib/community/types";
 
-async function fetchOne(id: string): Promise<{ results: CommunityRecitation[]; hasMore: boolean; disabled?: boolean }> {
+const LOAD_ERROR = "The recitations failed to load. Check your connection and try again.";
+const NOT_FOUND = 404;
+
+const SORTS: Array<{ value: CommunitySort; label: string }> = [
+  { value: "top", label: "Top" },
+  { value: "new", label: "Newest" },
+];
+
+function emptyMessage({ disabled, isNarrowed }: { disabled: boolean; isNarrowed: boolean }): string {
+  if (disabled) return "Sharing is not set up on this server yet.";
+  if (isNarrowed) return "No recitations match. Try fewer filters.";
+  return "No recitations yet. Import your own recitation and publish it to be the first.";
+}
+
+async function fetchOne(id: string): Promise<Pick<CommunityListResponse, "results" | "hasMore" | "disabled">> {
   const res = await fetch(`/api/recitations/${encodeURIComponent(id)}`, { cache: "no-store" });
+  if (!res.ok && res.status !== NOT_FOUND) throw new Error(`HTTP ${res.status}`);
   const { recitation } = (await res.json()) as { recitation?: CommunityRecitationDetail };
   return { results: recitation ? [recitation] : [], hasMore: false };
 }
 
+async function fetchPage(query: string): Promise<CommunityListResponse> {
+  const res = await fetch(`/api/recitations?${query}`, { cache: "no-store" });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()) as CommunityListResponse;
+}
+
+/** The library's recitations shared by people. */
 export function CommunityBrowser() {
   const router = useRouter();
   const { user } = useSession();
@@ -34,8 +59,10 @@ export function CommunityBrowser() {
   const [params, setParams] = useUrlParams();
   const sort: CommunitySort = params.get("sort") === "new" ? "new" : "top";
   const reciter = params.get("reciter") ?? "";
+  const surah = params.get("surah") ?? "";
+  const search = params.get("search") ?? "";
   const recitationId = params.get("recitation");
-  const [reciters, setReciters] = useState<string[]>([]);
+  const isNarrowed = Boolean(reciter || surah || search || recitationId);
 
   const [items, setItems] = useState<CommunityRecitation[]>([]);
   const [page, setPage] = useState(1);
@@ -43,6 +70,7 @@ export function CommunityBrowser() {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [disabled, setDisabled] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const [authOpen, setAuthOpen] = useState(false);
   const [opening, setOpening] = useState<string | null>(null);
@@ -60,16 +88,15 @@ export function CommunityBrowser() {
       const token = ++reqRef.current;
       if (append) setLoadingMore(true);
       else setLoading(true);
+      setError(null);
 
       const qs = new URLSearchParams({ sort, page: String(nextPage) });
       if (reciter) qs.set("reciter", reciter);
+      if (surah) qs.set("surah", surah);
+      if (search) qs.set("search", search);
 
       try {
-        const data = recitationId ? await fetchOne(recitationId) : ((await (await fetch(`/api/recitations?${qs.toString()}`, { cache: "no-store" })).json()) as {
-          results: CommunityRecitation[];
-          hasMore: boolean;
-          disabled?: boolean;
-        });
+        const data = recitationId ? await fetchOne(recitationId) : await fetchPage(qs.toString());
         if (token !== reqRef.current) return;
         setDisabled(Boolean(data.disabled));
         setHasMore(data.hasMore);
@@ -78,6 +105,7 @@ export function CommunityBrowser() {
       } catch {
         if (token !== reqRef.current) return;
         setItems((prev) => (append ? prev : []));
+        setError(LOAD_ERROR);
       } finally {
         if (token === reqRef.current) {
           setLoading(false);
@@ -85,21 +113,13 @@ export function CommunityBrowser() {
         }
       }
     },
-    [sort, reciter, recitationId],
+    [sort, reciter, surah, search, recitationId],
   );
 
-  // Reload when sort or reciter changes.
+  // Reload when the sort, search or filters change.
   useEffect(() => {
     void load(1, false);
   }, [load]);
-
-  // Load the reciter filter options once.
-  useEffect(() => {
-    fetch("/api/reciters", { cache: "no-store" })
-      .then((r) => r.json())
-      .then((d: { reciters: string[] }) => setReciters(d.reciters ?? []))
-      .catch(() => setReciters([]));
-  }, []);
 
   // Stop the shared player whenever it ends.
   useEffect(() => {
@@ -207,100 +227,112 @@ export function CommunityBrowser() {
     }
   }
 
-  if (disabled) {
-    return (
-      <div className="rounded-2xl border border-border bg-surface px-4 py-10 text-center text-sm text-muted">
-        The community is not set up on this server yet.
-      </div>
-    );
+  function chooseFilter(name: CommunityFilter, value: string) {
+    setParams({ [name]: value, recitation: null });
   }
 
   return (
     <div className="space-y-5">
-      {/* Filter + sort bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1 rounded-xl border border-border bg-surface p-1">
-          {(["top", "new"] as const).map((s) => (
-            <button
-              key={s}
-              type="button"
-              onClick={() => setParams({ sort: s === "top" ? null : s, recitation: null })}
-              className={cn(
-                "rounded-lg px-3 py-1.5 text-xs font-medium capitalize transition-colors",
-                sort === s ? "bg-white/15 text-fg" : "text-muted hover:text-fg",
-              )}
-            >
-              {s === "top" ? "Top" : "Newest"}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {recitationId && (
-            <Button size="sm" variant="secondary" onClick={() => setParams({ recitation: null })}>
-              Show all recitations
-            </Button>
-          )}
-          <ShareLink path={() => window.location.pathname + window.location.search} />
-          <Dropdown
-            label="Reciter"
-            align="right"
-            className="w-44"
-            options={[
-              { value: "", label: "All reciters" },
-              ...[...new Set([...reciters, ...(reciter ? [reciter] : [])])].map((name) => ({ value: name, label: name })),
-            ]}
-            value={reciter}
-            onChange={(next) => setParams({ reciter: next, recitation: null })}
-          />
-        </div>
-      </div>
-
-      {/* Shared, hidden audio element for previews. */}
       <audio ref={audioRef} className="hidden" />
 
-      {loading ? (
-        <div className="flex items-center justify-center py-16 text-muted">
-          <Spinner className="h-6 w-6" />
-        </div>
-      ) : items.length === 0 ? (
-        <div className="rounded-2xl border border-border bg-surface px-4 py-12 text-center text-sm text-muted">
-          No recitations yet. Import your own recitation and publish to start
-          the community.
-        </div>
-      ) : (
-        <>
-          <ul className="grid gap-3 sm:grid-cols-2">
-            {items.map((item) => (
-              <RecitationCard
-                key={item.id}
-                item={item}
-                playing={playingId === item.id}
-                opening={opening === item.id}
-                canDelete={Boolean(item.ownedByMe) || canModerate}
-                canReport={!item.ownedByMe}
-                onTogglePlay={() => togglePlay(item)}
-                onUpvote={() => void toggleUpvote(item)}
-                onOpen={() => void openInStudio(item)}
-                onReport={() => openReport(item)}
-                onDelete={() => void remove(item)}
-              />
-            ))}
-          </ul>
+      <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:gap-8">
+        <LibrarySidebar activeFilters={[reciter, surah].filter(Boolean).length}>
+          <CommunityFilters
+            reciter={reciter}
+            surah={surah}
+            onChoose={chooseFilter}
+            onClear={() => setParams({ reciter: null, surah: null })}
+          />
+        </LibrarySidebar>
 
-          {hasMore && (
+        <div className="min-w-0 flex-1 space-y-4">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {recitationId && (
+              <Button size="sm" variant="secondary" onClick={() => setParams({ recitation: null })}>
+                Show all recitations
+              </Button>
+            )}
+            <ShareLink path={shareSearchPath} />
+            <div
+              role="group"
+              aria-label="Sort"
+              className="flex items-center gap-1 rounded-xl border border-border bg-surface p-1"
+            >
+              {SORTS.map(({ value, label }) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={sort === value}
+                  onClick={() => setParams({ sort: value === "top" ? null : value, recitation: null })}
+                  className={cn(
+                    "rounded-lg px-3 py-1.5 text-xs font-medium transition-colors",
+                    sort === value ? "bg-white/15 text-fg" : "text-muted hover:text-fg",
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {error && (
+            <div
+              role="alert"
+              className="flex items-center justify-between gap-3 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-fg"
+            >
+              <span>{error}</span>
+              {items.length === 0 && (
+                <Button size="sm" onClick={() => void load(1, false)}>
+                  Try again
+                </Button>
+              )}
+            </div>
+          )}
+
+          {loading && (
+            <div className="flex items-center justify-center py-16 text-muted">
+              <Spinner className="h-6 w-6" />
+            </div>
+          )}
+
+          {!loading && !error && items.length === 0 && (
+            <div className="rounded-2xl border border-border bg-surface px-4 py-12 text-center text-sm text-muted">
+              {emptyMessage({ disabled, isNarrowed })}
+            </div>
+          )}
+
+          {!loading && items.length > 0 && (
+            <ul
+              data-tour="recordings-list"
+              className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-4"
+            >
+              {items.map((item) => (
+                <RecitationCard
+                  key={item.id}
+                  item={item}
+                  playing={playingId === item.id}
+                  opening={opening === item.id}
+                  canDelete={Boolean(item.ownedByMe) || canModerate}
+                  canReport={!item.ownedByMe}
+                  onTogglePlay={() => togglePlay(item)}
+                  onUpvote={() => void toggleUpvote(item)}
+                  onOpen={() => void openInStudio(item)}
+                  onReport={() => openReport(item)}
+                  onDelete={() => void remove(item)}
+                />
+              ))}
+            </ul>
+          )}
+
+          {!loading && hasMore && (
             <div className="flex justify-center pt-2">
-              <Button
-                variant="secondary"
-                disabled={loadingMore}
-                onClick={() => void load(page + 1, true)}
-              >
+              <Button variant="secondary" disabled={loadingMore} onClick={() => void load(page + 1, true)}>
                 {loadingMore ? <Spinner className="h-4 w-4" /> : "Load more"}
               </Button>
             </div>
           )}
-        </>
-      )}
+        </div>
+      </div>
 
       <SignInDialog open={authOpen} onClose={() => setAuthOpen(false)} />
       <ReportDialog
@@ -400,7 +432,7 @@ function RecitationCard({
           {opening ? <Spinner className="h-4 w-4" /> : "Open in Studio"}
         </Button>
         <div className="flex items-center gap-1">
-          <ShareLink title={item.title} path={() => `/community?recitation=${item.id}`} />
+          <ShareLink title={item.title} path={() => sharedLibraryPath({ recitation: item.id })} />
           {canReport && (
             <Button size="sm" variant="ghost" onClick={onReport}>
               Report
