@@ -21,7 +21,7 @@ let ffmpegInstance: FFmpeg | null = null;
 let loadPromise: Promise<FFmpeg> | null = null;
 
 /** Lazily create + load (once) the ffmpeg.wasm instance. */
-async function getFfmpeg(): Promise<FFmpeg> {
+export async function getFfmpeg(): Promise<FFmpeg> {
   if (ffmpegInstance?.loaded) return ffmpegInstance;
   if (loadPromise) return loadPromise;
 
