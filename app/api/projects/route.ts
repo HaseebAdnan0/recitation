@@ -9,7 +9,7 @@ export async function GET() {
   const user = await requireUser("Sign in to see your projects.");
   if (user instanceof NextResponse) return user;
   return NextResponse.json(
-    { projects: await listProjects(user.id) },
+    { projects: await listProjects(user) },
     { headers: { "Cache-Control": "private, no-store" } },
   );
 }
