@@ -3,6 +3,7 @@
 import type { BatchJob } from "@/lib/batch/jobs";
 import { createBatchQueue, type BatchQueue } from "@/lib/batch/queue";
 import { createSharedAudio } from "@/lib/batch/shared-audio";
+import { translationsOf } from "@/lib/batch/translations";
 import { createVideoFiles, downloadVideo, type VideoFile } from "@/lib/batch/video-files";
 import { restyledExport, type VideoContent } from "@/lib/render/assemble-video";
 import { exportVideo, type ExportInput } from "@/lib/render/exporter";
@@ -26,10 +27,13 @@ export function makeBatch(jobs: BatchJob[], style: ExportInput, content: VideoCo
   const queue = createBatchQueue<VideoFile>(
     jobs,
     async (job, { signal, onProgress }) => {
-      const audioUrls = await audio.load(audioOf(job, style.audioUrls ?? {}), signal);
+      const [audioUrls, translations] = await Promise.all([
+        audio.load(audioOf(job, style.audioUrls ?? {}), signal),
+        translationsOf(job),
+      ]);
       const input = restyledExport(
         { ...style, audioUrls, audioUrl: Object.values(audioUrls)[0] ?? style.audioUrl },
-        { ...content, segments: job.segments },
+        { ...content, segments: job.segments, translations: translations ?? content.translations },
         job,
       );
       const video = await files.keep(job.fileName, await exportVideo(input, { signal, onProgress }));

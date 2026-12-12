@@ -134,9 +134,13 @@ export function exportScene(
 export function restyledExport(
   style: ExportInput,
   content: VideoContent,
-  { aspectRatio, fileName }: { aspectRatio: StudioConfig["aspectRatio"]; fileName: string },
+  {
+    aspectRatio,
+    fileName,
+    translationId = style.config.translationId,
+  }: { aspectRatio: StudioConfig["aspectRatio"]; fileName: string; translationId?: number },
 ): ExportInput {
-  const config: StudioConfig = { ...style.config, aspectRatio, platform: undefined };
+  const config: StudioConfig = { ...style.config, aspectRatio, translationId, platform: undefined };
   const screens = projectScreens(content, config.textSplit);
   const compiled = projectTimeline(screens, content.sources, config);
   const runs = placeBackgrounds(config.backgrounds, compiled.durationMs, config.loopBackgrounds);

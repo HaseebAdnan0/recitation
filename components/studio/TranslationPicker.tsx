@@ -2,11 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getTranslation, getTranslationsByLanguage } from "@/lib/quran/api";
+import { languageLabel } from "@/lib/quran/languages";
 import { cn } from "@/lib/utils";
-
-function titleCase(s: string) {
-  return s.replace(/\b\w/g, (c) => c.toUpperCase());
-}
 
 /**
  * Searchable, language-grouped translation selector (126 translations across
@@ -73,7 +70,7 @@ export function TranslationPicker({
           {selected ? (
             <>
               <span className="truncate">{selected.name}</span>
-              <span className="ml-2 text-xs text-faint">{titleCase(selected.languageName)}</span>
+              <span className="ml-2 text-xs text-faint">{languageLabel(selected.languageName)}</span>
             </>
           ) : (
             <span className="text-muted">Select a translation…</span>
@@ -102,7 +99,7 @@ export function TranslationPicker({
             {filtered.map((g) => (
               <div key={g.language}>
                 <div className="label-eyebrow sticky top-0 bg-bg-soft px-3 py-1.5">
-                  {titleCase(g.language)}
+                  {languageLabel(g.language)}
                 </div>
                 {g.items.map((t) => (
                   <button

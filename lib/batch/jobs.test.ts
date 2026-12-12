@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 import { canSplit, planJobs, splitByAyahs, videoName } from "@/lib/batch/jobs";
 import type { StudioSource, TimelineSegment } from "@/lib/types";
 
+const SAHEEH = 20;
+const JUNAGARHI = 54;
+const MEHANOVIC = 25;
+const KORKUT = 126;
+
 let nextId = 0;
 function segment(surah: number, ayah: number): TimelineSegment {
   return { id: `s${nextId++}`, sourceId: "src", verseKey: `${surah}:${ayah}`, surah, ayah, startMs: ayah * 1000, endMs: ayah * 1000 + 900 };
@@ -89,6 +94,30 @@ describe("planJobs", () => {
     const jobs = planJobs(ayahs(1, 1, 2, 1), { sizes: ["1:1"], ayahsPerVideo: 1 });
     expect(new Set(jobs.map(({ id }) => id)).size).toBe(3);
     expect(jobs[2].fileName).toBe("Al-Fatihah_1_1x1_2.mp4");
+  });
+
+  it("makes every video in every language, named after it", () => {
+    const jobs = planJobs(ayahs(1, 1, 2), { sizes: ["9:16"], ayahsPerVideo: 1, translationIds: [SAHEEH, JUNAGARHI] });
+    expect(jobs.map(({ fileName }) => fileName)).toEqual([
+      "Al-Fatihah_1_9x16_English.mp4",
+      "Al-Fatihah_2_9x16_English.mp4",
+      "Al-Fatihah_1_9x16_Urdu.mp4",
+      "Al-Fatihah_2_9x16_Urdu.mp4",
+    ]);
+    expect(jobs.map(({ translationId }) => translationId)).toEqual([SAHEEH, SAHEEH, JUNAGARHI, JUNAGARHI]);
+  });
+
+  it("names the translator when a language is chosen twice", () => {
+    const jobs = planJobs(ayahs(1, 1), { sizes: ["1:1"], ayahsPerVideo: null, translationIds: [MEHANOVIC, KORKUT, SAHEEH] });
+    expect(jobs.map(({ fileName }) => fileName)).toEqual([
+      "Al-Fatihah_1_1x1_Bosnian-Muhamed-Mehanovic.mp4",
+      "Al-Fatihah_1_1x1_Bosnian-Besim-Korkut.mp4",
+      "Al-Fatihah_1_1x1_English.mp4",
+    ]);
+  });
+
+  it("makes nothing without a language", () => {
+    expect(planJobs(ayahs(1, 1), { sizes: ["1:1"], ayahsPerVideo: null, translationIds: [] })).toEqual([]);
   });
 
   it("makes nothing without a size", () => {

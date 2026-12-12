@@ -1,10 +1,11 @@
 // ─────────────────────────────────────────────────────────────────────────
-// Which videos a batch makes: one for each size, or for each size and few
-// ayahs. Pure + unit-testable.
+// Which videos a batch makes: one for each size, or for each size, translation
+// and few ayahs. Pure + unit-testable.
 // ─────────────────────────────────────────────────────────────────────────
 
 import { segmentsLabel, segmentsOfTimings, type AyahSegment } from "@/lib/quran/segments";
-import { getSurah } from "@/lib/quran/api";
+import { getSurah, getTranslation } from "@/lib/quran/api";
+import { translationLabel } from "@/lib/quran/languages";
 import type { AspectRatio, StudioSource, TimelineSegment } from "@/lib/types";
 
 /** They are made one at a time on the user's own computer, so a longer queue would tie it up for hours. */
@@ -19,6 +20,10 @@ export interface BatchJob {
   fileName: string;
   aspectRatio: AspectRatio;
   segments: TimelineSegment[];
+  /** The project's own translation when left out. */
+  translationId?: number;
+  /** Such as "Urdu". */
+  language?: string;
 }
 
 /** Whether every ayah's audio and times come from the reciter library, not from an upload. */
@@ -70,16 +75,33 @@ export function videoName(segments: TimelineSegment[], aspectRatio: AspectRatio)
   return [...named, ...more, aspectRatio.replace(":", "x")].join("_");
 }
 
-/** Every video to make, all of one size before the next. No two share a file name. */
+/** Letters every system allows in a file name, so "Muhamed Mehanović" becomes "Muhamed-Mehanovic". */
+function fileNamePart(text: string): string {
+  const plain = text.normalize("NFD").replace(/[\p{M}'’]/gu, "");
+  return plain.replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "");
+}
+
+/** Every video to make, all of one size, then of one translation, before the next. No two share a file name. */
 export function planJobs(
   segments: TimelineSegment[],
-  { sizes, ayahsPerVideo }: { sizes: AspectRatio[]; ayahsPerVideo: number | null },
+  {
+    sizes,
+    ayahsPerVideo,
+    translationIds,
+  }: { sizes: AspectRatio[]; ayahsPerVideo: number | null; translationIds?: number[] },
 ): BatchJob[] {
   const videos = splitByAyahs(segments, ayahsPerVideo);
   const timesUsed = new Map<string, number>();
-  return sizes.flatMap((aspectRatio) =>
+  const translations = translationIds?.flatMap((id) => getTranslation(id) ?? []);
+  const languages = translations?.map((translation) => ({
+    translationId: translation.id,
+    language: translationLabel(translation, translations),
+  })) ?? [{}];
+  const versions = sizes.flatMap((aspectRatio) => languages.map((language) => ({ aspectRatio, ...language })));
+  return versions.flatMap(({ aspectRatio, ...version }: Pick<BatchJob, "aspectRatio" | "translationId" | "language">) =>
     videos.map((video) => {
-      const name = videoName(video, aspectRatio);
+      const baseName = videoName(video, aspectRatio);
+      const name = version.language ? `${baseName}_${fileNamePart(version.language)}` : baseName;
       const used = (timesUsed.get(name) ?? 0) + 1;
       timesUsed.set(name, used);
       const uniqueName = used > 1 ? `${name}_${used}` : name;
@@ -89,6 +111,7 @@ export function planJobs(
         fileName: `${uniqueName}.mp4`,
         aspectRatio,
         segments: video,
+        ...version,
       };
     }),
   );
