@@ -4,11 +4,12 @@ import { useEffect, useState } from "react";
 import { FormError } from "@/components/publish/PublishForm";
 import { Button } from "@/components/ui/Button";
 import { Spinner } from "@/components/ui/Modal";
-import { useInstagramConnection } from "@/hooks/useInstagramConnection";
+import { useAccountConnection } from "@/hooks/useAccountConnection";
+import { usePublishing } from "@/hooks/usePublishing";
 import { readNumbers } from "@/lib/content-plan/client";
 import { lengthOf, rankByViews, reciterOf, surahOf, totalsOf, type Ranked } from "@/lib/content-plan/ranking";
 import type { NumbersOutcome, PostedVideo } from "@/lib/content-plan/types";
-import { INSTAGRAM_CHANNEL } from "@/lib/publish/channel";
+import { accountChannel } from "@/lib/publish/channel";
 import { messageOf } from "@/lib/request-json";
 
 const RANKS_SHOWN = 8;
@@ -39,7 +40,7 @@ export function WhatWorks({ posted, onRead }: { posted: PostedVideo[]; onRead: (
         })
         .catch((err) => current && setError(messageOf(err)));
     void read();
-    const channel = new BroadcastChannel(INSTAGRAM_CHANNEL);
+    const channel = new BroadcastChannel(accountChannel("instagram"));
     channel.onmessage = read;
     return () => {
       current = false;
@@ -93,7 +94,8 @@ function Total({ label, value }: { label: string; value: string }) {
 }
 
 function InstagramNotice({ status }: { status: keyof typeof NOTICES }) {
-  const { error, connect } = useInstagramConnection();
+  const { instagram } = usePublishing();
+  const { error, connect } = useAccountConnection("instagram", instagram?.limit ?? 1);
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-3 text-sm text-muted">

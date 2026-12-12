@@ -1,14 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { INSTAGRAM_CHANNEL } from "@/lib/publish/channel";
+import type { PlatformAccounts } from "@/lib/publish/accounts";
+import { accountChannel } from "@/lib/publish/channel";
 
 export interface PublishingOptions {
   youtubeClientId: string | null;
-  instagram: { username: string | null } | null;
+  /** Null when this server does not save channels, so Google asks at each visit. */
+  youtube: PlatformAccounts | null;
+  instagram: PlatformAccounts | null;
 }
 
-const NONE: PublishingOptions = { youtubeClientId: null, instagram: null };
+const NONE: PublishingOptions = { youtubeClientId: null, youtube: null, instagram: null };
 
 async function fetchOptions(): Promise<PublishingOptions> {
   try {
@@ -19,7 +22,7 @@ async function fetchOptions(): Promise<PublishingOptions> {
   }
 }
 
-/** The publishing services this server offers, kept current as Instagram is connected or disconnected. */
+/** The publishing services this server offers, kept current as accounts are connected or disconnected. */
 export function usePublishing(): PublishingOptions {
   const [options, setOptions] = useState(NONE);
 
@@ -30,11 +33,13 @@ export function usePublishing(): PublishingOptions {
         if (current) setOptions(next);
       });
     load();
-    const channel = new BroadcastChannel(INSTAGRAM_CHANNEL);
-    channel.onmessage = load;
+    const channels = (["youtube", "instagram"] as const).map(
+      (platform) => new BroadcastChannel(accountChannel(platform)),
+    );
+    for (const channel of channels) channel.onmessage = load;
     return () => {
       current = false;
-      channel.close();
+      for (const channel of channels) channel.close();
     };
   }, []);
 

@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { ContactSection, LEGAL_LINK_CLASS, LegalLink, LegalPage, LegalSection } from "@/components/legal/LegalPage";
 import { BRAND_NAME, CONTACT_EMAIL, MAKER_NAME, META_APP_MANAGER } from "@/lib/brand";
 import { APPROVAL_DAYS } from "@/lib/approval/types";
+import { canSaveAccounts } from "@/lib/publish/accounts-server";
+import { canSaveYouTube } from "@/lib/publish/youtube-server";
 import { REVIEW_DAYS } from "@/lib/review/types";
 
 export const metadata: Metadata = {
@@ -9,7 +12,12 @@ export const metadata: Metadata = {
   description: `How ${BRAND_NAME} collects, uses, stores, shares and deletes personal information, including Google user data.`,
 };
 
-export default function PrivacyPage() {
+export default async function PrivacyPage() {
+  // What is stored depends on the server's settings, so read them now and not at build time.
+  await connection();
+  const savesYouTube = canSaveYouTube();
+  const savesInstagram = canSaveAccounts();
+
   return (
     <LegalPage title={`${BRAND_NAME} privacy policy`}>
       <LegalSection title="Introduction">
@@ -54,8 +62,11 @@ export default function PrivacyPage() {
           </li>
           <li>
             <span className="text-fg">Google data:</span> we use YouTube access only to upload the video you choose, add
-            its subtitles unless you turn them off, and add it to a playlist if you pick one. The only Google user data we
-            store is the ID and link of each video you upload, for your own Videos page.
+            its subtitles unless you turn them off, and add it to a playlist if you pick one. We store the ID and link of
+            each video you upload, for your own Videos page
+            {savesYouTube
+              ? ", and your channel's name, ID and picture address with an encrypted token, until you disconnect."
+              : ", and no other Google user data."}
           </li>
           <li>
             <span className="text-fg">Your control:</span> you decide what to upload or publish, and you have the right
@@ -66,8 +77,9 @@ export default function PrivacyPage() {
 
       <LegalSection id="youtube" title="Google user data AyahTV accesses">
         <p>
-          Connecting Google is optional. Upload to YouTube uses YouTube API Services. When you press Upload to YouTube,
-          Google asks you to grant AyahTV these permissions:
+          Connecting Google is optional. Upload to YouTube uses YouTube API Services. When you{" "}
+          {savesYouTube ? "connect a YouTube channel" : "press Upload to YouTube"}, Google asks you to grant AyahTV
+          these permissions:
         </p>
         <ul className="list-disc space-y-2 pl-5">
           <li>
@@ -75,27 +87,38 @@ export default function PrivacyPage() {
             &quot;Manage your YouTube videos&quot;, to upload the video and set its thumbnail.
           </li>
           <li>
-            Only if you leave subtitles on or choose a playlist:{" "}
+            {!savesYouTube && "Only if you leave subtitles on or choose a playlist: "}
             <span className="text-fg">https://www.googleapis.com/auth/youtube.force-ssl</span>, which Google describes
             as &quot;See, edit, and permanently delete your YouTube videos, ratings, comments and captions&quot;. AyahTV
-            uses it only to add subtitle tracks to the new video, list your playlist names, create a playlist you name,
+            uses it only to {savesYouTube && "read the name, ID and picture of the channel you connect, "}add subtitle tracks to the new video, list your playlist names, create a playlist you name,
             and add the new video to the playlist you pick. It never changes or deletes anything else.
           </li>
         </ul>
         <p>With these permissions AyahTV accesses only:</p>
         <ul className="list-disc space-y-2 pl-5">
-          <li>a temporary access token Google gives to your browser,</li>
+          {savesYouTube ? (
+            <>
+              <li>a refresh token, which keeps the channel connected, and temporary access tokens made from it,</li>
+              <li>the name, ID and picture of the channel you connect,</li>
+            </>
+          ) : (
+            <li>a temporary access token Google gives to your browser,</li>
+          )}
           <li>the ID of the new video, which YouTube returns after the upload, and</li>
           <li>the names and IDs of your playlists, if you open the playlist list.</li>
         </ul>
-        <p>AyahTV does not access your Google password, profile, email, contacts, comments, ratings, or other videos.</p>
+        <p>
+          AyahTV does not access your Google password, profile, email, contacts, comments, ratings, or other videos.
+        </p>
       </LegalSection>
 
       <LegalSection title="How AyahTV uses Google user data">
         <p>
           AyahTV uses Google user data for one feature: uploading the recitation video you made to your own YouTube
           channel, with the title, description, tags, thumbnail, audience, visibility, playlist and subtitles you
-          chose, showing you a link to the result, and listing that link on your own Videos page. AyahTV does not use Google user data for advertising of any kind, credit or lending decisions, or any
+          chose, showing you a link to the result, and listing that link on your own Videos page, and on your public
+          channel page if you pick the video there.{" "}
+          {savesYouTube && "The channel's name and picture show you which channels are connected. "}AyahTV does not use Google user data for advertising of any kind, credit or lending decisions, or any
           other purpose.
         </p>
         <p>
@@ -108,23 +131,45 @@ export default function PrivacyPage() {
         <p>
           AyahTV does not sell, rent, share, transfer or disclose Google user data to anyone, including data brokers,
           information resellers, advertisers and AI services. Your browser sends the video and its details straight to
-          YouTube, at your request. Hostinger, which hosts our database, stores the video IDs and links for us.
+          YouTube, at your request. Hostinger, which hosts our database, stores the video IDs and links
+          {savesYouTube && " and the connected channels"} for us. If you publish a channel page, the videos you pick for it
+          are public.
         </p>
       </LegalSection>
 
       <LegalSection title="How AyahTV stores and protects Google user data">
         <p>
           When an upload finishes, AyahTV stores the new video&apos;s ID and link in its database, under your account, so
-          your Videos page can list it. AyahTV stores no other Google user data. The access token stays in the memory of the
-          open page and never reaches the AyahTV server. Every connection to Google is encrypted with HTTPS, and AyahTV
-          asks for the broader playlist and subtitle permission only when you use those features.
+          your Videos page can list it.
         </p>
+        {savesYouTube ? (
+          <p>
+            For each channel you connect, AyahTV stores in its database the channel&apos;s name, ID and picture address,
+            the permissions you granted, and the refresh token. The token is encrypted with AES-256-GCM under a key kept
+            outside the database, and is never sent to a browser. When you upload, the AyahTV server asks Google for an
+            access token that lasts about an hour and gives it only to your signed-in browser, which keeps it in the
+            memory of the open page. Every connection to Google is encrypted with HTTPS.
+          </p>
+        ) : (
+          <p>
+            AyahTV stores no other Google user data. The access token stays in the memory of the open page and never
+            reaches the AyahTV server. Every connection to Google is encrypted with HTTPS, and AyahTV asks for the broader
+            playlist and subtitle permission only when you use those features.
+          </p>
+        )}
       </LegalSection>
 
       <LegalSection title="Retention and deletion of Google user data">
+        {savesYouTube && (
+          <p>
+            AyahTV keeps a connected channel until you disconnect it or your AyahTV account is deleted. Disconnect, in
+            your profile menu, tells Google to end AyahTV&apos;s access and deletes the channel&apos;s details and token
+            from the database at once. Deleting your AyahTV account deletes them too.
+          </p>
+        )}
         <p>
           AyahTV keeps the access token only while the page is open. Closing or reloading the page deletes the token,
-          and Google expires every token after about an hour. The playlist names disappear at the same time. AyahTV keeps the video ID and link until you delete the video
+          and Google expires every access token after about an hour. The playlist names disappear at the same time. AyahTV keeps the video ID and link until you delete the video
           from your Videos page or your account is deleted. Videos you uploaded stay on your channel until you delete
           them in YouTube.
         </p>
@@ -237,8 +282,11 @@ export default function PrivacyPage() {
         <p>Information from other services, only when you connect them:</p>
         <ul className="list-disc space-y-2 pl-5">
           <li>
-            <span className="text-fg">Google and YouTube:</span> a temporary access token, and the ID and link of the video you
-            uploaded. See &quot;Google user data AyahTV accesses&quot; above.
+            <span className="text-fg">Google and YouTube:</span>{" "}
+            {savesYouTube
+              ? "your channel's name, ID and picture, tokens for uploading to it,"
+              : "a temporary access token"}{" "}
+            and the ID and link of the video you uploaded. See &quot;Google user data AyahTV accesses&quot; above.
           </li>
           <li>
             <span className="text-fg">Instagram:</span> your account ID, username and an access token, the ID and link of each reel you
@@ -294,9 +342,11 @@ export default function PrivacyPage() {
 
       <LegalSection id="instagram" title="Instagram data">
         <p>
-          When you connect Instagram, AyahTV receives your account ID, username and an access token. These sit in an
-          encrypted cookie on your device for up to 60 days and are used only to post the reels you choose and, if you
-          allow it, read their numbers. AyahTV keeps no copy of them in a database.
+          When you connect Instagram, AyahTV receives your account ID, username and an access token, used only to post
+          the reels you choose and, if you allow it, read their numbers.{" "}
+          {savesInstagram
+            ? "They are stored in our database, with the token encrypted with AES-256-GCM under a key kept outside the database, until you disconnect or your AyahTV account is deleted. The token stops working after about 60 days, and then you connect again. An account connected before we stored them moves there from an encrypted cookie the next time you visit signed in."
+            : "These sit in an encrypted cookie on your device for up to 60 days. AyahTV keeps no copy of them in a database."}
         </p>
         <p>
           When you post a reel, AyahTV stores its ID and link in its database with the details of the video. If you
@@ -346,11 +396,11 @@ export default function PrivacyPage() {
           </li>
           <li>
             <span className="text-fg">Instagram cookie:</span> an encrypted cookie with your Instagram connection, kept
-            for up to 60 days.
+            for up to 60 days{savesInstagram && " and removed once the connection is saved to your account"}.
           </li>
           <li>
-            <span className="text-fg">Short-lived security cookies:</span> protect the Instagram connection while you
-            approve access.
+            <span className="text-fg">Short-lived security cookies:</span> protect the {savesYouTube && "YouTube or "}Instagram
+            connection while you approve access.
           </li>
           <li>
             <span className="text-fg">Browser storage:</span> remembers which guided tours you have finished, and keeps the audio and
@@ -435,7 +485,8 @@ export default function PrivacyPage() {
       <LegalSection title="Service providers">
         <ul className="list-disc space-y-2 pl-5">
           <li>
-            <span className="text-fg">Hostinger:</span> hosts the website and database, and sends sign-in and team invitation
+            <span className="text-fg">Hostinger:</span> hosts the website and database
+            {savesYouTube && ", including connected YouTube channels with their encrypted tokens"}, and sends sign-in and team invitation
             emails.
           </li>
           <li>
@@ -460,8 +511,9 @@ export default function PrivacyPage() {
           </li>
         </ul>
         <p>
-          Hostinger stores the IDs and links of the YouTube videos you upload, as part of our database. No other provider
-          receives Google user data from us. Each one handles information under its own privacy
+          Hostinger stores the IDs and links of the YouTube videos you upload
+          {savesYouTube && ", and the channels you connect"}, as part of our database. No other provider receives Google
+          user data from us. Each one handles information under its own privacy
           policy.
         </p>
       </LegalSection>
@@ -511,12 +563,20 @@ export default function PrivacyPage() {
             <span className="text-fg">Audio sent for timing:</span> used for the request and not published.
           </li>
           <li>
+            {savesYouTube && (
+              <>
+                <span className="text-fg">Connected YouTube channels:</span> until you disconnect or your account is
+                deleted.{" "}
+              </>
+            )}
             <span className="text-fg">Google access token:</span> in the memory of the open page only, until you close
             or reload the page or the token expires after about an hour.
           </li>
           <li>
-            <span className="text-fg">Instagram connection:</span> up to 60 days in your own browser, or until you
-            disconnect.
+            <span className="text-fg">Instagram connection:</span>{" "}
+            {savesInstagram
+              ? "until you disconnect or your account is deleted."
+              : "up to 60 days in your own browser, or until you disconnect."}
           </li>
           <li>
             <span className="text-fg">Instagram videos:</span> deleted from temporary storage once Instagram publishes
@@ -532,14 +592,19 @@ export default function PrivacyPage() {
       <LegalSection id="delete" title="Delete your data">
         <ul className="list-disc space-y-2 pl-5">
           <li>
-            <span className="text-fg">Instagram:</span> choose Post to Instagram on a finished video, then Disconnect,
-            or clear the cookies for this site. Both delete the connection at once. Delete the links and counts of your
-            reels on the Videos page. Also remove AyahTV under
-            Integrations, Connected apps in your Meta business settings.
+            <span className="text-fg">Instagram:</span>{" "}
+            {savesInstagram
+              ? "choose Disconnect next to the account in your profile menu."
+              : "choose Post to Instagram on a finished video, then Disconnect, or clear the cookies for this site."}{" "}
+            This deletes the connection at once. Delete the links and counts of your reels on the Videos page. Also remove
+            AyahTV under Integrations, Connected apps in your Meta business settings.
           </li>
           <li>
-            <span className="text-fg">YouTube:</span> delete a video on the Videos page to delete its ID and link from AyahTV.
-            Remove access in your Google security settings.
+            <span className="text-fg">YouTube:</span> delete a video on the Videos page to delete its ID and link from
+            AyahTV.{" "}
+            {savesYouTube &&
+              "Choose Disconnect next to the channel in your profile menu to end our access at Google and delete the stored channel and token at once. "}
+            You can also remove access in your Google security settings.
           </li>
           <li>
             <span className="text-fg">Account and recitations:</span> delete your own recitations in the Library.
@@ -599,7 +664,10 @@ export default function PrivacyPage() {
       <LegalSection title="Security">
         <p>
           Connections to AyahTV are encrypted with HTTPS. Sign-in links and sessions are stored only as one-way hashes,
-          the Instagram connection is stored in an encrypted cookie, and access to the database is limited to the people
+          {savesInstagram
+            ? "tokens for connected social accounts are stored encrypted"
+            : "the Instagram connection is stored in an encrypted cookie"}
+          , and access to the database is limited to the people
           who run the site. No method of sending or storing information is perfectly secure, so we are unable to
           guarantee absolute security. If a breach affects your information, we will tell you where the law requires.
         </p>

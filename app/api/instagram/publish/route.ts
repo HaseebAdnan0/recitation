@@ -1,17 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
-import { connectedAccount, createReel, InstagramError, ownsVideo } from "@/lib/publish/instagram-server";
+import { connectedAccount, readAccountId } from "@/lib/publish/instagram-accounts";
+import { createReel, InstagramError, ownsVideo } from "@/lib/publish/instagram-server";
 import { INSTAGRAM_MAX_BYTES } from "@/lib/publish/limits";
 import { readReelOptions, reelProblem } from "@/lib/publish/reel";
 import { deleteObject, objectSize, publicUrl } from "@/lib/storage/r2";
 
 export const runtime = "nodejs";
 
-/** POST { key, ...ReelOptions } — hand an uploaded video to Instagram. */
+/** POST { accountId, key, ...ReelOptions } — hand an uploaded video to Instagram. */
 export async function POST(req: NextRequest) {
-  const account = await connectedAccount();
+  const body = await req.json().catch(() => null);
+  const account = await connectedAccount(readAccountId(body));
   if (!account) return NextResponse.json({ error: "Connect Instagram first." }, { status: 401 });
 
-  const body = await req.json().catch(() => null);
   const key = String(body?.key ?? "");
   const reel = readReelOptions(body);
   if (!ownsVideo(account, key)) {

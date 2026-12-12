@@ -1,6 +1,11 @@
-/** Tells open pages what happened in the Instagram popup, and when the account is disconnected. */
-export const INSTAGRAM_CHANNEL = "ayahtv-instagram";
+import type { Platform } from "@/lib/publish/accounts";
 
-export type InstagramResult = "connected" | "cancelled" | "failed";
+/** Tells open pages what happened in a platform's sign-in popup, and when an account is disconnected. */
+export function accountChannel(platform: Platform): string {
+  return `ayahtv-${platform}`;
+}
 
-export type InstagramMessage = InstagramResult | "disconnected";
+/** "limit" means the plan has no room for another account. */
+export type ConnectResult = "connected" | "cancelled" | "failed" | "limit";
+
+export type AccountMessage = ConnectResult | "disconnected";

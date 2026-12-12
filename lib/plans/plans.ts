@@ -20,6 +20,8 @@ export interface Plan {
   seats: number;
   /** Autopilots running at once. */
   autopilots: number;
+  /** Social accounts a person can keep connected on each platform. */
+  accountsPerPlatform: number;
   features: readonly PlanFeature[];
 }
 
@@ -31,8 +33,17 @@ const AGENCY_FEATURES: readonly PlanFeature[] = [...TEAM_FEATURES, "clientApprov
 
 /** Every plan, cheapest first. */
 export const PLANS: Record<PlanId, Plan> = {
-  free: { id: "free", name: "Free", monthlyPrice: 0, aiMinutes: 100, seats: 1, autopilots: 0, features: [] },
-  pro: { id: "pro", name: "Pro", monthlyPrice: 8, aiMinutes: 1000, seats: 1, autopilots: 0, features: PRO_FEATURES },
+  free: { id: "free", name: "Free", monthlyPrice: 0, aiMinutes: 100, seats: 1, autopilots: 0, accountsPerPlatform: 1, features: [] },
+  pro: {
+    id: "pro",
+    name: "Pro",
+    monthlyPrice: 8,
+    aiMinutes: 1000,
+    seats: 1,
+    autopilots: 0,
+    accountsPerPlatform: 1,
+    features: PRO_FEATURES,
+  },
   team: {
     id: "team",
     name: "Team",
@@ -40,6 +51,7 @@ export const PLANS: Record<PlanId, Plan> = {
     aiMinutes: 3000,
     seats: 5,
     autopilots: 1,
+    accountsPerPlatform: 3,
     features: TEAM_FEATURES,
   },
   agency: {
@@ -49,6 +61,7 @@ export const PLANS: Record<PlanId, Plan> = {
     aiMinutes: 20_000,
     seats: 20,
     autopilots: 10,
+    accountsPerPlatform: 10,
     features: AGENCY_FEATURES,
   },
 };

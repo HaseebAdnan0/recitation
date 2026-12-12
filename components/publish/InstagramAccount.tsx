@@ -5,18 +5,19 @@ import { FormError } from "@/components/publish/PublishForm";
 import { InstagramIcon } from "@/components/publish/InstagramIcon";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
-import { useInstagramConnection } from "@/hooks/useInstagramConnection";
+import { useAccountConnection } from "@/hooks/useAccountConnection";
 import { usePublishing } from "@/hooks/usePublishing";
 
 /** A button that shows whether Instagram is connected, and opens a dialog to change that. */
 export function InstagramAccount() {
   const { instagram } = usePublishing();
-  const { error, connect, disconnect } = useInstagramConnection();
+  const { error, connect, disconnect } = useAccountConnection("instagram", instagram?.limit ?? 1);
   const [open, setOpen] = useState(false);
 
   if (!instagram) return null;
-  const { username } = instagram;
-  const label = username ? `@${username}` : "Connect Instagram";
+  const account = instagram.accounts.find(({ status }) => status === "ready");
+  const username = account?.name;
+  const label = username ?? "Connect Instagram";
 
   return (
     <>
@@ -36,7 +37,7 @@ export function InstagramAccount() {
           <p className="text-sm leading-relaxed text-muted">
             {username ? (
               <>
-                Connected as <span className="text-fg">@{username}</span>
+                Connected as <span className="text-fg">{username}</span>
               </>
             ) : (
               "Post your videos as reels. Needs a Business or Creator account in a Meta business portfolio."
@@ -44,8 +45,8 @@ export function InstagramAccount() {
           </p>
           {error && <FormError>{error}</FormError>}
           <div className="flex justify-end">
-            {username ? (
-              <Button variant="secondary" onClick={() => void disconnect()}>
+            {account ? (
+              <Button variant="secondary" onClick={() => void disconnect(account.id)}>
                 Disconnect
               </Button>
             ) : (
