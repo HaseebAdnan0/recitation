@@ -9,7 +9,7 @@ export function PlanComparison() {
       <table className="w-full min-w-[32rem] text-sm">
         <thead>
           <tr className="border-b border-border-strong">
-            <th scope="col" className="py-3 pr-4 text-left font-normal text-muted">
+            <th scope="col" className="py-3 pe-4 text-start font-normal text-muted">
               Feature
             </th>
             {Object.values(PLANS).map(({ id, name }) => (
@@ -22,7 +22,7 @@ export function PlanComparison() {
         <tbody>
           {PLAN_COMPARISON.map(({ label, values }) => (
             <tr key={label} className="border-b border-border">
-              <th scope="row" className="py-3 pr-4 text-left font-normal text-muted">
+              <th scope="row" className="py-3 pe-4 text-start font-normal text-muted">
                 {label}
               </th>
               {values.map((value, column) => (

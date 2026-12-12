@@ -529,7 +529,7 @@ export function ClipFinder() {
                 accept="audio/*,video/*"
                 onChange={(e) => loadFile(e.target.files?.[0] ?? null)}
                 disabled={working}
-                className="block w-full text-sm text-muted file:mr-4 file:rounded-lg file:border-0 file:bg-surface-2 file:px-4 file:py-2 file:text-sm file:text-fg"
+                className="block w-full text-sm text-muted file:me-4 file:rounded-lg file:border-0 file:bg-surface-2 file:px-4 file:py-2 file:text-sm file:text-fg"
               />
             </div>
           ) : (
@@ -611,7 +611,7 @@ export function ClipFinder() {
         </div>
 
         <div className="flex items-center justify-end gap-3">
-          {error && <p className="mr-auto text-sm text-red-300"><MessageText text={error} /></p>}
+          {error && <p className="me-auto text-sm text-red-300"><MessageText text={error} /></p>}
           {missing && <p className="text-xs text-muted">{missing}</p>}
           {isShareable && <ShareLink path={() => window.location.pathname + window.location.search} />}
           <div data-tour="clips-find">

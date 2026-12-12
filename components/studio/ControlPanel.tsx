@@ -180,7 +180,7 @@ export function ControlPanel({
               onChange={(v) => updateConfig(v ? { showTranslation: true } : { showTranslation: false, showArabic: true })}
             />
             {config.showTranslation && (
-              <div className="space-y-3 border-l border-border pl-3">
+              <div className="space-y-3 border-s border-border ps-3">
                 <TranslationPicker value={config.translationId} onChange={setTranslationId} />
                 <Slider
                   label="Translation size"
@@ -226,7 +226,7 @@ export function ControlPanel({
                 <path d="M6 9l6 6 6-6" />
               </svg>
             </summary>
-            <div className="mt-3 space-y-3 border-l border-border pl-3">
+            <div className="mt-3 space-y-3 border-s border-border ps-3">
               <Slider
                 label="Strength"
                 value={Math.round(config.shadowOpacity * 100)}

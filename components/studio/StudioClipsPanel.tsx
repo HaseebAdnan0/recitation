@@ -227,7 +227,7 @@ export function StudioClipsPanel({ primarySource }: { primarySource: StudioSourc
                 >
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="truncate text-xs font-medium text-fg">
-                      <span className="mr-1.5 font-display text-gold">{idx + 1}</span>
+                      <span className="me-1.5 font-display text-gold">{idx + 1}</span>
                       {surah?.nameSimple ?? `Surah ${item.clip.surah}`}{" "}
                       {fromAyah === toAyah ? fromAyah : `${fromAyah} to ${toAyah}`}
                     </span>

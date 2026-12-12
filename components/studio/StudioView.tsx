@@ -395,7 +395,7 @@ export function StudioView() {
             href={singlePassage && primarySurah && !isCustom ? `/surah/${primarySurah.number}` : "/"}
             className="flex shrink-0 items-center gap-1.5 text-sm text-muted transition-colors hover:text-fg"
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="rtl:-scale-x-100">
               <path d="M15 18l-6-6 6-6" />
             </svg>
             Back
@@ -459,7 +459,7 @@ export function StudioView() {
         </main>
 
         {/* Right Inspector */}
-        <aside className="flex w-full flex-col border-t border-border bg-bg-soft lg:min-h-0 lg:w-[370px] lg:border-l lg:border-t-0">
+        <aside className="flex w-full flex-col border-t border-border bg-bg-soft lg:min-h-0 lg:w-[370px] lg:border-s lg:border-t-0">
           <div className="flex-1 overflow-y-auto p-4 lg:min-h-0">
             <ControlPanel
               tab={inspectorTab}
@@ -510,7 +510,7 @@ export function StudioView() {
                   setGuide(option);
                   setTourOpen(true);
                 }}
-                className="w-full rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-white/[0.06]"
+                className="w-full rounded-xl px-3 py-2.5 text-start transition-colors hover:bg-white/[0.06]"
               >
                 <span className="block text-sm font-medium text-fg">{option.label}</span>
                 <span className="block text-xs text-muted">{option.summary}</span>

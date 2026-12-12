@@ -98,7 +98,7 @@ export function ReportDialog({
                     type="button"
                     onClick={() => setReason(r.value)}
                     className={cn(
-                      "rounded-xl border px-3 py-2 text-left text-sm transition-colors",
+                      "rounded-xl border px-3 py-2 text-start text-sm transition-colors",
                       reason === r.value
                         ? "border-emerald/60 bg-emerald/10 text-emerald"
                         : "border-border bg-surface text-muted hover:border-border-strong hover:text-fg",

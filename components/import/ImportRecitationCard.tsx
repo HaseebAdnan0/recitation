@@ -536,8 +536,8 @@ export function ImportRecitationCard() {
                     onDragLeave={() => setDragTarget(null)}
                     onDrop={onDropOnField}
                     className={cn(
-                      "flex w-full items-center justify-between gap-3 rounded-xl border border-border bg-surface px-3 py-2.5 text-left text-sm transition-colors hover:border-border-strong",
-                      file && "pr-10",
+                      "flex w-full items-center justify-between gap-3 rounded-xl border border-border bg-surface px-3 py-2.5 text-start text-sm transition-colors hover:border-border-strong",
+                      file && "pe-10",
                       dragTarget === "field" && "border-dashed border-gold",
                     )}
                   >
@@ -558,7 +558,7 @@ export function ImportRecitationCard() {
                       type="button"
                       onClick={clearFile}
                       aria-label="Remove audio file"
-                      className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted outline-none transition-colors hover:text-fg focus-visible:ring-2 focus-visible:ring-emerald/40"
+                      className="absolute end-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted outline-none transition-colors hover:text-fg focus-visible:ring-2 focus-visible:ring-emerald/40"
                     >
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                         <path d="M18 6 6 18M6 6l12 12" />

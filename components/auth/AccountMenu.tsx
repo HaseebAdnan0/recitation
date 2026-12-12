@@ -17,7 +17,7 @@ const LINKS = [
 const ADMIN_LINK = { href: "/admin", label: "Admin" };
 
 const ITEM_CLASS =
-  "block w-full rounded-lg px-2.5 py-2 text-left text-sm text-fg outline-none transition-colors hover:bg-white/5 focus-visible:bg-white/5";
+  "block w-full rounded-lg px-2.5 py-2 text-start text-sm text-fg outline-none transition-colors hover:bg-white/5 focus-visible:bg-white/5";
 
 /** The signed-in user's button in the header: account pages, social accounts and signing out. */
 export function AccountMenu({ user }: { user: SessionUser }) {
@@ -44,7 +44,7 @@ export function AccountMenu({ user }: { user: SessionUser }) {
         {name.charAt(0)}
       </button>
       {open && (
-        <div className="absolute right-0 z-50 mt-2 w-[min(19rem,calc(100vw-2.5rem))] divide-y divide-border rounded-xl border border-border bg-bg-soft shadow-2xl">
+        <div className="absolute end-0 z-50 mt-2 w-[min(19rem,calc(100vw-2.5rem))] divide-y divide-border rounded-xl border border-border bg-bg-soft shadow-2xl">
           <div className="px-3.5 py-3">
             <p className="truncate text-sm text-fg">{name}</p>
             <p className="text-xs text-muted">{PLANS[user.plan].name} plan</p>

@@ -139,17 +139,17 @@ export function BackgroundPanel({
                         className="h-full w-full object-cover transition-transform group-hover:scale-105"
                       />
                       {r.type === "video" && r.durationSec !== undefined && (
-                        <span className="absolute bottom-1 right-1 rounded-md bg-black/70 px-1.5 py-0.5 text-xs font-medium text-white">
+                        <span className="absolute bottom-1 end-1 rounded-md bg-black/70 px-1.5 py-0.5 text-xs font-medium text-white">
                           {formatEstimate(r.durationSec * 1000)}
                         </span>
                       )}
                       {!selected && (
-                        <span className="absolute left-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-black/70 text-sm leading-none text-white">
+                        <span className="absolute start-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-black/70 text-sm leading-none text-white">
                           +
                         </span>
                       )}
                       {selected && (
-                        <span className="absolute left-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-emerald text-black">
+                        <span className="absolute start-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-emerald text-black">
                           <span className="text-xs font-semibold tabular-nums">{place}</span>
                         </span>
                       )}

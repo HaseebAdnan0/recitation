@@ -139,7 +139,7 @@ export function SurahView({ surahNumber }: { surahNumber: number }) {
         <div className="arabic text-5xl text-gold sm:text-6xl">{surah.nameArabic}</div>
         <h1 className="mt-4 font-display text-3xl text-fg sm:text-4xl">
           {surah.nameSimple}
-          <span className="ml-2 text-muted">({surah.nameEnglish})</span>
+          <span className="ms-2 text-muted">({surah.nameEnglish})</span>
         </h1>
         <p className="mt-3 text-xs text-faint">
           {surah.versesCount} ayahs, {placeLabel(surah.revelationPlace)}
@@ -164,7 +164,7 @@ export function SurahView({ surahNumber }: { surahNumber: number }) {
           <span className="text-sm text-muted">
             <span className="text-fg">{selectedCount}</span> {ayahCountLabel(selectedCount)} selected
           </span>
-          <div className="ml-auto flex items-center gap-3">
+          <div className="ms-auto flex items-center gap-3">
             <div className="hidden items-center gap-2 sm:flex">
               <Eyebrow>Translation</Eyebrow>
               <div className="w-80">
@@ -261,7 +261,7 @@ export function SurahView({ surahNumber }: { surahNumber: number }) {
             type="button"
             onClick={openStudio}
             className={cn(
-              "flex items-center gap-3 rounded-full border border-emerald/40 bg-bg-soft/95 py-2.5 pl-5 pr-2.5",
+              "flex items-center gap-3 rounded-full border border-emerald/40 bg-bg-soft/95 py-2.5 ps-5 pe-2.5",
               "shadow-2xl backdrop-blur transition-colors hover:border-emerald",
               "outline-none focus-visible:ring-2 focus-visible:ring-emerald/50",
             )}
@@ -272,7 +272,7 @@ export function SurahView({ surahNumber }: { surahNumber: number }) {
             </span>
             <span className="flex items-center gap-1.5 rounded-full bg-gold px-4 py-1.5 text-sm font-medium text-black">
               Open studio
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="rtl:-scale-x-100">
                 <path d="M5 12h14M13 6l6 6-6 6" />
               </svg>
             </span>

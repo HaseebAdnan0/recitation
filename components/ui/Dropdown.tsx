@@ -20,7 +20,7 @@ export interface DropdownOption<T extends string> {
 const SEARCHABLE_OPTIONS = 12;
 
 const OPTION_CLASS =
-  "flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm transition-colors hover:bg-white/5";
+  "flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-start text-sm transition-colors hover:bg-white/5";
 
 /** A button that opens a list to choose from. */
 export function Dropdown<T extends string>({
@@ -65,7 +65,7 @@ export function Dropdown<T extends string>({
         className="flex h-10 w-full items-center gap-1.5 rounded-xl border border-border bg-surface px-2 text-sm text-fg outline-none transition-colors hover:border-border-strong focus-visible:ring-2 focus-visible:ring-emerald/40"
       >
         {selected?.icon}
-        <span className={cn("min-w-0 flex-1 truncate text-left", !selected && "text-muted")}>
+        <span className={cn("min-w-0 flex-1 truncate text-start", !selected && "text-muted")}>
           {selected?.label ?? placeholder}
         </span>
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0 text-muted" aria-hidden>
@@ -76,7 +76,7 @@ export function Dropdown<T extends string>({
         <div
           className={cn(
             "absolute z-30 mt-1 w-max min-w-full max-w-[min(22rem,calc(100vw-2.5rem))] rounded-xl border border-border bg-bg-soft p-1 shadow-2xl",
-            align === "right" ? "right-0" : "left-0",
+            align === "right" ? "end-0" : "start-0",
           )}
         >
           {options.length > SEARCHABLE_OPTIONS && (
@@ -97,7 +97,7 @@ export function Dropdown<T extends string>({
                   {option.icon}
                   <span className="min-w-0 flex-1 truncate">{option.label}</span>
                   {option.tag}
-                  {option.detail && <span className="whitespace-nowrap pl-3 text-xs tabular-nums text-muted">{option.detail}</span>}
+                  {option.detail && <span className="whitespace-nowrap ps-3 text-xs tabular-nums text-muted">{option.detail}</span>}
                 </>
               );
               if (option.href) {

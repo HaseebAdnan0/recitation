@@ -74,7 +74,7 @@ export function ClipCard({
       <header className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="font-display text-lg text-gold">{rank}</span>
         <span className="text-sm text-fg">{passageLabel(surah, clip)}</span>
-        <span className="ml-auto text-xs text-muted tabular-nums">{(durationMs / 1000).toFixed(1)}s</span>
+        <span className="ms-auto text-xs text-muted tabular-nums">{(durationMs / 1000).toFixed(1)}s</span>
       </header>
 
       <div className="flex items-center gap-2 text-xs text-muted">
@@ -105,7 +105,7 @@ export function ClipCard({
           onChange={(e) => onSeek(Number(e.target.value))}
           className="h-1 min-w-0 flex-1 cursor-pointer accent-emerald"
         />
-        <span className="w-20 shrink-0 text-right text-xs tabular-nums text-muted">
+        <span className="w-20 shrink-0 text-end text-xs tabular-nums text-muted">
           {formatDuration(positionMs)} / {formatDuration(durationMs)}
         </span>
       </div>
@@ -139,7 +139,7 @@ export function ClipCard({
           ) : (
             translation.map((ayah) => (
               <p key={ayah.number}>
-                <span className="mr-2 text-xs text-gold">{ayah.number}</span>
+                <span className="me-2 text-xs text-gold">{ayah.number}</span>
                 {ayah.text}
               </p>
             ))
