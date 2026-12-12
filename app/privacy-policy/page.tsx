@@ -45,8 +45,8 @@ export default function PrivacyPage() {
             train AI models.
           </li>
           <li>
-            <span className="text-fg">Google data:</span> we use YouTube access only to upload the video you choose, and
-            we store no Google user data.
+            <span className="text-fg">Google data:</span> we use YouTube access only to upload the video you choose and,
+            if you ask, add it to a playlist and add its subtitles. We store no Google user data.
           </li>
           <li>
             <span className="text-fg">Your control:</span> you decide what to upload or publish, and you have the right
@@ -58,27 +58,35 @@ export default function PrivacyPage() {
       <LegalSection id="youtube" title="Google user data AyahTV accesses">
         <p>
           Connecting Google is optional. Upload to YouTube uses YouTube API Services. When you press Upload to YouTube,
-          Google asks you to grant AyahTV one permission:
+          Google asks you to grant AyahTV this permission:
         </p>
         <ul className="list-disc space-y-2 pl-5">
           <li>
             <span className="text-fg">https://www.googleapis.com/auth/youtube.upload</span>, which Google describes as
-            &quot;Manage your YouTube videos&quot;.
+            &quot;Manage your YouTube videos&quot;, to upload the video and set its thumbnail.
+          </li>
+          <li>
+            Only if you choose a playlist or turn on subtitles:{" "}
+            <span className="text-fg">https://www.googleapis.com/auth/youtube.force-ssl</span>, which Google describes
+            as &quot;See, edit, and permanently delete your YouTube videos, ratings, comments and captions&quot;. AyahTV
+            uses it only to list your playlist names, create a playlist you name, add the new video to the playlist
+            you pick, and add subtitle tracks to the new video. It never changes or deletes anything else.
           </li>
         </ul>
-        <p>With this permission AyahTV accesses only:</p>
+        <p>With these permissions AyahTV accesses only:</p>
         <ul className="list-disc space-y-2 pl-5">
-          <li>a temporary access token Google gives to your browser, and</li>
-          <li>the ID of the new video, which YouTube returns after the upload.</li>
+          <li>a temporary access token Google gives to your browser,</li>
+          <li>the ID of the new video, which YouTube returns after the upload, and</li>
+          <li>the names and IDs of your playlists, if you open the playlist list.</li>
         </ul>
-        <p>AyahTV does not access your Google password, profile, email, contacts, channel details, or other videos.</p>
+        <p>AyahTV does not access your Google password, profile, email, contacts, comments, ratings, or other videos.</p>
       </LegalSection>
 
       <LegalSection title="How AyahTV uses Google user data">
         <p>
           AyahTV uses Google user data for one feature: uploading the recitation video you made to your own YouTube
-          channel, with the title, description, audience and visibility you entered, and showing you a link to the
-          result. AyahTV does not use Google user data for advertising of any kind, credit or lending decisions, or any
+          channel, with the title, description, tags, thumbnail, audience, visibility, playlist and subtitles you
+          chose, and showing you a link to the result. AyahTV does not use Google user data for advertising of any kind, credit or lending decisions, or any
           other purpose.
         </p>
         <p>
@@ -99,14 +107,14 @@ export default function PrivacyPage() {
         <p>
           AyahTV stores no Google user data on its servers or in a database. The access token stays in the memory of the
           open page and never reaches the AyahTV server. Every connection to Google is encrypted with HTTPS, and AyahTV
-          asks for the narrowest permission YouTube offers for uploads.
+          asks for the broader playlist and subtitle permission only when you use those features.
         </p>
       </LegalSection>
 
       <LegalSection title="Retention and deletion of Google user data">
         <p>
           AyahTV keeps the access token only while the page is open. Closing or reloading the page deletes the token,
-          and Google expires every token after about an hour. The video ID disappears at the same time. Videos you
+          and Google expires every token after about an hour. The video ID and playlist names disappear at the same time. Videos you
           uploaded stay on your channel until you delete them in YouTube.
         </p>
         <p>
