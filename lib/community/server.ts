@@ -11,9 +11,12 @@ import type {
   CommunitySort,
   UserRole,
 } from "@/lib/community/types";
+import { getSurahs } from "@/lib/quran/api";
+import { matchesSurah } from "@/lib/quran/search";
 import type { VerseTiming } from "@/lib/types";
 
 export const PAGE_SIZE = 24;
+const MAX_SEARCH_WORDS = 8;
 
 interface RecitationRow {
   id: string;
@@ -71,7 +74,22 @@ function parseTimings(value: unknown): VerseTiming[] {
   return [];
 }
 
+/** SQL that is true where every word typed is in the title, reciter or surah name. */
+export function searchCondition(search: string): { sql: string; args: string[] } {
+  const words = search.split(/\s+/).filter(Boolean).slice(0, MAX_SEARCH_WORDS);
+  const args: string[] = [];
+  const conditions = words.map((word) => {
+    const pattern = `%${word.replace(/[\\%_]/g, "\\$&")}%`;
+    args.push(pattern, pattern);
+    const surahs = getSurahs().filter((surah) => matchesSurah(surah, word));
+    const inSurah = surahs.length > 0 ? ` OR r.surah_number IN (${surahs.map(({ number }) => number).join(", ")})` : "";
+    return `(r.title LIKE ? OR r.reciter_name LIKE ?${inSurah})`;
+  });
+  return { sql: conditions.join(" AND "), args };
+}
+
 export interface ListParams {
+  search?: string;
   reciter?: string;
   surah?: number;
   sort?: CommunitySort;
@@ -96,6 +114,11 @@ export async function listRecitations(
   if (params.surah) {
     where.push("r.surah_number = ?");
     args.push(params.surah);
+  }
+  const search = searchCondition(params.search ?? "");
+  if (search.sql) {
+    where.push(search.sql);
+    args.push(...search.args);
   }
 
   const order =

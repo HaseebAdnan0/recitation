@@ -40,9 +40,9 @@ custom uploaded audio.
   reviewable boundaries when no key is set).
 - **Community** (optional, needs the backend env below): sign in with a
   passwordless email link, **publish** your imported recitation publicly (with an
-  optional "post anonymously"), browse the `/community` feed, **filter by reciter**,
+  optional "post anonymously"), browse them in the Library (From: Shared by people), **filter by reciter**,
   **upvote**, open any recitation in the Studio, and **report** content. Admins get
-  a moderation queue at `/admin/reports`. Audio is stored in **Cloudflare R2**;
+  a dashboard at `/admin` with the moderation queue and plan grants. Audio is stored in **Cloudflare R2**;
   accounts, recitations, and upvotes in **MySQL**. When these env vars are unset the
   feature self-disables and the rest of the app is unaffected.
 
@@ -104,11 +104,10 @@ app/                     # routes
   api/auth/*             # passwordless magic-link auth (request/callback/me/signout)
   api/recitations/*      # publish (create-upload + finalize), feed, detail,
                          #   delete, upvote, report
-  api/reciters/route.ts  # distinct reciter labels for the Community filter
+  api/reciters/route.ts  # distinct reciter labels for the Library filter
   api/admin/reports/*    # moderation queue (admin only)
   clips/page.tsx         # clip finder for long recitations
-  community/page.tsx     # public Community feed
-  admin/reports/page.tsx # moderation queue UI
+  admin/                 # overview, moderation queue, plan grants
 components/              # ui/, library/, surah/, studio/, import/, auth/,
                          #   community/, admin/, layout/ (SiteHeader),
                          #   passage/ (stop-point warnings, word trimmer), clips/

@@ -31,7 +31,7 @@ export default function TermsPage() {
 
       <LegalSection title="Your content">
         <p>
-          You keep the rights to everything you upload. Publishing a recitation to the Community lets AyahTV store and
+          You keep the rights to everything you upload. Publishing a recitation to the Library lets AyahTV store and
           play the recording for other visitors, and lets them make videos with the recitation.
         </p>
         <p>

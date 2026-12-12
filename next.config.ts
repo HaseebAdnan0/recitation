@@ -27,6 +27,7 @@ const nextConfig: NextConfig = {
     return [
       { source: "/privacy", destination: "/privacy-policy", permanent: true },
       { source: "/recordings", destination: "/#library", permanent: false },
+      { source: "/community", destination: "/?from=shared#library", permanent: false },
     ];
   },
 };
