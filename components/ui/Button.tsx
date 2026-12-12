@@ -3,7 +3,7 @@
 import { forwardRef } from "react";
 import { cn } from "@/lib/utils";
 
-type Variant = "primary" | "secondary" | "ghost" | "gold" | "emerald" | "danger";
+type Variant = "primary" | "secondary" | "ghost" | "gold" | "emerald" | "danger" | "onWhite";
 type Size = "sm" | "md" | "lg";
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -20,6 +20,7 @@ const VARIANTS: Record<Variant, string> = {
   gold: "bg-gold text-black hover:bg-gold/90 disabled:bg-surface-2 disabled:text-muted disabled:ring-1 disabled:ring-inset disabled:ring-border",
   emerald: "bg-emerald text-black hover:bg-emerald/90 disabled:bg-surface-2 disabled:text-muted disabled:ring-1 disabled:ring-inset disabled:ring-border",
   danger: "bg-red-500/90 text-white hover:bg-red-500",
+  onWhite: "bg-black text-white hover:bg-black/85 disabled:bg-black/10 disabled:text-black/65",
 };
 
 const SIZES: Record<Size, string> = {

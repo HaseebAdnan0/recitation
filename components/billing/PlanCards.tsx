@@ -5,14 +5,16 @@ import { useEffect, useState } from "react";
 import { SignInDialog } from "@/components/auth/SignInDialog";
 import { useBilling } from "@/components/billing/useBilling";
 import { Button, buttonClass } from "@/components/ui/Button";
+import { CheckIcon } from "@/components/ui/CheckIcon";
 import { Spinner } from "@/components/ui/Modal";
 import { loadPaddle, postBilling } from "@/lib/billing/client";
-import { planPoints, planPrice } from "@/lib/plans/describe";
-import { isPaidPlan, PLANS, type PaidPlanId, type Plan } from "@/lib/plans/plans";
+import { PLAN_TAGLINES, planBefore, planPoints, planPrice } from "@/lib/plans/describe";
+import { isPaidPlan, PLANS, type PaidPlanId, type Plan, type PlanId } from "@/lib/plans/plans";
 import { cn } from "@/lib/utils";
 
 /** Paddle puts this in the address of payment links it emails. */
 const PAYMENT_LINK_PARAM = "_ptxn";
+const RECOMMENDED: PlanId = "pro";
 
 export function PlanCards() {
   const { user, status, busy, error, run, settle } = useBilling();
@@ -57,13 +59,25 @@ export function PlanCards() {
   }
 
   function action({ id, name }: Plan) {
-    if (user?.plan === id) return <PlanNote>Your plan</PlanNote>;
-    if (!isPaidPlan(id)) return <PlanLink href="/studio">Make a video</PlanLink>;
-    if (status && !paddle) return <PlanNote>Not open yet</PlanNote>;
-    if (subscription?.paused || subscription?.endsAt) return <PlanLink href="/account">Manage your plan</PlanLink>;
-    if (!subscription && user?.plan === "team") return <PlanNote>Included in Team</PlanNote>;
+    const variant = id === RECOMMENDED ? "onWhite" : "secondary";
+    const note = (text: string) => (
+      <Button disabled variant={variant}>
+        {text}
+      </Button>
+    );
+    const link = (href: string, text: string) => (
+      <Link href={href} className={buttonClass({ variant })}>
+        {text}
+      </Link>
+    );
+
+    if (user?.plan === id) return note("Your plan");
+    if (!isPaidPlan(id)) return link("/studio", "Make a video");
+    if (status && !paddle) return note("Not open yet");
+    if (subscription?.paused || subscription?.endsAt) return link("/account", "Manage your plan");
+    if (!subscription && user?.plan === "team") return note("Included in Team");
     return (
-      <Button variant="primary" disabled={!status || busy} onClick={() => choose(id)}>
+      <Button variant={variant} disabled={!status || busy} onClick={() => choose(id)}>
         {busy && chosen === id && <Spinner className="h-4 w-4" />}
         {subscription ? `Switch to ${name}` : `Get ${name}`}
       </Button>
@@ -74,47 +88,51 @@ export function PlanCards() {
     <>
       {error && <p className="mb-4 text-sm text-red-300">{error}</p>}
       <div className="grid gap-4 md:grid-cols-3">
-        {Object.values(PLANS).map((plan) => (
-          <section
-            key={plan.id}
-            className={cn(
-              "flex flex-col gap-4 rounded-2xl border bg-surface p-5",
-              user?.plan === plan.id ? "border-emerald/60" : "border-border",
-            )}
-          >
-            <div>
-              <h2 className="font-medium text-fg">{plan.name}</h2>
-              <p className="mt-1 text-sm text-muted">
-                <span className="text-3xl font-semibold text-fg">${plan.monthlyPrice}</span> a month
+        {Object.values(PLANS).map((plan) => {
+          const isRecommended = plan.id === RECOMMENDED;
+          const quiet = isRecommended ? "text-black/65" : "text-muted";
+          const before = planBefore(plan);
+          return (
+            <section
+              key={plan.id}
+              className={cn(
+                "flex flex-col rounded-2xl border p-6",
+                isRecommended ? "border-white bg-white text-black" : "border-border bg-surface text-fg",
+              )}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-lg font-semibold">{plan.name}</h2>
+                {isRecommended && (
+                  <span className="rounded-full bg-black px-2.5 py-1 text-xs font-medium leading-none text-white">
+                    Recommended
+                  </span>
+                )}
+              </div>
+              <p className={cn("mt-1 text-sm", quiet)}>{PLAN_TAGLINES[plan.id]}</p>
+              <p className={cn("my-5 text-sm", quiet)}>
+                <span className={cn("text-4xl font-semibold", isRecommended ? "text-black" : "text-fg")}>
+                  ${plan.monthlyPrice}
+                </span>{" "}
+                {plan.monthlyPrice === 0 ? "forever" : "a month"}
               </p>
-            </div>
-            <ul className="flex-1 list-disc space-y-1.5 pl-4 text-sm text-muted">
-              {planPoints(plan).map((point) => (
-                <li key={point}>{point}</li>
-              ))}
-            </ul>
-            {action(plan)}
-          </section>
-        ))}
+              {action(plan)}
+              <div className={cn("mt-6 border-t pt-5 text-sm", isRecommended ? "border-black/15" : "border-border")}>
+                <p className="font-medium">{before ? `Everything in ${before.name}, plus:` : "Includes:"}</p>
+                <ul className={cn("mt-3 space-y-2.5", quiet)}>
+                  {planPoints(plan).map((point) => (
+                    <li key={point} className="flex gap-2.5">
+                      <CheckIcon className="mt-0.5" />
+                      {point}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </section>
+          );
+        })}
       </div>
       {status && !paddle && <p className="mt-4 text-sm text-muted">Paid plans are not open yet.</p>}
       <SignInDialog open={signInOpen} onClose={() => setSignInOpen(false)} />
     </>
-  );
-}
-
-function PlanNote({ children }: { children: string }) {
-  return (
-    <Button disabled variant="primary">
-      {children}
-    </Button>
-  );
-}
-
-function PlanLink({ href, children }: { href: string; children: string }) {
-  return (
-    <Link href={href} className={buttonClass({})}>
-      {children}
-    </Link>
   );
 }
