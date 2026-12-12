@@ -22,7 +22,7 @@ async function callGrants(method: "GET" | "POST" | "DELETE", body?: object): Pro
   return data;
 }
 
-/** Give people Pro or Team for free, and take it back. */
+/** Give people a paid plan for free, and take it back. */
 export function PlanGrants() {
   const { user, loading } = useSession();
   const isAdmin = user?.role === "admin";

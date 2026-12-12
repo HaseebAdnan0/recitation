@@ -38,7 +38,7 @@ export const PLANS: Record<PlanId, Plan> = {
   free: { id: "free", name: "Free", monthlyPrice: 0, aiMinutes: 100, exportMinutes: 15, seats: 1, autopilots: 0, accountsPerPlatform: 1, features: [] },
   pro: {
     id: "pro",
-    name: "Pro",
+    name: "Creator",
     monthlyPrice: 8,
     aiMinutes: 1000,
     exportMinutes: null,
@@ -49,7 +49,7 @@ export const PLANS: Record<PlanId, Plan> = {
   },
   team: {
     id: "team",
-    name: "Team",
+    name: "Community",
     monthlyPrice: 20,
     aiMinutes: 3000,
     exportMinutes: null,

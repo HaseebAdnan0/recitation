@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth/require-user";
+import { PLANS } from "@/lib/plans/plans";
 import { acceptInvitation, declineInvitation, type AcceptOutcome } from "@/lib/team/server";
 import { readSeatId } from "@/lib/team/types";
 
@@ -9,7 +10,7 @@ const SIGN_IN_MESSAGE = "Sign in to answer the invitation.";
 
 const REFUSALS: Record<Exclude<AcceptOutcome, "joined">, { error: string; status: number }> = {
   "not-found": { error: "This invitation is no longer open.", status: 404 },
-  "owns-team": { error: "You have a Team plan of your own, so you can't join another team.", status: 409 },
+  "owns-team": { error: `You have a ${PLANS.team.name} plan of your own, so you can't join another team.`, status: 409 },
   "in-team": { error: "You are already on a team. Leave it first.", status: 409 },
 };
 

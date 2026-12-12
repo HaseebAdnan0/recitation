@@ -80,7 +80,7 @@ describe.skipIf(!hasTestDatabase)("autopilot", () => {
       as(user);
       const refused = await create(request("POST", INPUT));
       expect(refused.status).toBe(409);
-      expect(((await refused.json()) as { error: string }).error).toContain("Team plan has 1 autopilot.");
+      expect(((await refused.json()) as { error: string }).error).toContain("Community plan has 1 autopilot.");
     }
 
     await grantPlan(owner.id, "agency");
