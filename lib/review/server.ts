@@ -64,7 +64,7 @@ const HOUR_MS = 60 * 60 * 1000;
 /** A day past expiry, so this only catches files whose row is gone. */
 const ORPHAN_AFTER_MS = (REVIEW_DAYS + 1) * 24 * HOUR_MS;
 
-async function ensureReviewTables(): Promise<void> {
+export async function ensureReviewTables(): Promise<void> {
   await ensureTable(CREATE_LINKS);
   await ensureTable(CREATE_COMMENTS);
 }
@@ -164,6 +164,24 @@ export async function ownReviews(userId: number): Promise<OwnReview[]> {
   }));
 }
 
+/** Addresses to play a user's uploaded review videos that still last, by review id. */
+export async function reviewVideoUrls(userId: number): Promise<Map<string, string>> {
+  if (!isR2Configured()) return new Map();
+  await ensureReviewTables();
+  const links = await dbQuery<LinkRow>(
+    `SELECT id, video_key, expires_at FROM review_links
+      WHERE user_id = ? AND token_hash IS NOT NULL AND expires_at > UTC_TIMESTAMP()`,
+    [userId],
+  );
+  return new Map(await Promise.all(links.map(async (link) => [link.id, await playableUrl(link)] as const)));
+}
+
+/** Plays for a few hours, and never after the link ends. */
+function playableUrl({ video_key, expires_at }: Pick<LinkRow, "video_key" | "expires_at">): Promise<string> {
+  const secondsLeft = Math.ceil((expires_at.getTime() - Date.now()) / 1000);
+  return presignVideo(video_key, Math.max(1, Math.min(VIDEO_URL_TTL_SEC, secondsLeft)));
+}
+
 /** Stop a link working and delete its video. False when the user has no such link. */
 export async function deleteReview(userId: number, id: string): Promise<boolean> {
   await ensureReviewTables();
@@ -207,9 +225,8 @@ export async function readReview(token: string): Promise<PublicReview | null> {
     [sha256(token)],
   );
   if (!link) return null;
-  const secondsLeft = Math.ceil((link.expires_at.getTime() - Date.now()) / 1000);
   const [videoUrl, comments] = await Promise.all([
-    presignVideo(link.video_key, Math.max(1, Math.min(VIDEO_URL_TTL_SEC, secondsLeft))),
+    playableUrl(link),
     dbQuery<CommentRow>("SELECT id, author, body, at_ms FROM review_comments WHERE link_id = ? ORDER BY at_ms, id", [
       link.id,
     ]),
