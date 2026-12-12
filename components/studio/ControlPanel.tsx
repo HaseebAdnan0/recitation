@@ -7,9 +7,11 @@ import { ArchiveYearSelect } from "@/components/ui/ArchiveYearSelect";
 import { Eyebrow, Segmented, Slider, Toggle } from "@/components/ui/controls";
 import { TranslationPicker } from "@/components/studio/TranslationPicker";
 import { BackgroundSection } from "@/components/studio/BackgroundSection";
+import { BrandingControls } from "@/components/studio/BrandingControls";
 import { VideoFormat } from "@/components/studio/VideoFormat";
 import { FadeControls } from "@/components/studio/FadeControls";
 import { StudioClipsPanel } from "@/components/studio/StudioClipsPanel";
+import { usePlanConfig } from "@/hooks/usePlanConfig";
 import { cn, formatEstimate } from "@/lib/utils";
 import type { ArabicScript, TextSplit, TranslationFont } from "@/lib/types";
 
@@ -40,7 +42,7 @@ export function ControlPanel({
   isCustom: boolean;
   sources: StudioSource[];
 }) {
-  const config = useStudio((s) => s.config);
+  const config = usePlanConfig();
   const updateConfig = useStudio((s) => s.updateConfig);
   const setTranslationId = useStudio((s) => s.setTranslationId);
   const setFades = useStudio((s) => s.setFades);
@@ -168,11 +170,7 @@ export function ControlPanel({
             checked={config.showReference}
             onChange={(v) => updateConfig({ showReference: v })}
           />
-          <Toggle
-            label="End screen"
-            checked={config.showEndScreen}
-            onChange={(v) => updateConfig({ showEndScreen: v })}
-          />
+          <BrandingControls />
 
           {/* Translation */}
           <div data-tour="studio-translation" className="space-y-3">

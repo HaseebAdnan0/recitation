@@ -19,6 +19,8 @@ import { placeBackgrounds } from "@/lib/render/backgrounds";
 import { passageOf, reviewPassage } from "@/lib/quran/waqf";
 import { segmentReference, segmentsLabel, segmentsOfTimings } from "@/lib/quran/segments";
 import { nextSegmentId, timingsToSegments } from "@/lib/clips/to-segments";
+import { useBrandKit } from "@/hooks/useBrandKit";
+import { usePlanConfig } from "@/hooks/usePlanConfig";
 import { useStudioShortcuts } from "@/hooks/useStudioShortcuts";
 import { useManySurahWords } from "@/hooks/useSurahWords";
 import { PassageWarnings } from "@/components/passage/PassageWarnings";
@@ -59,7 +61,7 @@ function playableUrl(url: string): string {
 export function StudioView() {
   const surahNumber = useStudio((s) => s.surahNumber);
   const selectedAyahs = useStudio((s) => s.selectedAyahs);
-  const config = useStudio((s) => s.config);
+  const config = usePlanConfig();
   const customAudio = useStudio((s) => s.customAudio);
   const title = useStudio((s) => s.title);
   const startWord = useStudio((s) => s.startWord);
@@ -398,6 +400,7 @@ export function StudioView() {
   }, []);
 
   useStudioShortcuts();
+  useBrandKit();
 
   const showBackgrounds = () => {
     setInspectorTab("style");
@@ -434,7 +437,11 @@ export function StudioView() {
       audioUrl: primaryUrl,
       audioUrls,
       background: backgroundRuns[0]?.background ?? null,
-      backgroundRuns: backgroundRuns.length > 1 ? backgroundRuns : undefined,
+      // Runs are decoded a frame at a time, at full size. A single looping video otherwise sits in memory, made smaller.
+      backgroundRuns:
+        backgroundRuns.length > 1 || (config.resolution === "2160p" && backgroundRuns[0]?.background?.type === "video")
+          ? backgroundRuns
+          : undefined,
       verses: displayVerses,
       timeline: exportTimeline,
       compiledTimeline: exportTimeline,

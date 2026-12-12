@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
-import { useStudio } from "@/lib/store";
+import { usePlanConfig } from "@/hooks/usePlanConfig";
+import { loadLogo } from "@/lib/render/brand-logo";
 import { drawScene, ensureFontsReady, type TextContent } from "@/lib/render/draw";
 import { END_SCREEN_MS } from "@/lib/render/timing";
 import { textStateAt } from "@/lib/render/text-state";
@@ -87,7 +88,7 @@ export function StudioPreview({
   /** Something else fills the window, so nothing should play. */
   isCovered: boolean;
 }) {
-  const config = useStudio((s) => s.config);
+  const config = usePlanConfig();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const audioElsRef = useRef<Map<string, HTMLAudioElement>>(new Map());
   const rafRef = useRef<number>(0);
@@ -238,7 +239,8 @@ export function StudioPreview({
 
   // Repaint canvas when visual config, verses, or active index changes while paused.
   useEffect(() => {
-    ensureFontsReady(verses).then(() => paint(activeIndex));
+    const logoReady = loadLogo(config.branding).catch((err) => console.warn("The logo did not load", err));
+    Promise.all([ensureFontsReady(verses), logoReady]).then(() => paint(activeIndex));
   }, [config, verses, backgroundRuns, activeIndex, playing, paint]);
 
   const pause = useCallback(() => {

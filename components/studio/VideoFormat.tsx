@@ -1,6 +1,10 @@
 import { InstagramAccount } from "@/components/publish/InstagramAccount";
 import { InstagramIcon } from "@/components/publish/InstagramIcon";
+import { ResolutionNote } from "@/components/studio/ResolutionNote";
 import { Dropdown } from "@/components/ui/Dropdown";
+import { PlanTag } from "@/components/ui/PlanTag";
+import { usePlan } from "@/hooks/usePlanConfig";
+import { planAllows } from "@/lib/plans/plans";
 import { PLATFORMS, platformNote, type Platform } from "@/lib/platforms";
 import type { AspectRatio, StudioConfig } from "@/lib/types";
 import { resolveExportDimensions, RESOLUTION_OPTIONS } from "@/lib/utils";
@@ -51,6 +55,7 @@ export function VideoFormat({
   durationMs: number;
   onChange: (patch: Partial<StudioConfig>) => void;
 }) {
+  const canExport4k = planAllows(usePlan(), "exports4k");
   const note = platformNote(config.platform, durationMs);
   return (
     <div className="space-y-2">
@@ -82,13 +87,16 @@ export function VideoFormat({
           align="right"
           options={RESOLUTION_OPTIONS.map((value) => {
             const { width, height } = resolveExportDimensions(config.aspectRatio, value);
-            return { value, label: value, detail: `${width} × ${height}` };
+            const option = { value, label: value, detail: `${width} × ${height}` };
+            if (value !== "2160p" || canExport4k) return option;
+            return { ...option, href: "/pricing", tag: <PlanTag feature="exports4k" /> };
           })}
           value={config.resolution}
           onChange={(resolution) => onChange({ resolution })}
         />
       </div>
       {config.platform?.startsWith("instagram") && <InstagramAccount look="row" />}
+      <ResolutionNote config={config} />
       {note && <p className="text-xs text-gold">{note}</p>}
     </div>
   );

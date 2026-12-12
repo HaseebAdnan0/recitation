@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { Spinner } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { ExportResult } from "@/components/publish/ExportResult";
+import { ResolutionNote } from "@/components/studio/ResolutionNote";
 import type { CaptionTrack } from "@/lib/publish/captions";
 import { useVideoExport, type ExportInput } from "@/hooks/useVideoExport";
 import type { PostSubject } from "@/lib/publish/post-text";
@@ -130,6 +131,8 @@ export function ExportPage({
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className={cn("mx-auto space-y-5 p-5 sm:py-8", status === "done" ? "max-w-5xl" : "max-w-lg")}>
+        {input && <ResolutionNote config={input.config} />}
+
         {/* ── In progress ──────────────────────────────────────────── */}
         {inProgress && (
           <div className="space-y-4">
