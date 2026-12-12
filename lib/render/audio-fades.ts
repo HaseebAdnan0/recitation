@@ -94,7 +94,8 @@ export function normalizeFade(fade: AudioFade | undefined): NormalizedFade {
   return { durationMs, overlapMs, outsideMs: durationMs - overlapMs };
 }
 
-function canJoinContinuously(prev: TimelineScreenInput, next: TimelineScreenInput): boolean {
+/** Whether the audio of one screen runs on into the next, with no cut between. */
+export function canJoinContinuously(prev: TimelineScreenInput, next: TimelineScreenInput): boolean {
   if (prev.sourceId !== next.sourceId) return false;
   // Screens split from the exact same ayah segment always stay continuous.
   if (prev.segmentId === next.segmentId) return true;

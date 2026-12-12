@@ -57,7 +57,8 @@ export function salahStretches(passages: RecitedPassage[], { withFatihah }: { wi
     });
 }
 
-function wholeAyahs({ surah, verses }: RecitedPassage, ayahs: AyahStops[]): ClipSource {
+/** Each ayah as one word, so clips start and end only between ayahs. */
+export function wholeAyahs({ surah, verses }: Pick<RecitedPassage, "surah" | "verses">, ayahs: AyahStops[]): ClipSource {
   return {
     surah,
     verses: verses.map((verse) => ({ ...verse, words: [[1, verse.startMs, verse.endMs]] })),

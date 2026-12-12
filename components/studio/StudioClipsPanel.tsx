@@ -5,7 +5,7 @@ import type { StudioSource } from "@/lib/types";
 import { useStudio, type StoredClipSuggestion } from "@/lib/store";
 import { findClips, type ClipLength } from "@/lib/clips/score";
 import { detectAyahs } from "@/lib/clips/detect-ayahs";
-import { analyseRecitation, downloadRecitation } from "@/lib/clips/media";
+import { listenToSource } from "@/lib/clips/listen-to-source";
 import { clipToSegments, nextSegmentId, timingsToSegments } from "@/lib/clips/to-segments";
 import {
   DEFAULT_RECITER_ID,
@@ -18,7 +18,7 @@ import {
 } from "@/lib/quran/api";
 import { parseVerseKey } from "@/lib/quran/segments";
 import { proxied } from "@/lib/proxy-hosts";
-import { localMediaFor, registerLocalMedia } from "@/lib/render/media";
+import { registerLocalMedia } from "@/lib/render/media";
 import { clamp, formatTimestamp } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
 import { Eyebrow } from "@/components/ui/controls";
@@ -75,11 +75,7 @@ export function StudioClipsPanel({ primarySource }: { primarySource: StudioSourc
         throw new Error("This recording has no word-level timings yet. Choose another reciter or upload audio.");
       }
 
-      let blob: Blob | undefined = localMediaFor(primarySource.url);
-      if (!blob) {
-        blob = await downloadRecitation(primarySource.url, `${primarySource.name}.mp3`);
-      }
-      const { track } = await analyseRecitation(blob);
+      const track = await listenToSource(primarySource);
 
       // Group availableTimings into contiguous surah passages.
       const passages: Array<{ surah: number; verses: typeof primarySource.availableTimings }> = [];
