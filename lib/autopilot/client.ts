@@ -1,6 +1,6 @@
 "use client";
 
-import type { AutopilotInput, AutopilotOverview, ItemProgress } from "@/lib/autopilot/types";
+import type { AutopilotInput, AutopilotOverview } from "@/lib/autopilot/types";
 import { requestJson } from "@/lib/request-json";
 
 export const loadAutopilots = () => requestJson<AutopilotOverview>("/api/autopilot");
@@ -16,5 +16,4 @@ export const resumeAutopilot = (id: string) => requestJson(`/api/autopilot/${id}
 
 export const planNextMonth = (id: string) => requestJson(`/api/autopilot/${id}/plan`, "POST");
 
-export const setItemProgress = (itemId: string, status: ItemProgress) =>
-  requestJson(`/api/autopilot/items/${itemId}`, "PATCH", { status });
+export const markMade = (itemId: string) => requestJson(`/api/autopilot/items/${itemId}`, "PATCH", { status: "made" });
