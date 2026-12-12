@@ -1,33 +1,42 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonClass } from "@/components/ui/Button";
 import { Slider, Toggle } from "@/components/ui/controls";
 import { Field, FIELD_CLASS, FormError, PublishDone, UploadProgress } from "@/components/publish/PublishForm";
 import { YOUTUBE_DESCRIPTION_MAX, YOUTUBE_TITLE_MAX, youtubeText, type VideoFacts } from "@/lib/publish/limits";
 import { composePost, type PostSubject } from "@/lib/publish/post-text";
 import { readHashtags, type PostText } from "@/lib/publish/reel";
+import { toSrt, type CaptionTrack } from "@/lib/publish/captions";
 import { captureThumbnail, thumbnailProblem } from "@/lib/publish/thumbnail";
 import { writeWithAi } from "@/lib/publish/write-with-ai";
 import {
+  addCaptions,
+  addToPlaylist,
+  createPlaylist,
   forgetGoogleAccount,
+  listPlaylists,
   loadGoogleSignIn,
   setYouTubeThumbnail,
   signInToGoogle,
   uploadToYouTube,
+  youtubeEditorLink,
   youtubeLink,
   YOUTUBE_CATEGORIES,
   YOUTUBE_LANGUAGES,
   type YouTubeDetails,
   type YouTubeLicense,
+  type YouTubePlaylist,
   type YouTubePrivacy,
 } from "@/lib/publish/youtube";
 
-type Stage = "form" | "signing-in" | "uploading" | "thumbnail" | "done";
+type Stage = "form" | "signing-in" | "uploading" | "finishing" | "done";
 type Options = Omit<YouTubeDetails, "title" | "description" | "tags" | "publishAt" | "madeForKids">;
 
 /** YouTube caps all tags together at 500 characters. */
 const TAGS_MAX = 500;
+const NO_PLAYLIST = "";
+const NEW_PLAYLIST = "new";
 const DEFAULT_OPTIONS: Options = {
   categoryId: "27",
   language: "en",
@@ -66,6 +75,7 @@ export function YouTubeForm({
   facts,
   defaultTitle,
   subject,
+  captions,
   onPickThumbnail,
   onBack,
 }: {
@@ -74,6 +84,7 @@ export function YouTubeForm({
   facts: VideoFacts | null;
   defaultTitle: string;
   subject: PostSubject;
+  captions: CaptionTrack[];
   onPickThumbnail: (seconds: number) => void;
   onBack: () => void;
 }) {
@@ -85,11 +96,16 @@ export function YouTubeForm({
   const [publishAt, setPublishAt] = useState("");
   const [thumbnailAt, setThumbnailAt] = useState(0);
   const [thumbnailImage, setThumbnailImage] = useState<File | null>(null);
+  const [subtitles, setSubtitles] = useState(captions.length > 0);
+  const [playlists, setPlaylists] = useState<YouTubePlaylist[] | null>(null);
+  const [playlistId, setPlaylistId] = useState(NO_PLAYLIST);
+  const [newPlaylist, setNewPlaylist] = useState("");
   const [writing, setWriting] = useState(false);
   const [stage, setStage] = useState<Stage>("form");
   const [progress, setProgress] = useState(0);
   const [link, setLink] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [videoId, setVideoId] = useState<string | null>(null);
+  const [notices, setNotices] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const writingRef = useRef<AbortController | null>(null);
@@ -122,6 +138,52 @@ export function YouTubeForm({
     if (!controller.signal.aborted) setWriting(false);
   }
 
+  async function loadPlaylists() {
+    setError(null);
+    try {
+      setPlaylists(await listPlaylists(await signInToGoogle(clientId, true)));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load your playlists.");
+    }
+  }
+
+  /** Steps after the upload. A failed one is reported without undoing the video. */
+  async function finish(token: string, id: string): Promise<string[]> {
+    const steps: Array<[string, () => Promise<void>]> = [
+      [
+        "Thumbnail",
+        async () => setYouTubeThumbnail(token, id, thumbnailImage ?? (await captureThumbnail(file, thumbnailAt))),
+      ],
+    ];
+    if (playlistId) {
+      steps.push([
+        "Playlist",
+        async () => {
+          const target =
+            playlistId === NEW_PLAYLIST ? await createPlaylist(token, newPlaylist.trim(), options.privacy) : playlistId;
+          await addToPlaylist(token, target, id);
+        },
+      ]);
+    }
+    if (subtitles) {
+      for (const track of captions) {
+        steps.push([
+          `${track.name} subtitles`,
+          () => addCaptions(token, id, { language: track.language, name: track.name, srt: toSrt(track.cues) }),
+        ]);
+      }
+    }
+    const failed: string[] = [];
+    for (const [name, run] of steps) {
+      try {
+        await run();
+      } catch (err) {
+        failed.push(`${name}: ${err instanceof Error ? err.message : "failed."}`);
+      }
+    }
+    return failed;
+  }
+
   function pickThumbnail(seconds: number) {
     setThumbnailAt(seconds);
     setThumbnailImage(null);
@@ -142,19 +204,20 @@ export function YouTubeForm({
     if (!cleanTitle) return setError("Enter a title.");
     const publishTime = publishAt ? new Date(publishAt) : null;
     if (publishTime && publishTime.getTime() <= Date.now()) return setError("Pick a publish time in the future.");
+    if (playlistId === NEW_PLAYLIST && !newPlaylist.trim()) return setError("Name the new playlist.");
 
     const controller = new AbortController();
     abortRef.current = controller;
     const { signal } = controller;
     setError(null);
-    setNotice(null);
+    setNotices([]);
     setProgress(0);
     setStage("signing-in");
     try {
-      const token = await signInToGoogle(clientId);
+      const token = await signInToGoogle(clientId, subtitles || Boolean(playlistId));
       if (signal.aborted) return;
       setStage("uploading");
-      const videoId = await uploadToYouTube(
+      const id = await uploadToYouTube(
         token,
         file,
         {
@@ -167,13 +230,10 @@ export function YouTubeForm({
         },
         { onProgress: setProgress, signal },
       );
-      setLink(youtubeLink(videoId));
-      setStage("thumbnail");
-      try {
-        await setYouTubeThumbnail(token, videoId, thumbnailImage ?? (await captureThumbnail(file, thumbnailAt)));
-      } catch (err) {
-        setNotice(err instanceof Error ? err.message : "YouTube did not take the thumbnail.");
-      }
+      setLink(youtubeLink(id));
+      setVideoId(id);
+      setStage("finishing");
+      setNotices(await finish(token, id));
       setStage("done");
     } catch (err) {
       if (signal.aborted) return;
@@ -191,13 +251,27 @@ export function YouTubeForm({
     const scheduled = publishAt ? ` It goes public ${new Date(publishAt).toLocaleString()}.` : "";
     return (
       <div className="space-y-3">
-        {notice && <FormError>Video uploaded, but the thumbnail was not set: {notice}</FormError>}
+        {notices.length > 0 && (
+          <FormError>
+            The video uploaded, but YouTube refused some extras. {notices.join(" ")}
+          </FormError>
+        )}
         <PublishDone
           message={`Uploaded to YouTube. HD versions appear after YouTube finishes processing, which can take an hour.${scheduled}`}
           link={link}
           linkLabel="Open on YouTube"
           onBack={onBack}
         />
+        {videoId && (
+          <a
+            href={youtubeEditorLink(videoId)}
+            target="_blank"
+            rel="noreferrer"
+            className={buttonClass({ variant: "secondary", size: "sm" })}
+          >
+            Add end screen and cards
+          </a>
+        )}
       </div>
     );
   }
@@ -261,6 +335,30 @@ export function YouTubeForm({
         </label>
 
         <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Playlist">
+            {playlists ? (
+              <select value={playlistId} onChange={(e) => setPlaylistId(e.target.value)} className={FIELD_CLASS}>
+                <option value={NO_PLAYLIST}>None</option>
+                {playlists.map(({ id, title: name }) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+                <option value={NEW_PLAYLIST}>New playlist…</option>
+              </select>
+            ) : (
+              <Button type="button" size="sm" variant="secondary" onClick={() => void loadPlaylists()}>
+                Choose a playlist
+              </Button>
+            )}
+          </Field>
+          {playlistId === NEW_PLAYLIST ? (
+            <Field label="New playlist name">
+              <input value={newPlaylist} onChange={(e) => setNewPlaylist(e.target.value)} className={FIELD_CLASS} />
+            </Field>
+          ) : (
+            <div className="hidden sm:block" />
+          )}
           <Field label="Who sees the video">
             <select
               value={publishAt ? "scheduled" : options.privacy}
@@ -346,6 +444,13 @@ export function YouTubeForm({
             </select>
           </Field>
         </div>
+        {captions.length > 0 && (
+          <Toggle
+            label={`Subtitles: ${captions.map(({ name }) => name).join(", ")}`}
+            checked={subtitles}
+            onChange={setSubtitles}
+          />
+        )}
         <Toggle
           label="Notify subscribers"
           checked={options.notifySubscribers}
@@ -366,7 +471,7 @@ export function YouTubeForm({
       {error && <FormError>{error}</FormError>}
 
       {stage === "uploading" && <UploadProgress label="Uploading to YouTube" progress={progress} />}
-      {stage === "thumbnail" && <UploadProgress label="Setting the thumbnail" progress={null} />}
+      {stage === "finishing" && <UploadProgress label="Adding thumbnail, playlist and subtitles" progress={null} />}
       {!busy && (
         <p className="text-xs leading-relaxed text-faint">
           By selecting Upload, you certify that you own all rights to this content or are authorized by the owner to
@@ -387,7 +492,7 @@ export function YouTubeForm({
       )}
 
       <div className="flex justify-end gap-2">
-        <Button type="button" variant="ghost" onClick={busy ? cancel : onBack} disabled={stage === "thumbnail"}>
+        <Button type="button" variant="ghost" onClick={busy ? cancel : onBack} disabled={stage === "finishing"}>
           {busy ? "Cancel" : "Back"}
         </Button>
         <Button type="submit" variant="primary" disabled={busy || writing}>

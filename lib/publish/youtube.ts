@@ -2,6 +2,10 @@ import { putVideo } from "@/lib/publish/upload";
 
 const SIGN_IN_SCRIPT = "https://accounts.google.com/gsi/client";
 const UPLOAD_SCOPE = "https://www.googleapis.com/auth/youtube.upload";
+/** Playlists and subtitles. Asked for only when the user picks either. */
+const MANAGE_SCOPE = "https://www.googleapis.com/auth/youtube.force-ssl";
+const API_URL = "https://www.googleapis.com/youtube/v3";
+const CAPTIONS_URL = "https://www.googleapis.com/upload/youtube/v3/captions?part=snippet&uploadType=multipart";
 const UPLOAD_URL = "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status";
 const THUMBNAIL_URL = "https://www.googleapis.com/upload/youtube/v3/thumbnails/set";
 const TOKEN_MARGIN_MS = 60_000;
@@ -49,6 +53,7 @@ export interface YouTubeDetails {
 interface TokenResponse {
   access_token?: string;
   expires_in?: number | string;
+  scope?: string;
 }
 
 interface GoogleSignIn {
@@ -57,6 +62,7 @@ interface GoogleSignIn {
       initTokenClient(options: {
         client_id: string;
         scope: string;
+        include_granted_scopes?: boolean;
         callback: (response: TokenResponse) => void;
         error_callback: (error: { type: string }) => void;
       }): { requestAccessToken(options?: { prompt?: string }): void };
@@ -72,7 +78,7 @@ declare global {
 
 let scriptLoad: Promise<void> | null = null;
 // Held in memory only, so a reload signs out.
-let token: { value: string; expiresAt: number } | null = null;
+let token: { value: string; expiresAt: number; scopes: string[] } | null = null;
 
 /** Load Google sign-in ahead of the click: a popup opened after a wait gets blocked. */
 export function loadGoogleSignIn(): Promise<void> {
@@ -97,20 +103,28 @@ export function forgetGoogleAccount(): void {
   token = null;
 }
 
-/** Call straight from a click. */
-export function signInToGoogle(clientId: string): Promise<string> {
-  if (token && token.expiresAt > Date.now()) return Promise.resolve(token.value);
+/** Call straight from a click. Pass `manage` to also allow playlists and subtitles. */
+export function signInToGoogle(clientId: string, manage = false): Promise<string> {
+  const scopes = manage ? [UPLOAD_SCOPE, MANAGE_SCOPE] : [UPLOAD_SCOPE];
+  if (token && token.expiresAt > Date.now() && scopes.every((scope) => token?.scopes.includes(scope))) {
+    return Promise.resolve(token.value);
+  }
   const google = window.google;
   if (!google?.accounts) return Promise.reject(new Error("Google sign-in is still loading. Try again."));
 
   return new Promise((resolve, reject) => {
     const client = google.accounts.oauth2.initTokenClient({
       client_id: clientId,
-      scope: UPLOAD_SCOPE,
+      scope: scopes.join(" "),
+      include_granted_scopes: true,
       callback: (response) => {
         if (!response.access_token) return reject(new Error("YouTube access was not granted."));
+        const granted = (response.scope ?? "").split(" ");
+        if (!scopes.every((scope) => granted.includes(scope))) {
+          return reject(new Error("Allow every YouTube permission Google asks for, then try again."));
+        }
         const lifetimeMs = Number(response.expires_in ?? 0) * 1000;
-        token = { value: response.access_token, expiresAt: Date.now() + lifetimeMs - TOKEN_MARGIN_MS };
+        token = { value: response.access_token, expiresAt: Date.now() + lifetimeMs - TOKEN_MARGIN_MS, scopes: granted };
         resolve(response.access_token);
       },
       error_callback: ({ type }) =>
@@ -122,7 +136,7 @@ export function signInToGoogle(clientId: string): Promise<string> {
           ),
         ),
     });
-    client.requestAccessToken({ prompt: "select_account" });
+    client.requestAccessToken({ prompt: token ? "" : "select_account" });
   });
 }
 
@@ -214,4 +228,76 @@ export async function setYouTubeThumbnail(accessToken: string, videoId: string, 
     throw new Error("YouTube needs a verified channel for custom thumbnails. Verify it at youtube.com/verify.");
   }
   if (!res.ok) throw failure(res.status, await res.text());
+}
+
+export interface YouTubePlaylist {
+  id: string;
+  title: string;
+}
+
+async function callApi<T>(accessToken: string, path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${API_URL}/${path}`, {
+    ...init,
+    headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json", ...init?.headers },
+  });
+  const body = await res.text();
+  if (!res.ok) throw failure(res.status, body);
+  return JSON.parse(body) as T;
+}
+
+/** The channel's playlists, newest first. */
+export async function listPlaylists(accessToken: string): Promise<YouTubePlaylist[]> {
+  const data = await callApi<{ items?: { id: string; snippet: { title: string } }[] }>(
+    accessToken,
+    "playlists?part=snippet&mine=true&maxResults=50",
+  );
+  return (data.items ?? []).map(({ id, snippet }) => ({ id, title: snippet.title }));
+}
+
+export async function createPlaylist(accessToken: string, title: string, privacy: YouTubePrivacy): Promise<string> {
+  const data = await callApi<{ id: string }>(accessToken, "playlists?part=snippet,status", {
+    method: "POST",
+    body: JSON.stringify({ snippet: { title }, status: { privacyStatus: privacy } }),
+  });
+  return data.id;
+}
+
+export async function addToPlaylist(accessToken: string, playlistId: string, videoId: string): Promise<void> {
+  await callApi(accessToken, "playlistItems?part=snippet", {
+    method: "POST",
+    body: JSON.stringify({ snippet: { playlistId, resourceId: { kind: "youtube#video", videoId } } }),
+  });
+}
+
+/** Add one subtitle track, as SRT, to the video. */
+export async function addCaptions(
+  accessToken: string,
+  videoId: string,
+  track: { language: string; name: string; srt: string },
+): Promise<void> {
+  const boundary = `ayahtv-${crypto.randomUUID()}`;
+  const metadata = JSON.stringify({ snippet: { videoId, language: track.language, name: track.name } });
+  const body = [
+    `--${boundary}`,
+    "Content-Type: application/json; charset=UTF-8",
+    "",
+    metadata,
+    `--${boundary}`,
+    "Content-Type: application/octet-stream",
+    "",
+    track.srt,
+    `--${boundary}--`,
+    "",
+  ].join("\r\n");
+  const res = await fetch(CAPTIONS_URL, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": `multipart/related; boundary=${boundary}` },
+    body,
+  });
+  if (!res.ok) throw failure(res.status, await res.text());
+}
+
+/** YouTube Studio's editor, where end screens and cards are added: YouTube has no API for them. */
+export function youtubeEditorLink(videoId: string): string {
+  return `https://studio.youtube.com/video/${videoId}/editor`;
 }
