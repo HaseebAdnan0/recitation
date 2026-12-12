@@ -25,26 +25,22 @@ import type {
   SpokenWord,
   VerseTiming,
 } from "@/lib/types";
-import { getAllVerses } from "@/lib/quran/api";
 import { ayahCount, parseVerseKey, type AyahSegment } from "@/lib/quran/segments";
-import { transcribePieces, type AudioPiece } from "@/lib/align/transcribe";
+import { getPassageIndex, getQuranText } from "@/lib/align/quran-text";
+import { badRequest, chargeForAudio, readAudioPieces } from "@/lib/align/request";
+import { transcribePieces } from "@/lib/align/transcribe";
 import { followReciter } from "@/lib/align/spoken-words";
 import { deriveVerseBoundaries } from "@/lib/align/sequence-align";
 import {
   anchorsIn,
-  buildPassageIndex,
   chunkRun,
   findRecitedRuns,
   rejoinOpenings,
-  type PassageIndex,
   type RecitedRun,
 } from "@/lib/align/detect-passage";
 import { requireUser } from "@/lib/auth/require-user";
 import { isDbConfigured } from "@/lib/db/client";
 import { planAllows, planWith } from "@/lib/plans/plans";
-import { audioSeconds } from "@/lib/usage/audio-length";
-import { quotaMessage } from "@/lib/usage/limits";
-import { reserveAiTime } from "@/lib/usage/server";
 import { tokenizeArabic } from "@/lib/utils";
 
 export const runtime = "nodejs";
@@ -60,38 +56,11 @@ const CHUNK_MAX_WORDS = 400;
 /** More passages than any one recording holds; guards against oversized requests. */
 const MAX_SEGMENTS = 120;
 
-function badRequest(message: string) {
-  return NextResponse.json({ error: message }, { status: 400 });
-}
-
 /** An ayah to align. `number` is its position among the ayahs aligned together. */
 interface AyahText {
   number: number;
   verseKey: string;
   arabic: string;
-}
-
-let quranText: ReturnType<typeof getAllVerses> | null = null;
-let passageIndex: Promise<PassageIndex> | null = null;
-
-/** The whole Qur'an's text, fetched once per server process. */
-function getQuranText() {
-  quranText ??= getAllVerses().catch((err) => {
-    quranText = null;
-    throw err;
-  });
-  return quranText;
-}
-
-/** The whole-Qur'an phrase index, built once per server process. */
-function getPassageIndex(): Promise<PassageIndex> {
-  passageIndex ??= getQuranText()
-    .then(buildPassageIndex)
-    .catch((err) => {
-      passageIndex = null;
-      throw err;
-    });
-  return passageIndex;
 }
 
 async function loadSegment({ surah, fromAyah, toAyah }: AyahSegment): Promise<AyahText[]> {
@@ -196,23 +165,6 @@ function averageConfidence(words: AlignmentWord[]): number | null {
   return scored.reduce((sum, w) => sum + (w.confidence ?? 0), 0) / scored.length;
 }
 
-const NO_CHARGE = async () => {};
-
-/** Count this audio against the user's month. Returns how to undo that, or the refusal to send. */
-async function chargeForAudio(userId: number | null, files: Blob[]): Promise<(() => Promise<void>) | NextResponse> {
-  if (userId === null) return NO_CHARGE;
-  let seconds: number;
-  try {
-    seconds = await audioSeconds(files);
-  } catch {
-    return badRequest("This audio could not be read. Choose another file.");
-  }
-  const reservation = await reserveAiTime(userId, seconds);
-  if (reservation.ok) return reservation.refund;
-  const { remainingMinutes, limitMinutes, isShared } = reservation;
-  return NextResponse.json({ error: quotaMessage(remainingMinutes, limitMinutes, isShared) }, { status: 429 });
-}
-
 export async function POST(req: NextRequest) {
   // Without a database there are no accounts to count against, as in local development.
   const user = isDbConfigured() ? await requireUser("Sign in to find the ayahs in a recording.") : null;
@@ -229,18 +181,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: `Masjid mode needs the ${planWith("masjidMode").name} plan.` }, { status: 403 });
   }
 
-  const audio = form.getAll("audio");
-  const offsets = form.getAll("offsetMs").map(Number);
+  const pieces = readAudioPieces(form);
   const segments = readSegments(form.get("segments"));
   const durationMs = Number(form.get("durationMs"));
   const keys = { openRouter: process.env.OPENROUTER_API_KEY, assemblyAi: process.env.ASSEMBLYAI_API_KEY };
   const canTranscribe = Boolean(keys.openRouter || keys.assemblyAi);
 
-  if (audio.length === 0 || !audio.every((piece) => piece instanceof File)) return badRequest("Add an audio file.");
-  if (audio.length > 1 && (offsets.length !== audio.length || !offsets.every((o) => Number.isFinite(o) && o >= 0))) {
-    return badRequest("Each audio piece needs its start time.");
-  }
-  const pieces: AudioPiece[] = audio.map((piece, i) => ({ audio: piece as File, offsetMs: offsets[i] ?? 0 }));
+  if (pieces instanceof NextResponse) return pieces;
   if (segments === undefined) return badRequest("Choose a valid ayah range.");
   if (segments === null && !canTranscribe) {
     return badRequest("Detecting the surah needs automatic transcription. Set OPENROUTER_API_KEY on the server, or choose the ayahs yourself.");

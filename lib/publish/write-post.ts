@@ -1,10 +1,9 @@
 // Writes the text of a post with GLM 5.3 Flash on OpenRouter: SERVER ONLY.
 
+import { askGlm, readJsonAnswer } from "@/lib/ai/glm";
 import type { PostSubject, WrittenPost } from "@/lib/publish/post-text";
 import { readHashtags } from "@/lib/publish/reel";
 
-const ENDPOINT = "https://openrouter.ai/api/v1/chat/completions";
-const MODEL = "z-ai/glm-5.3-flash";
 const TIMEOUT_MS = 30_000;
 const MAX_TOKENS = 3000;
 const TITLE_MAX = 80;
@@ -21,9 +20,8 @@ Rules: write in English. Stay within what the translation says. Never quote or p
 
 const text = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
 
-/** Read the model's answer, which may come wrapped in a code block. */
 export function readWrittenPost(answer: string): WrittenPost {
-  const { title, hook, hashtags } = JSON.parse(answer.slice(answer.indexOf("{"), answer.lastIndexOf("}") + 1));
+  const { title, hook, hashtags } = readJsonAnswer(answer);
   const post = {
     title: text(title, TITLE_MAX),
     hook: text(hook, HOOK_MAX),
@@ -34,22 +32,12 @@ export function readWrittenPost(answer: string): WrittenPost {
 }
 
 export async function writePost(subject: PostSubject, apiKey: string): Promise<WrittenPost> {
-  const res = await fetch(ENDPOINT, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: MODEL,
-      messages: [
-        { role: "system", content: INSTRUCTIONS },
-        { role: "user", content: JSON.stringify(subject) },
-      ],
-      response_format: { type: "json_object" },
-      reasoning: { effort: "low" },
-      max_tokens: MAX_TOKENS,
-    }),
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+  const answer = await askGlm({
+    instructions: INSTRUCTIONS,
+    content: JSON.stringify(subject),
+    maxTokens: MAX_TOKENS,
+    timeoutMs: TIMEOUT_MS,
+    apiKey,
   });
-  if (!res.ok) throw new Error(`OpenRouter HTTP ${res.status}`);
-  const data = await res.json();
-  return readWrittenPost(String(data?.choices?.[0]?.message?.content ?? ""));
+  return readWrittenPost(answer);
 }
