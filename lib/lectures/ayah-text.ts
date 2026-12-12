@@ -15,7 +15,8 @@ export interface QuoteText {
   ayah: Ayah;
   words: AyahWord[];
   arabic: string;
-  translation: string;
+  /** Undefined until the translation loads. */
+  translation?: string;
   /** Such as "Al-Baqarah 2:255". */
   reference: string;
 }
@@ -24,11 +25,11 @@ export function referenceOf(quote: AyahQuote): string {
   return `${getSurah(surahOf(quote))?.nameSimple ?? ""} ${quote.verseKey}`.trim();
 }
 
-/** A quote's text, or null until it has loaded. */
+/** A quote's text, or null until its words have loaded. */
 export function quoteText(quote: AyahQuote, { ayahs, translations }: AyahLibrary): QuoteText | null {
   const ayah = ayahs.get(surahOf(quote))?.find(({ number }) => number === ayahOf(quote));
   const whole = translations.get(surahOf(quote))?.get(ayahOf(quote));
-  if (!ayah?.words || !whole) return null;
+  if (!ayah?.words) return null;
   const words = ayah.words.filter(({ position }) => position >= quote.fromWord && position <= quote.toWord);
   if (words.length === 0) return null;
   const isWhole = words.length === ayah.words.length;
@@ -36,7 +37,7 @@ export function quoteText(quote: AyahQuote, { ayahs, translations }: AyahLibrary
     ayah,
     words,
     arabic: words.map(({ textUthmani }) => textUthmani).join(" "),
-    translation: isWhole ? whole : sliceTranslation(whole, ayah.words, quote.fromWord, quote.toWord),
+    translation: whole && (isWhole ? whole : sliceTranslation(whole, ayah.words, quote.fromWord, quote.toWord)),
     reference: referenceOf(quote),
   };
 }

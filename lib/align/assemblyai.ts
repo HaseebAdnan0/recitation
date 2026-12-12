@@ -3,12 +3,11 @@
 //
 // Flow:
 //   1. POST /v2/upload  (raw audio bytes)            → { upload_url }
-//   2. POST /v2/transcript { audio_url, ...language settings } → { id }
+//   2. POST /v2/transcript { audio_url, language_code:"ar" } → { id }
 //   3. Poll GET /v2/transcript/{id} every ~3s until status === "completed"
 //      (throws on "error"). Map words[] → AlignmentWord[].
 // ─────────────────────────────────────────────────────────────────────────
 
-import { LECTURE_LANGUAGES } from "@/lib/lectures/languages";
 import type { AlignmentWord } from "@/lib/types";
 
 const API_BASE = "https://api.assemblyai.com/v2";
@@ -85,30 +84,17 @@ async function fetchWithRetry(
   throw new Error(`${opts.label} failed after ${FETCH_ATTEMPTS} attempts (${reason})`);
 }
 
-/** How a transcript is asked for. `language_codes` follows a speaker who switches between them. */
-type LanguageSettings = { language_code: string } | { language_codes: readonly string[]; speech_models: readonly string[] };
-
-const RECITATION: LanguageSettings = { language_code: "ar" };
-const LECTURE: LanguageSettings = { language_codes: LECTURE_LANGUAGES, speech_models: ["assemblyai-stt-3-7"] };
-
-/** Transcribe an Arabic recitation into timed words. */
-export const transcribeArabic = (audio: ArrayBuffer, apiKey: string) => transcribe(audio, apiKey, RECITATION);
-
-/** Transcribe a talk in Arabic, English, Urdu or a mix of them into timed words. */
-export const transcribeLecture = (audio: ArrayBuffer, apiKey: string) => transcribe(audio, apiKey, LECTURE);
-
 /**
- * Transcribe an audio clip and return word-level timings.
+ * Transcribe an Arabic audio clip and return word-level timings.
  *
  * @param audio   Raw audio (ArrayBuffer | Blob | Buffer).
  * @param apiKey  AssemblyAI API key (passed via the route from process.env).
  * @param onPoll  Optional callback invoked with the latest status on each poll.
  * @throws on upload failure, transcript-creation failure, or "error" status.
  */
-async function transcribe(
+export async function transcribeArabic(
   audio: ArrayBuffer | Blob | Buffer,
   apiKey: string,
-  languages: LanguageSettings,
   onPoll?: (status: string) => void,
 ): Promise<AlignmentWord[]> {
   if (!apiKey) throw new Error("AssemblyAI API key is required");
@@ -143,7 +129,7 @@ async function transcribe(
         Authorization: apiKey,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ audio_url: upload_url, ...languages }),
+      body: JSON.stringify({ audio_url: upload_url, language_code: "ar" }),
     },
     { label: "AssemblyAI transcript creation", timeoutMs: 30_000 },
   );

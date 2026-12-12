@@ -221,7 +221,7 @@ export default async function PrivacyPage() {
           </li>
           <li>
             <span className="text-fg">Lectures you caption:</span> the audio of the talk, its transcript and, when you
-            ask for one, its English translation.
+            ask for one, its translation.
           </li>
           <li>
             <span className="text-fg">Text you ask AI to write:</span> when you press Write with AI, the surah and ayah
@@ -503,9 +503,9 @@ export default async function PrivacyPage() {
             to an AI model when you press Write with AI.
           </li>
           <li>
-            <span className="text-fg">Lecture captions:</span> the audio of a talk you caption goes to AssemblyAI to be
-            transcribed. When you ask for an English translation, the transcript goes through OpenRouter to an AI model to
-            be translated. Each handles it under its own policy.
+            <span className="text-fg">Lecture captions:</span> the audio of a talk you caption is transcribed the same way,
+            by OpenRouter, or AssemblyAI when OpenRouter fails. When you ask for a translation, the transcript goes
+            through OpenRouter to an AI model to be translated. Each handles it under its own policy.
           </li>
           <li>
             <span className="text-fg">

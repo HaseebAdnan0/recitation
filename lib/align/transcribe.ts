@@ -4,7 +4,7 @@
 // and joined, each overlap split down its middle so no word is counted twice.
 
 import type { AlignmentResult, AlignmentWord } from "@/lib/types";
-import { transcribeArabic, transcribeLecture } from "@/lib/align/assemblyai";
+import { transcribeArabic } from "@/lib/align/assemblyai";
 import { transcribeArabicOpenRouter } from "@/lib/align/openrouter";
 import { PIECE_OVERLAP_MS } from "@/lib/align/pieces";
 
@@ -70,11 +70,3 @@ export async function transcribePieces(
   };
 }
 
-/**
- * Transcribe a talk's pieces. Only AssemblyAI: Cohere Transcribe 2 Nano has no
- * Urdu, and hears one language a request, so it would miss ayahs in an English talk.
- */
-export async function transcribeLecturePieces(pieces: AudioPiece[], apiKey: string): Promise<AlignmentWord[]> {
-  const results = await Promise.all(pieces.map(async ({ audio }) => transcribeLecture(await audio.arrayBuffer(), apiKey)));
-  return mergePieceWords(results.map((words, i) => ({ offsetMs: pieces[i].offsetMs, words })));
-}

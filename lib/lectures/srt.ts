@@ -2,12 +2,12 @@
 
 import { quoteText, type AyahLibrary } from "@/lib/lectures/ayah-text";
 import { needsTranslation, type LectureCaption } from "@/lib/lectures/captions";
-import { languageOf, type LectureLanguage } from "@/lib/lectures/languages";
 
-/** The talk as spoken, or in English. */
-export type CaptionTrack = "spoken" | "english";
+/** The talk in Arabic only, or with each caption's translation under it. */
+export type CaptionTrack = "arabic" | "translated";
 
 export const MACHINE_TRANSLATION = "Machine translation";
+const NOT_LOADED = "The ayahs did not load. Try again.";
 
 function srtTime(ms: number): string {
   const total = Math.max(0, Math.round(ms));
@@ -35,36 +35,27 @@ export function toSrt(cues: Array<{ startMs: number; endMs: number; text: string
     .join("\n");
 }
 
-/** Whether a caption's words on this track were translated by a machine. */
-export function isMachineTranslated(caption: LectureCaption, track: CaptionTrack): boolean {
-  return track === "english" && Boolean(caption.english?.trim()) && needsTranslation(caption);
+/** A caption's machine translation, when the track shows one. */
+export function machineTranslationOn(caption: LectureCaption, track: CaptionTrack): string | undefined {
+  if (track !== "translated" || !needsTranslation(caption)) return undefined;
+  return caption.translation?.trim() || undefined;
 }
 
-/** Ordinary speech as a track shows it. */
-export function speechOn(caption: LectureCaption, track: CaptionTrack): string {
-  return (track === "english" && caption.english?.trim()) || caption.text;
+/** What a caption shows on a track, as lines: the ayah's verified text always, never the transcript. */
+export function captionLines(caption: LectureCaption, track: CaptionTrack, library: AyahLibrary): string[] {
+  if (!caption.quote) return [caption.text, machineTranslationOn(caption, track) ?? ""];
+  const ayah = quoteText(caption.quote, library);
+  if (!ayah || (track === "translated" && !ayah.translation)) throw new Error(NOT_LOADED);
+  return [ayah.arabic, track === "translated" ? ayah.translation! : "", `(${ayah.reference})`];
 }
 
-/** The whole track as a file. Throws when an ayah's text is missing, rather than fall back to the transcript. */
+/** The whole track as a file, the machine translation labelled where it starts. */
 export function captionsToSrt(captions: LectureCaption[], track: CaptionTrack, library: AyahLibrary): string {
-  const firstTranslated = captions.find((caption) => isMachineTranslated(caption, track));
+  const firstTranslated = captions.find((caption) => machineTranslationOn(caption, track));
   return toSrt(
     captions.map((caption) => {
-      const { startMs, endMs, quote } = caption;
-      if (!quote) {
-        const label = caption === firstTranslated ? `[${MACHINE_TRANSLATION}]\n` : "";
-        return { startMs, endMs, text: label + speechOn(caption, track) };
-      }
-      const ayah = quoteText(quote, library);
-      if (!ayah) throw new Error("The ayahs did not load. Try again.");
-      return { startMs, endMs, text: `${ayah.arabic}\n${ayah.translation}\n(${ayah.reference})` };
+      const label = caption === firstTranslated ? `[${MACHINE_TRANSLATION}]` : "";
+      return { ...caption, text: [label, ...captionLines(caption, track, library)].join("\n") };
     }),
   );
-}
-
-/** The language most of the talk is in, ayahs aside. */
-export function mainLanguage(captions: LectureCaption[]): LectureLanguage {
-  const spoken = captions.filter(({ quote }) => !quote).map(({ text }) => languageOf(text));
-  const count = (language: LectureLanguage) => spoken.filter((other) => other === language).length;
-  return (["ar", "en", "ur"] as const).reduce((best, language) => (count(language) > count(best) ? language : best));
 }

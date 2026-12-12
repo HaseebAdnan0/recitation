@@ -30,17 +30,6 @@ describe("findQuotes", () => {
     expect(quote.parts).toEqual([{ verseKey: "16:90", fromWord: 1, toWord: 16, wordStart: 5, wordEnd: 20 }]);
   });
 
-  it("finds an ayah in an English talk", () => {
-    const [quote] = quotesIn(`Allah says ${JUSTICE} which means justice`);
-    expect(quote).toMatchObject({ isCertain: true, parts: [{ verseKey: "16:90", wordStart: 2 }] });
-  });
-
-  it("finds an ayah written with Urdu letters", () => {
-    const [quote] = quotesIn(`اللہ نے فرمایا قل ھو اللہ احد اللہ الصمد لم یلد ولم یولد ولم یکن لہ کفوا احد`);
-    expect(quote.isCertain).toBe(true);
-    expect(quote.parts.map(({ verseKey }) => verseKey)).toEqual(["112:1", "112:2", "112:3", "112:4"]);
-  });
-
   it("joins words the mushaf writes as one", () => {
     const [quote] = quotesIn("يا أيها الناس اعبدوا ربكم الذي خلقكم");
     expect(quote).toMatchObject({ isCertain: true, parts: [{ verseKey: "2:21", fromWord: 1, toWord: 6, wordStart: 0 }] });
@@ -75,11 +64,20 @@ describe("findQuotes", () => {
     expect(quotesIn(dua).map(({ isCertain }) => isCertain)).toEqual([false]);
   });
 
-  it("asks when the same words are in two places", () => {
-    expect(quotesIn("إن في ذلك لآية وما كان أكثرهم مؤمنين").map(({ isCertain }) => isCertain)).toEqual([false]);
+  it("does not join Arabic words parted by other speech", () => {
+    expect(quotesIn("قل هو means say he is الله أحد")).toEqual([]);
   });
 
-  it("does not join Arabic words parted by another language", () => {
-    expect(quotesIn("قل هو means say he is الله أحد")).toEqual([]);
+  it("offers every place the same words are in, without choosing", () => {
+    const [quote] = quotesIn("إن في ذلك لآية وما كان أكثرهم مؤمنين");
+    expect(quote.isCertain).toBe(false);
+    expect([quote.parts, ...quote.alternatives].map(([part]) => part.verseKey).sort()).toEqual(["26:67", "26:8"]);
+  });
+
+  it("asks about a short ayah said whole, however its words are parted", () => {
+    const [quote, ...others] = quotesIn("ثم قال الله الصمد يعني");
+    expect(others).toEqual([]);
+    expect(quote).toMatchObject({ isCertain: false, parts: [{ verseKey: "112:2", wordStart: 2, wordEnd: 3 }] });
+    expect(quotesIn("قال اللهالصمد")[0].parts[0].verseKey).toBe("112:2");
   });
 });

@@ -1,12 +1,12 @@
 // ─────────────────────────────────────────────────────────────────────────
 // A captioned video of a talk, drawn by the Studio's renderer: each caption
-// is a screen, ordinary speech in the translation's place and quoted ayahs as
+// is a screen: the Arabic above, its translation below, and quoted ayahs as
 // the Studio draws any ayah. Pure (no DOM, no I/O).
 // ─────────────────────────────────────────────────────────────────────────
 
 import { quoteText, type AyahLibrary } from "@/lib/lectures/ayah-text";
 import type { LectureCaption } from "@/lib/lectures/captions";
-import { isMachineTranslated, MACHINE_TRANSLATION, speechOn, type CaptionTrack } from "@/lib/lectures/srt";
+import { MACHINE_TRANSLATION, machineTranslationOn, type CaptionTrack } from "@/lib/lectures/srt";
 import { scriptArabic } from "@/lib/render/arabic-fonts";
 import { compileTimeline } from "@/lib/render/audio-fades";
 import type { TextContent } from "@/lib/render/draw";
@@ -24,16 +24,16 @@ interface CaptionScreen {
 
 function contentOf(caption: LectureCaption, track: CaptionTrack, library: AyahLibrary): TextContent {
   if (!caption.quote) {
-    const reference = isMachineTranslated(caption, track) ? MACHINE_TRANSLATION : undefined;
-    return { arabic: "", translation: speechOn(caption, track), reference };
+    const translation = machineTranslationOn(caption, track);
+    return { arabic: caption.text, translation, reference: translation && MACHINE_TRANSLATION };
   }
   const ayah = quoteText(caption.quote, library);
-  if (!ayah) throw new Error("The ayahs did not load. Try again.");
+  if (!ayah || (track === "translated" && !ayah.translation)) throw new Error("The ayahs did not load. Try again.");
   const plain = ayah.words.map(({ textUthmani }) => textUthmani);
   return {
     arabic: ayah.arabic,
     ...scriptArabic(plain, ayah.words.map(({ script }) => script), "uthmani"),
-    translation: ayah.translation,
+    translation: track === "translated" ? ayah.translation : undefined,
     reference: ayah.reference,
   };
 }

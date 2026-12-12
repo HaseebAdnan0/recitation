@@ -4,7 +4,6 @@
 // ─────────────────────────────────────────────────────────────────────────
 
 import type { AyahPart, Quote } from "@/lib/lectures/find-quotes";
-import { isAllEnglish } from "@/lib/lectures/languages";
 import type { AlignmentWord } from "@/lib/types";
 
 /** Two lines of subtitles. */
@@ -36,11 +35,11 @@ export interface LectureCaption {
   /** What the transcript heard, as edited. */
   text: string;
   /** Its machine translation, as edited. */
-  english?: string;
+  translation?: string;
   /** The ayah shown in place of the text. */
   quote?: AyahQuote;
-  /** An ayah this may be, for a person to confirm. */
-  suggestion?: AyahQuote;
+  /** Ayahs this may be, likeliest first, for a person to confirm. */
+  suggestions?: AyahQuote[];
 }
 
 type DraftCaption = Omit<LectureCaption, "id">;
@@ -78,11 +77,14 @@ export function splitSpeech(words: AlignmentWord[]): DraftCaption[] {
     .filter(({ text }) => text);
 }
 
+const quoteOf = ({ verseKey, fromWord, toWord }: AyahPart): AyahQuote => ({ verseKey, fromWord, toWord });
+
 /** One ayah's part of a quote, over as many captions as it needs, cut evenly by words. */
 function quoteCaptions(
   { verseKey, fromWord, toWord, wordStart, wordEnd }: AyahPart,
   words: AlignmentWord[],
   isCertain: boolean,
+  alternatives: AyahPart[],
 ): DraftCaption[] {
   const ayahWords = toWord - fromWord + 1;
   const heard = wordEnd - wordStart + 1;
@@ -99,7 +101,9 @@ function quoteCaptions(
       startMs: said[0].startMs,
       endMs: said[said.length - 1].endMs,
       text: textOf(said),
-      ...(isCertain ? { quote: ayah } : { suggestion: ayah }),
+      ...(isCertain
+        ? { quote: ayah }
+        : { suggestions: count === 1 ? [ayah, ...alternatives.map(quoteOf)] : [ayah] }),
     };
   });
 }
@@ -116,13 +120,14 @@ function timed(captions: DraftCaption[]): LectureCaption[] {
 export function buildCaptions(words: AlignmentWord[], quotes: Quote[]): LectureCaption[] {
   const captions: DraftCaption[] = [];
   let next = 0;
-  for (const { parts, isCertain } of quotes) {
-    for (const part of parts) {
+  for (const { parts, isCertain, alternatives } of quotes) {
+    for (const [i, part] of parts.entries()) {
       // Parts can share a heard word when the mushaf writes two as one.
       const wordStart = Math.max(next, part.wordStart);
       if (part.wordEnd < wordStart) continue;
       captions.push(...splitSpeech(words.slice(next, wordStart)));
-      captions.push(...quoteCaptions({ ...part, wordStart }, words, isCertain));
+      const others = alternatives.flatMap((other) => (other.length === parts.length ? [other[i]] : []));
+      captions.push(...quoteCaptions({ ...part, wordStart }, words, isCertain, others));
       next = part.wordEnd + 1;
     }
   }
@@ -130,8 +135,8 @@ export function buildCaptions(words: AlignmentWord[], quotes: Quote[]): LectureC
   return timed(captions);
 }
 
-/** Captions a translation is needed for: ayahs get a published one, and English needs none. */
-export const needsTranslation = ({ quote, text }: LectureCaption) => !quote && !isAllEnglish(text);
+/** Captions a machine translation is needed for: ayahs get a published one. */
+export const needsTranslation = ({ quote, text }: LectureCaption) => !quote && text.trim() !== "";
 
 export const surahOf = ({ verseKey }: AyahQuote) => Number(verseKey.split(":")[0]);
 export const ayahOf = ({ verseKey }: AyahQuote) => Number(verseKey.split(":")[1]);

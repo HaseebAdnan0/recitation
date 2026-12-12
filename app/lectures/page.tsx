@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { SignInGate } from "@/components/auth/SignInGate";
 import { LectureCaptions } from "@/components/lectures/LectureCaptions";
 
-const SUMMARY = "Captions for a lecture or khutbah in Arabic, English or Urdu, with every ayah quoted in its verified text.";
+const SUMMARY = "Captions for an Arabic lecture or khutbah, translated if you like, with every ayah quoted in its verified text.";
 
 export const metadata: Metadata = { title: "Lecture captions", description: SUMMARY };
 

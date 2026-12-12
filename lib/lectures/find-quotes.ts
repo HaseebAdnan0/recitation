@@ -23,7 +23,13 @@ const EXACT_PER_NEAR = 6;
 const EXACT_BESIDE_MISHEARD = 6;
 /** Less than this is not worth asking about. */
 const MIN_WORDS_TO_CHECK = 5;
-const MIN_WORDS_TO_CHECK_WHOLE_AYAH = 3;
+const MIN_WORDS_TO_CHECK_WHOLE_AYAH = 2;
+/** Ayahs this short have no phrase to find them by, so they are looked for whole. */
+const SHORT_AYAH_WORDS = 3;
+/** Shorter ones, such as الم or كلا, are said in speech all the time. */
+const MIN_SHORT_AYAH_LETTERS = 5;
+/** How many heard words a short ayah may be split into. */
+const MAX_HEARD_FOR_SHORT_AYAH = 4;
 /** Words that may differ between two matching stretches of the same quote. */
 const MAX_HOP = 2;
 
@@ -43,9 +49,7 @@ const EVERYDAY_PHRASES = [
 /** A dua often borrows an ayah's words, so what starts this way is never certain. */
 const DUA_OPENERS = new Set(["ربنا", "رب", "اللهم"].map(normalizeArabic));
 
-/** Urdu keyboards and transcripts write the same Arabic letters with other characters. */
-const ARABIC_FOR_URDU: Record<string, string> = { ک: "ك", ی: "ي", ے: "ي", ہ: "ه", ھ: "ه", ۃ: "ة", ں: "ن" };
-const NOT_IN_QURAN = /[ٹڈڑگچپژ]|\p{Script=Latin}/u;
+const NOT_IN_QURAN = /\p{Script=Latin}/u;
 /** Matches no Qur'an word, so a quote never runs across it. */
 const OTHER_SPEECH = "*";
 
@@ -63,6 +67,8 @@ export interface Quote {
   isCertain: boolean;
   /** One for each ayah, in order. */
   parts: AyahPart[];
+  /** Other places in the Qur'an the words match as well. */
+  alternatives: AyahPart[][];
 }
 
 interface Heard {
@@ -80,8 +86,22 @@ interface GoldWord {
   isLast: boolean;
 }
 
+/**
+ * Words run together without their alifs: transcripts part and join short
+ * phrases freely, and normalising keeps a word's first alif but not a joined one's.
+ */
+const runTogether = (tokens: string[]) => tokens.join("").replace(/ا/g, "");
+
+/** A short ayah, found by its words run together. */
+interface ShortAyah {
+  surah: number;
+  from: number;
+  to: number;
+}
+
 export interface QuoteIndex {
   phrases: PassageIndex;
+  shortAyahs: Map<string, ShortAyah[]>;
   surahs: Map<number, GoldWord[]>;
   /** Where each ayah starts in its surah's words. */
   ayahStarts: Map<string, number>;
@@ -104,32 +124,37 @@ interface Candidate {
 
 interface Choice {
   candidate: Candidate;
-  /** The same words are also somewhere else in the Qur'an. */
-  isAmbiguous: boolean;
+  /** Other places with the same words. */
+  rivals: Candidate[];
 }
 
 export function buildQuoteIndex(phrases: PassageIndex, verses: VerseText[]): QuoteIndex {
   const surahs = new Map<number, GoldWord[]>();
   const ayahStarts = new Map<string, number>();
+  const shortAyahs = new Map<string, ShortAyah[]>();
   for (const { verseKey, arabic } of verses) {
     const surah = Number(verseKey.split(":")[0]);
     const words = surahs.get(surah) ?? [];
     surahs.set(surah, words);
     ayahStarts.set(verseKey, words.length);
     const raws = arabic.split(/\s+/).filter((raw) => normalizeArabic(raw));
+    const from = words.length;
     raws.forEach((raw, i) =>
       words.push({ raw, token: normalizeArabic(raw), verseKey, position: i + 1, isLast: i === raws.length - 1 }),
     );
+    const joined = runTogether(words.slice(from).map(({ token }) => token));
+    if (raws.length >= 2 && raws.length <= SHORT_AYAH_WORDS && joined.length >= MIN_SHORT_AYAH_LETTERS) {
+      shortAyahs.set(joined, [...(shortAyahs.get(joined) ?? []), { surah, from, to: words.length - 1 }]);
+    }
   }
-  return { phrases, surahs, ayahStarts };
+  return { phrases, shortAyahs, surahs, ayahStarts };
 }
 
 function heardWords(words: AlignmentWord[]): Heard[] {
   return words.flatMap(({ text }, word) => {
     if (!/\p{L}/u.test(text)) return [];
-    const raw = text.replace(/\p{L}/gu, (letter) => ARABIC_FOR_URDU[letter] ?? letter);
-    const token = NOT_IN_QURAN.test(text) ? "" : normalizeArabic(raw);
-    return [{ raw, token: token || OTHER_SPEECH, word }];
+    const token = NOT_IN_QURAN.test(text) ? "" : normalizeArabic(text);
+    return [{ raw: text, token: token || OTHER_SPEECH, word }];
   });
 }
 
@@ -206,7 +231,24 @@ function candidateAt(heard: Heard[], gold: GoldWord[], surah: number, h: number,
 const startOf = ({ matches }: Candidate) => matches[0].heard[0];
 const endOf = ({ matches }: Candidate) => matches[matches.length - 1].heard[1];
 
-function findCandidates(heard: Heard[], { phrases, surahs, ayahStarts }: QuoteIndex): Candidate[] {
+/** Short ayahs said whole, however the transcript parts their words. */
+function shortAyahCandidates(heard: Heard[], { shortAyahs }: QuoteIndex): Candidate[] {
+  const found: Candidate[] = [];
+  for (let h = 0; h < heard.length; h++) {
+    for (let k = 1; k <= MAX_HEARD_FOR_SHORT_AYAH && h + k <= heard.length; k++) {
+      const said = heard.slice(h, h + k);
+      if (said.some(({ token }) => token === OTHER_SPEECH)) break;
+      for (const { surah, from, to } of shortAyahs.get(runTogether(said.map(({ token }) => token))) ?? []) {
+        const matches: Match[] = [{ heard: [h, h + k - 1], gold: [from, to], isExact: true }];
+        found.push({ surah, matches, exact: to - from + 1 });
+      }
+    }
+  }
+  return found;
+}
+
+function findCandidates(heard: Heard[], index: QuoteIndex): Candidate[] {
+  const { phrases, surahs, ayahStarts } = index;
   const found = new Map<string, Candidate>();
   /** Heard and Qur'an word pairs already inside a candidate. */
   const covered = new Set<string>();
@@ -225,7 +267,11 @@ function findCandidates(heard: Heard[], { phrases, surahs, ayahStarts }: QuoteIn
       }
     }
   }
-  return [...found.values()].sort((a, b) => b.exact - a.exact);
+  for (const candidate of shortAyahCandidates(heard, index)) {
+    const key = `${candidate.surah}/${startOf(candidate)}/${candidate.matches[0].gold[0]}`;
+    if (!found.has(key)) found.set(key, candidate);
+  }
+  return [...found.values()];
 }
 
 function isWholeAyahs({ surah, matches }: Candidate, { surahs }: QuoteIndex): boolean {
@@ -290,27 +336,30 @@ function partsOf({ surah, matches }: Candidate, heard: Heard[], { surahs }: Quot
 /** Every stretch of a talk that is, or may be, a quoted ayah, in order. */
 export function findQuotes(words: AlignmentWord[], index: QuoteIndex): Quote[] {
   const heard = heardWords(words);
-  const candidates = findCandidates(heard, index);
+  const isWhole = (candidate: Candidate) => isWholeAyahs(candidate, index);
+  const candidates = findCandidates(heard, index)
+    .filter((candidate) => {
+      const needed = isWhole(candidate) ? MIN_WORDS_TO_CHECK_WHOLE_AYAH : MIN_WORDS_TO_CHECK;
+      return candidate.exact >= needed && !isEveryday(candidate, heard);
+    })
+    .sort((a, b) => b.exact - a.exact || Number(isWhole(b)) - Number(isWhole(a)));
   const chosen: Choice[] = [];
   const choiceAt = new Map<number, Choice>();
   for (const candidate of candidates) {
     const said = range(startOf(candidate), endOf(candidate));
     const rivals = new Set(said.flatMap((h) => choiceAt.get(h) ?? []));
     if (rivals.size === 0) {
-      const choice = { candidate, isAmbiguous: false };
+      const choice: Choice = { candidate, rivals: [] };
       chosen.push(choice);
       for (const h of said) choiceAt.set(h, choice);
     }
-    for (const rival of rivals) if (candidate.exact === rival.candidate.exact) rival.isAmbiguous = true;
+    for (const choice of rivals) if (candidate.exact === choice.candidate.exact) choice.rivals.push(candidate);
   }
   return chosen
-    .filter(({ candidate }) => {
-      const needed = isWholeAyahs(candidate, index) ? MIN_WORDS_TO_CHECK_WHOLE_AYAH : MIN_WORDS_TO_CHECK;
-      return candidate.exact >= needed && !isEveryday(candidate, heard);
-    })
     .sort((a, b) => startOf(a.candidate) - startOf(b.candidate))
-    .map(({ candidate, isAmbiguous }) => ({
-      isCertain: !isAmbiguous && isCertain(candidate, heard, index),
+    .map(({ candidate, rivals }) => ({
+      isCertain: rivals.length === 0 && isCertain(candidate, heard, index),
       parts: partsOf(candidate, heard, index),
+      alternatives: rivals.map((rival) => partsOf(rival, heard, index)),
     }));
 }

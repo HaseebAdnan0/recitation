@@ -6,7 +6,7 @@ import { AnalysisSteps, NO_PROGRESS, type AnalysisStep } from "@/components/clip
 import { CaptionRow } from "@/components/lectures/CaptionRow";
 import { TranslationPicker } from "@/components/studio/TranslationPicker";
 import { Button, buttonClass } from "@/components/ui/Button";
-import { Eyebrow, Toggle } from "@/components/ui/controls";
+import { Eyebrow } from "@/components/ui/controls";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { MessageText } from "@/components/ui/MessageText";
 import { Spinner } from "@/components/ui/Modal";
@@ -22,16 +22,16 @@ import { durationMsOf } from "@/lib/clips/media";
 import { recordingVideo } from "@/lib/clips/studio-project";
 import { surahOf, type LectureCaption } from "@/lib/lectures/captions";
 import { captionLecture } from "@/lib/lectures/request";
-import { captionsToSrt, mainLanguage, type CaptionTrack } from "@/lib/lectures/srt";
+import { captionsToSrt, type CaptionTrack } from "@/lib/lectures/srt";
 import { captionScreens, lectureExport } from "@/lib/lectures/video";
 import { planAllows } from "@/lib/plans/plans";
-import { DEFAULT_TRANSLATION_ID } from "@/lib/quran/api";
+import { DEFAULT_TRANSLATION_ID, getTranslation } from "@/lib/quran/api";
+import { languageLabel } from "@/lib/quran/languages";
 import { DEFAULT_CONFIG, useStudio } from "@/lib/store";
 import type { AspectRatio } from "@/lib/types";
 import { quotaMessage } from "@/lib/usage/limits";
 
 const STEPS: AnalysisStep[] = ["extract", "transcribe"];
-const LANGUAGE_NAMES = { ar: "Arabic", en: "English", ur: "Urdu" } as const;
 const SIZES: Array<{ value: AspectRatio; label: string }> = [
   { value: "16:9", label: "16:9" },
   { value: "9:16", label: "9:16" },
@@ -41,6 +41,7 @@ const SIZES: Array<{ value: AspectRatio; label: string }> = [
 const CAPTION_SIZE = 40;
 const VIDEO_OVERLAY = 0.35;
 
+const languageOfTranslation = (id: number) => languageLabel(getTranslation(id)?.languageName ?? "");
 const messageOf = (err: unknown, fallback: string) => (err instanceof Error && err.message ? err.message : fallback);
 const baseName = (file: File) => file.name.replace(/\.[^.]+$/, "");
 
@@ -77,35 +78,41 @@ function LectureCaptioner() {
   const mediaRef = useRef<HTMLVideoElement>(null);
 
   const [durationMs, setDurationMs] = useState<number | null>(null);
-  const [translate, setTranslate] = useState(true);
+  const [output, setOutput] = useState<CaptionTrack>("translated");
   const [working, setWorking] = useState(false);
   const [progress, setProgress] = useState(NO_PROGRESS);
   const [captions, setCaptions] = useState<LectureCaption[] | null>(null);
-  const [isTranslated, setIsTranslated] = useState(false);
+  /** The translation the captions were made with, or null for Arabic only. */
+  const [madeWith, setMadeWith] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [translationId, setTranslationId] = useState(DEFAULT_TRANSLATION_ID);
-  const [videoTrack, setVideoTrack] = useState<CaptionTrack>("english");
+  const [videoTrack, setVideoTrack] = useState<CaptionTrack>("translated");
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>("16:9");
 
   const surahs = useMemo(
-    () => (captions ?? []).flatMap(({ quote, suggestion }) => [quote, suggestion].flatMap((q) => (q ? [surahOf(q)] : []))),
+    () => (captions ?? []).flatMap(({ quote, suggestions = [] }) => [quote, ...suggestions].flatMap((q) => (q ? [surahOf(q)] : []))),
     [captions],
   );
-  const library = useAyahLibrary(surahs, translationId);
+  const library = useAyahLibrary(surahs, madeWith ?? translationId);
+  const isTranslating = output === "translated";
+  const madeLanguage = madeWith === null ? null : languageOfTranslation(madeWith);
 
-  const minutes = durationMs === null ? null : billedMinutes(durationMs) * (translate ? 2 : 1);
+  const minutes = durationMs === null ? null : billedMinutes(durationMs) * (isTranslating ? 2 : 1);
   const minutesLeft = usage && Math.max(0, usage.limitMinutes - usage.usedMinutes);
   const isOverLimit = minutes !== null && minutesLeft !== null && minutes > minutesLeft;
   const isVideoBusy = ["preparing", "rendering", "encoding"].includes(video.status);
   const isBusy = working || isVideoBusy;
-  const toCheck = captions?.filter(({ suggestion }) => suggestion).length ?? 0;
-  const spokenName = captions ? LANGUAGE_NAMES[mainLanguage(captions)] : "";
-  const tracks: Array<{ value: CaptionTrack; label: string }> = [
-    { value: "spoken", label: spokenName },
-    ...(isTranslated ? [{ value: "english" as const, label: "English" }] : []),
+  const toCheck = captions?.filter(({ suggestions }) => suggestions?.length).length ?? 0;
+  const outputs: Array<{ value: CaptionTrack; label: string }> = [
+    { value: "arabic", label: "Arabic" },
+    { value: "translated", label: `Arabic and ${languageOfTranslation(translationId)}` },
   ];
-  const shownTrack = isTranslated ? videoTrack : "spoken";
+  const tracks: Array<{ value: CaptionTrack; label: string }> = [
+    { value: "arabic", label: "Arabic" },
+    ...(madeLanguage ? [{ value: "translated" as const, label: `Arabic and ${madeLanguage}` }] : []),
+  ];
+  const shownTrack = madeLanguage ? videoTrack : "arabic";
 
   async function chooseFile(picked: File | undefined) {
     if (!picked || isBusy) return;
@@ -131,11 +138,11 @@ function LectureCaptioner() {
     setProgress(NO_PROGRESS);
     try {
       const result = await captionLecture(file, {
-        translate,
+        translationId: isTranslating ? translationId : null,
         onExtracted: (fraction) => setProgress((all) => ({ ...all, extract: fraction })),
       });
       setCaptions(result.captions);
-      setIsTranslated(result.isTranslated);
+      setMadeWith(result.isTranslated ? translationId : null);
       setNotice(result.warning ?? null);
     } catch (err) {
       setError(messageOf(err, "Captioning failed. Try again."));
@@ -160,8 +167,8 @@ function LectureCaptioner() {
     if (!file || !captions) return;
     setError(null);
     try {
-      const language = track === "english" ? "en" : mainLanguage(captions);
-      saveText(captionsToSrt(captions, track, library), `${baseName(file)}.${language}.srt`);
+      const languages = track === "translated" && madeLanguage ? `arabic-${madeLanguage.toLowerCase()}` : "arabic";
+      saveText(captionsToSrt(captions, track, library), `${baseName(file)}.${languages}.srt`);
     } catch (err) {
       setError(messageOf(err, "Making the captions file failed. Try again."));
     }
@@ -177,7 +184,7 @@ function LectureCaptioner() {
         ...DEFAULT_CONFIG,
         aspectRatio,
         branding: brandKit ?? null,
-        translationId,
+        translationId: madeWith ?? translationId,
         translationSize: CAPTION_SIZE,
         highlightWords: false,
         showEndScreen: false,
@@ -202,7 +209,7 @@ function LectureCaptioner() {
           }}
           className="flex min-h-28 cursor-pointer items-center justify-center rounded-xl border border-dashed border-border px-4 text-center text-sm text-muted transition-colors focus-within:border-emerald/60 hover:border-border-strong hover:text-fg"
         >
-          <span className="min-w-0 truncate">{file?.name ?? "Drop a lecture or khutbah, or choose a file"}</span>
+          <span className="min-w-0 truncate">{file?.name ?? "Drop an Arabic lecture or khutbah, or choose a file"}</span>
           <input
             type="file"
             accept="audio/*,video/*"
@@ -226,9 +233,8 @@ function LectureCaptioner() {
                 )}
               </p>
             )}
-            <div className="w-56">
-              <Toggle label="English translation" checked={translate} onChange={setTranslate} />
-            </div>
+            <Dropdown label="Captions" options={outputs} value={output} onChange={setOutput} className="w-56" />
+            {isTranslating && <TranslationPicker value={translationId} onChange={setTranslationId} className="w-64" />}
             <Button variant="gold" disabled={isBusy || minutes === null || isOverLimit} onClick={() => void makeCaptions()}>
               {working && <Spinner />}
               Make captions
@@ -258,10 +264,6 @@ function LectureCaptioner() {
         <section className="space-y-4">
           {notice && <p className="rounded-lg border border-gold/30 bg-gold/5 px-3 py-2 text-xs text-gold">{notice}</p>}
           <div className="card flex flex-wrap items-end gap-3 p-5">
-            <div className="w-72 space-y-2">
-              <Eyebrow>Ayah translation</Eyebrow>
-              <TranslationPicker value={translationId} onChange={setTranslationId} />
-            </div>
             <div className="ms-auto flex flex-wrap gap-2">
               {tracks.map(({ value, label }) => (
                 <Button key={value} variant="secondary" onClick={() => download(value)}>
@@ -272,10 +274,10 @@ function LectureCaptioner() {
           </div>
 
           <div className="card flex flex-wrap items-end gap-3 p-5">
-            {isTranslated && (
+            {madeLanguage && (
               <div className="space-y-2">
                 <Eyebrow>Captions</Eyebrow>
-                <Dropdown label="Captions" options={tracks} value={shownTrack} onChange={setVideoTrack} className="w-36" />
+                <Dropdown label="Captions" options={tracks} value={shownTrack} onChange={setVideoTrack} className="w-48" />
               </div>
             )}
             <div className="space-y-2">
@@ -315,7 +317,7 @@ function LectureCaptioner() {
                 key={caption.id}
                 caption={caption}
                 library={library}
-                isTranslated={isTranslated}
+                translationLanguage={madeLanguage}
                 onChange={updateCaption}
                 onPlay={() => play(caption)}
               />

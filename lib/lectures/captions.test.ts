@@ -34,22 +34,26 @@ describe("buildCaptions", () => {
   const part = { verseKey: "2:21", fromWord: 1, toWord: 4, wordStart: 2, wordEnd: 5 };
 
   it("puts a certain quote on its own caption", () => {
-    const captions = buildCaptions(words, [{ isCertain: true, parts: [part] }]);
+    const captions = buildCaptions(words, [{ isCertain: true, parts: [part], alternatives: [] }]);
     expect(captions.map(({ text }) => text)).toEqual(["He said", "alpha beta gamma delta", "and then left"]);
     expect(captions[1].quote).toEqual({ verseKey: "2:21", fromWord: 1, toWord: 4 });
-    expect(captions[1].suggestion).toBeUndefined();
+    expect(captions[1].suggestions).toBeUndefined();
   });
 
-  it("keeps an uncertain one as speech, with the ayah to check", () => {
-    const [, unsure] = buildCaptions(words, [{ isCertain: false, parts: [part] }]);
+  it("keeps an uncertain one as speech, with every ayah it may be to check", () => {
+    const other = { ...part, verseKey: "7:59" };
+    const [, unsure] = buildCaptions(words, [{ isCertain: false, parts: [part], alternatives: [[other]] }]);
     expect(unsure.quote).toBeUndefined();
-    expect(unsure.suggestion).toEqual({ verseKey: "2:21", fromWord: 1, toWord: 4 });
+    expect(unsure.suggestions).toEqual([
+      { verseKey: "2:21", fromWord: 1, toWord: 4 },
+      { verseKey: "7:59", fromWord: 1, toWord: 4 },
+    ]);
   });
 
   it("cuts a long ayah into parts that cover every word once", () => {
     const long = spoken(Array(40).fill("w").join(" "));
     const captions = buildCaptions(long, [
-      { isCertain: true, parts: [{ verseKey: "2:282", fromWord: 1, toWord: 40, wordStart: 0, wordEnd: 39 }] },
+      { isCertain: true, parts: [{ verseKey: "2:282", fromWord: 1, toWord: 40, wordStart: 0, wordEnd: 39 }], alternatives: [] },
     ]);
     expect(captions.map(({ quote }) => [quote?.fromWord, quote?.toWord])).toEqual([[1, 13], [14, 27], [28, 40]]);
   });

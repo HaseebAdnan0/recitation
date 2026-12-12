@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LectureCaption } from "@/lib/lectures/captions";
-import { captionsToSrt, mainLanguage, toSrt } from "@/lib/lectures/srt";
+import { captionsToSrt, toSrt } from "@/lib/lectures/srt";
 
 const arabicWords = ["قُلْ", "هُوَ", "ٱللَّهُ", "أَحَدٌ"];
 const library = {
@@ -17,23 +17,22 @@ const library = {
       ],
     ],
   ]),
-  translations: new Map([[112, new Map([[1, "Say, “He is Allah, [who is] One,"]])]]),
+  translations: new Map([[112, new Map([[1, "کہو کہ وہ (ذات پاک جس کا نام) الله (ہے) ایک ہے"]])]]),
 };
 
 const captions: LectureCaption[] = [
-  { id: "1", startMs: 0, endMs: 1500, text: "قال الله", english: "Allah said" },
+  { id: "1", startMs: 0, endMs: 1500, text: "قال الله", translation: "اللہ نے فرمایا" },
   {
     id: "2",
     startMs: 1500,
     endMs: 4000,
     text: "كل هو الله احد",
-    english: "Everyone is one",
+    translation: "ہر کوئی ایک ہے",
     quote: { verseKey: "112:1", fromWord: 1, toWord: 4 },
   },
-  { id: "3", startMs: 4000, endMs: 5000, text: "Thank you" },
 ];
 
-const AYAH = "قُلْ هُوَ ٱللَّهُ أَحَدٌ\nSay, “He is Allah, [who is] One,\n(Al-Ikhlas 112:1)";
+const AYAH = "قُلْ هُوَ ٱللَّهُ أَحَدٌ";
 
 describe("toSrt", () => {
   it("numbers captions and writes times to the millisecond", () => {
@@ -52,32 +51,24 @@ describe("toSrt", () => {
 });
 
 describe("captionsToSrt", () => {
-  it("shows the verified ayah in place of the transcript, on both tracks", () => {
-    for (const track of ["spoken", "english"] as const) {
-      const srt = captionsToSrt(captions, track, library);
-      expect(srt).toContain(AYAH);
-      expect(srt).not.toContain("كل هو");
-      expect(srt).not.toContain("Everyone is one");
-    }
+  it("shows the verified ayah and its published translation in place of the transcript", () => {
+    const srt = captionsToSrt(captions, "translated", library);
+    expect(srt).toContain(`${AYAH}\nکہو کہ وہ (ذات پاک جس کا نام) الله (ہے) ایک ہے\n(Al-Ikhlas 112:1)`);
+    expect(srt).not.toContain("كل هو");
+    expect(srt).not.toContain("ہر کوئی");
   });
 
-  it("labels the machine translation and leaves spoken English alone", () => {
-    const srt = captionsToSrt(captions, "english", library);
-    expect(srt).toContain("[Machine translation]\nAllah said");
-    expect(srt).toContain("\nThank you\n");
-    expect(captionsToSrt(captions, "spoken", library)).not.toContain("Machine translation");
+  it("labels the machine translation of ordinary speech", () => {
+    expect(captionsToSrt(captions, "translated", library)).toContain("[Machine translation]\nقال الله\nاللہ نے فرمایا");
+  });
+
+  it("keeps the Arabic track to Arabic and the reference", () => {
+    const srt = captionsToSrt(captions, "arabic", library);
+    expect(srt).toContain(`${AYAH}\n(Al-Ikhlas 112:1)`);
+    expect(srt).not.toMatch(/Machine translation|اللہ نے|کہو/);
   });
 
   it("refuses to write the transcript when an ayah has not loaded", () => {
-    expect(() => captionsToSrt(captions, "spoken", { ayahs: new Map(), translations: new Map() })).toThrow();
-  });
-});
-
-describe("mainLanguage", () => {
-  const say = (text: string) => [{ id: "1", startMs: 0, endMs: 1, text }];
-  it("tells Arabic, Urdu and English apart", () => {
-    expect(mainLanguage(say("الحمد لله نحمده ونستعينه"))).toBe("ar");
-    expect(mainLanguage(say("آج ہم نماز کے بارے میں بات کریں گے"))).toBe("ur");
-    expect(mainLanguage(say("Today we talk about salah"))).toBe("en");
+    expect(() => captionsToSrt(captions, "arabic", { ayahs: new Map(), translations: new Map() })).toThrow();
   });
 });
