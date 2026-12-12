@@ -23,7 +23,7 @@ export interface CommunityRecitation {
   surahNumber: number;
   ayahStart: number;
   ayahEnd: number;
-  /** Free-text reciter label used by the Community filter. */
+  /** Free-text reciter label used by the Library filter. */
   reciterName: string | null;
   /** Public, browser-playable audio URL (Cloudflare R2). */
   audioUrl: string;
@@ -49,6 +49,7 @@ export type CommunitySort = "top" | "new";
 
 /** Query parameters for GET /api/recitations. */
 export interface CommunityListQuery {
+  search?: string;
   reciter?: string;
   surah?: number;
   sort?: CommunitySort;

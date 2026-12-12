@@ -10,7 +10,7 @@ import type { VerseTiming } from "@/lib/types";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** GET — public recitation feed (filter by reciter/surah, sort top|new). */
+/** GET — public recitation feed (search, filter by reciter/surah, sort top|new). */
 export async function GET(req: NextRequest) {
   if (!isDbConfigured()) {
     return NextResponse.json({ results: [], page: 1, hasMore: false, disabled: true });
@@ -19,6 +19,7 @@ export async function GET(req: NextRequest) {
   const user = await getSessionUser();
   const sp = req.nextUrl.searchParams;
   const reciter = sp.get("reciter")?.trim() || undefined;
+  const search = sp.get("search")?.trim() || undefined;
   const surahRaw = Number(sp.get("surah"));
   const surah = Number.isInteger(surahRaw) && surahRaw >= 1 && surahRaw <= 114 ? surahRaw : undefined;
   const sort: CommunitySort = sp.get("sort") === "new" ? "new" : "top";
@@ -27,6 +28,7 @@ export async function GET(req: NextRequest) {
 
   const { results, hasMore } = await listRecitations({
     reciter,
+    search,
     surah,
     sort,
     page,
