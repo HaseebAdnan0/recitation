@@ -32,6 +32,7 @@ import { Modal, Spinner } from "@/components/ui/Modal";
 import { StudioPreview } from "@/components/studio/StudioPreview";
 import { BACKGROUND_SECTION_ID } from "@/components/studio/BackgroundSection";
 import { ControlPanel, type InspectorTab } from "@/components/studio/ControlPanel";
+import { BatchExport } from "@/components/studio/BatchExport";
 import { SaveControl } from "@/components/studio/SaveControl";
 import { EXPORT_HASH, ExportPage } from "@/components/studio/ExportPage";
 import { STUDIO_GUIDES, STUDIO_TOUR } from "@/components/studio/guides";
@@ -385,7 +386,7 @@ export function StudioView() {
   return (
     <div className="flex flex-col lg:h-[calc(100dvh-3.5rem)] lg:overflow-hidden">
       {/* Studio top bar */}
-      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-bg-soft px-4 py-2.5">
+      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-bg-soft px-4 py-2.5 max-sm:flex-wrap">
         <div className="flex min-w-0 items-center gap-3">
           <Link
             href={singlePassage && primarySurah && !isCustom ? `/surah/${primarySurah.number}` : "/"}
@@ -405,6 +406,7 @@ export function StudioView() {
         <div className="flex shrink-0 items-center gap-2">
           <SaveControl title={title || headingText} />
           <HelpTourButton onClick={() => setGuidesOpen(true)} label="Guides" />
+          <BatchExport getStyle={projectExport} content={content} disabled={!ready} />
           <div data-tour="studio-export">
             <Button
               variant="primary"
