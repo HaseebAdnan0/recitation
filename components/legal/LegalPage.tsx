@@ -1,6 +1,6 @@
 import { CONTACT_EMAIL } from "@/lib/brand";
 
-const UPDATED = "December 10, 2026";
+const UPDATED = "December 12, 2026";
 export const LEGAL_LINK_CLASS = "text-fg underline underline-offset-2 hover:text-emerald";
 
 export function LegalPage({ title, children }: { title: string; children: React.ReactNode }) {
