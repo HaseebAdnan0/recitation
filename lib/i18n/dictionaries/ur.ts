@@ -26,6 +26,7 @@ export const ur: Dictionary = {
   "nav.studio": "اسٹوڈیو",
   "nav.clips": "کلپس",
   "nav.videos": "ویڈیوز",
+  "nav.import": "آڈیو شامل کریں",
 
   "footer.madeBy": "تیار کردہ: {maker}",
   "footer.site": "سائٹ",
@@ -64,7 +65,7 @@ export const ur: Dictionary = {
 
   "hero.title": "{brand} کے ساتھ قرآن کی تلاوت کی ویڈیوز بنائیں",
   "hero.body":
-    "{brand} ایک مفت ویب سائٹ ہے۔ سورت اور قاری چنیں، یا اپنی آڈیو اپ لوڈ کریں، اور ایسی ویڈیو پائیں جس میں عربی متن اور ترجمہ تلاوت کے ساتھ ساتھ چلے۔",
+    "سورت اور قاری چنیں، یا اپنی تلاوت اپ لوڈ کریں۔ {brand} ہر آیت اور اس کا ترجمہ تلاوت کے ساتھ ساتھ دکھاتا ہے، اور آپ کی ویڈیو پوسٹ کرنے کے لیے تیار ہو جاتی ہے۔",
   "hero.makeVideo": "ویڈیو بنائیں",
   "hero.makeClips": "مختصر کلپس بنائیں",
   "hero.howItWorks": "طریقہ کار",
@@ -96,7 +97,7 @@ export const ur: Dictionary = {
 
   "aboutSite.title": "{brand} کیا کرتا ہے",
   "aboutSite.body":
-    "{brand} قرآن کی تلاوت کی ویڈیوز بنانے کی مفت ویب سائٹ ہے۔ ہر ویڈیو آپ کے براؤزر میں، آپ ہی کے آلے پر بنتی ہے۔ یہ صفحہ سب کے لیے کھلا ہے، اور ویڈیو بنانے کے لیے صرف ایک مفت اکاؤنٹ چاہیے۔",
+    "{brand} تلاوت کو مکمل ویڈیو میں بدل دیتا ہے، جس میں ہر آیت اور اس کا ترجمہ تلاوت کے ساتھ ساتھ آتا ہے۔ ویڈیوز آپ ہی کے آلے پر بنتی ہیں، اور آپ مفت اکاؤنٹ سے شروع کر سکتے ہیں۔",
   "aboutSite.videoTitle": "تلاوت کی ویڈیو بنائیں",
   "aboutSite.videoBody":
     "سورت اور قاری چنیں، یا اپنی آڈیو اپ لوڈ کریں۔ اسٹوڈیو آپ کے چنے ہوئے پس منظر پر عربی متن اور ترجمہ تلاوت کے ساتھ ساتھ دکھاتا ہے۔",
@@ -121,7 +122,7 @@ export const ur: Dictionary = {
   "pricing.questions": "سوالات",
   "pricing.minutesQuestion": "منٹ کس کام کے لیے ہیں؟",
   "pricing.minutesAnswer":
-    "{brand} ریکارڈنگ سن کر اس میں آیات پہچانتا ہے۔ جتنے منٹ کی آڈیو سنی جائے، اتنے منٹ شمار ہوتے ہیں۔ ویڈیو بنانے، ڈاؤن لوڈ کرنے اور پوسٹ کرنے پر کوئی منٹ خرچ نہیں ہوتا۔",
+    "{brand} ریکارڈنگ سن کر اس میں آیات پہچانتا ہے۔ جتنے منٹ کی آڈیو سنی جائے، اتنے منٹ شمار ہوتے ہیں۔ ایکسپورٹ کی گئی ویڈیو الگ شمار ہوتی ہے، اور صرف مفت پلان میں۔",
   "pricing.carryQuestion": "کیا بچے ہوئے منٹ اگلے مہینے ملتے ہیں؟",
   "pricing.carryAnswer": "نہیں۔ ہر مہینے کی پہلی تاریخ کو گنتی نئے سرے سے شروع ہوتی ہے۔",
   "pricing.cancelQuestion": "کیا میں پلان منسوخ کر سکتا ہوں؟",
@@ -145,15 +146,18 @@ export const ur: Dictionary = {
   "plans.price": "{price} ماہانہ",
   "plans.forever": "ہمیشہ کے لیے",
   "plans.aMonth": "ماہانہ",
-  "plans.freeForEveryone": "ویڈیو بنانا، ڈاؤن لوڈ کرنا، اور YouTube اور Instagram پر پوسٹ کرنا ہر پلان میں مفت ہے۔",
+  "plans.freeForEveryone":
+    "ویڈیو بنانا اور YouTube اور Instagram پر پوسٹ کرنا مفت ہے۔ مفت پلان میں ہر ماہ {count} منٹ تک کی ویڈیو ایکسپورٹ ہو سکتی ہے۔",
   "plans.makeVideos": "ویڈیوز بنائیں اور ڈاؤن لوڈ کریں",
   "plans.post": "YouTube اور Instagram پر پوسٹ کریں",
+  "plans.exportMinutes": "ہر ماہ {count} منٹ کی ویڈیو ایکسپورٹ کریں",
+  "plans.unlimitedExports": "لامحدود ویڈیو ایکسپورٹ",
   "plans.minutes": "ہر ماہ {count} منٹ کی ریکارڈنگز میں آیات پہچانیں",
   "plans.ownBranding": "ویڈیوز پر آپ کی اپنی برانڈنگ",
   "plans.exports4k": "4K ویڈیوز",
   "plans.bulkVideos": "ایک ساتھ کئی ویڈیوز بنائیں",
-  "plans.captionExport": "صرف کیپشنز، CapCut اور Premiere کے لیے",
-  "plans.shorts": "لمبی ویڈیو سے منتخب شارٹس",
+  "plans.captionExport": "کیپشنز ایکسپورٹ",
+  "plans.shorts": "لمبی ویڈیو سے مختصر کلپس",
   "plans.teamSeats": { one: "پلان میں {count} فرد", other: "ایک پلان میں {count} افراد" },
   "plans.reviewLinks": "دوسروں سے ویڈیو پر رائے لینے کے لنکس",
   "plans.spokenTranslation": "ہر آیت کے بعد ترجمہ آواز میں",
@@ -178,6 +182,8 @@ export const ur: Dictionary = {
   "plans.feature": "سہولت",
   "plans.priceRow": "ماہانہ قیمت",
   "plans.minutesRow": "ہر ماہ ریکارڈنگز کے منٹ",
+  "plans.exportMinutesRow": "ہر ماہ ایکسپورٹ کی گئی ویڈیو کے منٹ",
+  "plans.unlimited": "لامحدود",
   "plans.peopleRow": "افراد",
   "plans.autopilotsRow": "آٹو پائلٹ",
   "plans.included": "شامل ہے",
@@ -194,6 +200,7 @@ export const ur: Dictionary = {
   "account.manage": "سنبھالیں",
   "account.manageOrCancel": "سنبھالیں یا منسوخ کریں",
   "account.usage": "اس ماہ ریکارڈنگز میں آیات کی پہچان",
+  "account.exportUsage": "اس ماہ ایکسپورٹ کی گئی ویڈیو",
   "account.usedMinutes": "{count} میں سے {used} منٹ",
   "account.slowPayment": "Paddle ابھی اس پر کام کر رہا ہے۔ چند منٹ بعد صفحہ ری لوڈ کریں۔",
 

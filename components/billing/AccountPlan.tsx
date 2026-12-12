@@ -12,7 +12,7 @@ import { BRAND_NAME } from "@/lib/brand";
 import type { Translator } from "@/lib/i18n/translator";
 import { planLabel, planName, planPrice } from "@/lib/plans/describe";
 import { PLANS, type PlanId } from "@/lib/plans/plans";
-import type { AiUsage } from "@/lib/usage/limits";
+import type { MonthlyUsage } from "@/lib/usage/limits";
 
 function planNote(plan: PlanId, { subscription, grant }: BillingStatus, t: Translator): string | null {
   if (subscription?.paused) return t("account.paused", { plan: planName(subscription.plan, t) });
@@ -28,14 +28,14 @@ function planNote(plan: PlanId, { subscription, grant }: BillingStatus, t: Trans
 export function AccountPlan() {
   const t = useTranslator();
   const { user, status, busy, error, run, settle } = useBilling();
-  const [usage, setUsage] = useState<AiUsage | null>(null);
+  const [usage, setUsage] = useState<MonthlyUsage | null>(null);
   const plan = user?.plan;
 
   useEffect(() => {
     if (!plan) return;
     let current = true;
     fetch("/api/usage", { cache: "no-store" })
-      .then((res) => (res.ok ? (res.json() as Promise<AiUsage>) : null))
+      .then((res) => (res.ok ? (res.json() as Promise<MonthlyUsage>) : null))
       .then((found) => current && setUsage(found))
       .catch(() => {});
     return () => {
@@ -84,21 +84,27 @@ export function AccountPlan() {
         </div>
       </div>
       {error && <p className="text-sm text-red-300">{error}</p>}
-      {usage && (
-        <label className="block space-y-2 text-sm">
-          <span className="flex justify-between gap-4 text-muted">
-            {t("account.usage")}
-            <span className="shrink-0 tabular-nums text-fg">
-              {t("account.usedMinutes", { used: usage.usedMinutes, count: usage.limitMinutes })}
-            </span>
-          </span>
-          <progress
-            value={usage.usedMinutes}
-            max={usage.limitMinutes}
-            className="block h-1.5 w-full appearance-none overflow-hidden rounded-full bg-white/10 [&::-moz-progress-bar]:bg-emerald [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:bg-emerald"
-          />
-        </label>
-      )}
+      {usage?.exports && <UsageBar label={t("account.exportUsage")} {...usage.exports} />}
+      {usage && <UsageBar label={t("account.usage")} usedMinutes={usage.usedMinutes} limitMinutes={usage.limitMinutes} />}
     </section>
+  );
+}
+
+function UsageBar({ label, usedMinutes, limitMinutes }: { label: string; usedMinutes: number; limitMinutes: number }) {
+  const t = useTranslator();
+  return (
+    <label className="block space-y-2 text-sm">
+      <span className="flex justify-between gap-4 text-muted">
+        {label}
+        <span className="shrink-0 tabular-nums text-fg">
+          {t("account.usedMinutes", { used: usedMinutes, count: limitMinutes })}
+        </span>
+      </span>
+      <progress
+        value={usedMinutes}
+        max={limitMinutes}
+        className="block h-1.5 w-full appearance-none overflow-hidden rounded-full bg-white/10 [&::-moz-progress-bar]:bg-emerald [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:bg-emerald"
+      />
+    </label>
   );
 }

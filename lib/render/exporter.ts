@@ -45,6 +45,7 @@ import {
 import { recitationPositionAtSceneMs } from "@/lib/render/audio-fades";
 import { backgroundOpacityAt, backgroundSwitches, type BackgroundRun } from "@/lib/render/backgrounds";
 import type { BackgroundAsset } from "@/lib/types";
+import { countExport } from "@/lib/usage/count-export";
 import {
   CANVAS_UNAVAILABLE_MESSAGE,
   ExportAbortError,
@@ -81,7 +82,7 @@ export {
  * confirmed working) rather than failing the export outright — except an
  * abort, which must surface as a cancellation.
  */
-export async function exportVideo(
+async function renderVideo(
   requested: ExportInput,
   opts: ExportOptions,
 ): Promise<Blob> {
@@ -109,6 +110,18 @@ export async function exportVideo(
     }
   }
   return await exportVideoRealtime(input, opts);
+}
+
+/** Make a video, counted against the plan's month unless it fails or is cancelled. */
+export async function exportVideo(input: ExportInput, opts: ExportOptions): Promise<Blob> {
+  const undoCount = await countExport(videoDurationMs(input.timeline));
+  try {
+    if (opts.signal?.aborted) throw new ExportAbortError();
+    return await renderVideo(input, opts);
+  } catch (err) {
+    undoCount();
+    throw err;
+  }
 }
 
 /**

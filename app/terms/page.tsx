@@ -20,7 +20,7 @@ export default function TermsPage() {
     <LegalPage title="Terms of service">
       <LegalSection title="Using AyahTV">
         <p>
-          AyahTV is a tool for making Quran recitation videos. Making videos is free, and paid plans add more. It is run by {MAKER_NAME}. {META_APP_MANAGER}{" "}
+          AyahTV is a tool for making Quran recitation videos. Making videos is free up to a monthly limit, and paid plans add more. It is run by {MAKER_NAME}. {META_APP_MANAGER}{" "}
           manages its Meta app for Instagram posting. By using the site, you agree to these terms and the{" "}
           <Link href="/privacy-policy" className={LEGAL_LINK_CLASS}>
             privacy policy

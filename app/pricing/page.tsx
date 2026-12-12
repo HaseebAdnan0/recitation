@@ -11,7 +11,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslator();
   return {
     title: t("pricing.title"),
-    description: t("pricing.description", { brand: BRAND_NAME, free: t("plans.freeForEveryone") }),
+    description: t("pricing.description", { brand: BRAND_NAME, free: t("plans.freeForEveryone", { count: PLANS.free.exportMinutes ?? 0 }) }),
   };
 }
 

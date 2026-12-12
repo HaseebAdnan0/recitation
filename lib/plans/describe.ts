@@ -36,10 +36,13 @@ export function planBefore({ id }: Plan): Plan | undefined {
 /** What a plan adds to the one before it. */
 export function planPoints(plan: Plan, t: Translator): string[] {
   const minutes = t("plans.minutes", { count: plan.aiMinutes });
+  const exports =
+    plan.exportMinutes === null ? t("plans.unlimitedExports") : t("plans.exportMinutes", { count: plan.exportMinutes });
   const before = planBefore(plan);
-  if (!before) return [...FREE_POINTS.map((point) => t(point)), minutes];
+  if (!before) return [...FREE_POINTS.map((point) => t(point)), exports, minutes];
   const added = plan.features.filter((feature) => !before.features.includes(feature) && feature !== "teamSeats");
   return [
+    ...(plan.exportMinutes !== before.exportMinutes ? [exports] : []),
     minutes,
     ...(plan.seats > before.seats ? [t("plans.teamSeats", { count: plan.seats })] : []),
     ...added.map((feature) => t(`plans.${feature}`)),
@@ -62,6 +65,9 @@ export function planComparison(t: Translator): ComparisonRow[] {
   return [
     forEachPlan(t("plans.priceRow"), ({ monthlyPrice }) => `$${monthlyPrice}`),
     forEachPlan(t("plans.minutesRow"), ({ aiMinutes }) => t.number(aiMinutes)),
+    forEachPlan(t("plans.exportMinutesRow"), ({ exportMinutes }) =>
+      exportMinutes === null ? t("plans.unlimited") : t.number(exportMinutes),
+    ),
     forEachPlan(t("plans.peopleRow"), ({ seats }) => t.number(seats)),
     ...FREE_POINTS.map((point) => forEachPlan(t(point), () => true)),
     forEachPlan(t("plans.accountsRow"), ({ accountsPerPlatform }) => t.number(accountsPerPlatform)),

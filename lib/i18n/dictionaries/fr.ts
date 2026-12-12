@@ -26,6 +26,7 @@ export const fr: Dictionary = {
   "nav.studio": "Studio",
   "nav.clips": "Extraits",
   "nav.videos": "Vidéos",
+  "nav.import": "Importer un audio",
 
   "footer.madeBy": "Créé par {maker}",
   "footer.site": "Site",
@@ -67,7 +68,7 @@ export const fr: Dictionary = {
 
   "hero.title": "Créez des vidéos de récitation du Coran avec {brand}",
   "hero.body":
-    "{brand} est un site gratuit. Choisissez une sourate et un récitateur, ou importez votre audio, et obtenez une vidéo où le texte arabe et la traduction suivent la récitation.",
+    "Choisissez une sourate et un récitateur, ou importez votre propre récitation. {brand} affiche chaque verset et sa traduction au moment où il est récité, et votre vidéo est prête à publier.",
   "hero.makeVideo": "Créer une vidéo",
   "hero.makeClips": "Créer des extraits",
   "hero.howItWorks": "Comment ça marche",
@@ -105,7 +106,7 @@ export const fr: Dictionary = {
 
   "aboutSite.title": "Ce que fait {brand}",
   "aboutSite.body":
-    "{brand} est un site gratuit pour créer des vidéos de récitation du Coran. Votre navigateur crée chaque vidéo sur votre propre appareil. Cette page est publique, et un compte gratuit suffit pour créer des vidéos.",
+    "{brand} transforme une récitation en vidéo terminée, où chaque verset et sa traduction s'affichent au moment où il est récité. Les vidéos sont créées sur votre propre appareil, et un compte gratuit suffit pour commencer.",
   "aboutSite.videoTitle": "Créez une vidéo de récitation",
   "aboutSite.videoBody":
     "Choisissez une sourate et un récitateur, ou importez votre audio. Le Studio synchronise le texte arabe et une traduction avec la récitation, sur le fond de votre choix.",
@@ -134,7 +135,7 @@ export const fr: Dictionary = {
   "pricing.questions": "Questions",
   "pricing.minutesQuestion": "À quoi servent les minutes ?",
   "pricing.minutesAnswer":
-    "{brand} écoute un enregistrement et y repère les versets. Chaque minute d'audio écoutée est décomptée. Créer, télécharger et publier des vidéos n'utilise aucune minute.",
+    "{brand} écoute un enregistrement et y repère les versets. Chaque minute d'audio écoutée est décomptée. La vidéo exportée est comptée à part, et seulement avec le forfait gratuit.",
   "pricing.carryQuestion": "Les minutes non utilisées sont-elles reportées ?",
   "pricing.carryAnswer": "Non. Le compteur repart à zéro le 1er de chaque mois.",
   "pricing.cancelQuestion": "Puis-je annuler ?",
@@ -166,9 +167,11 @@ export const fr: Dictionary = {
   "plans.forever": "pour toujours",
   "plans.aMonth": "par mois",
   "plans.freeForEveryone":
-    "Créer des vidéos, les télécharger et les publier sur YouTube et Instagram est gratuit avec tous les forfaits.",
+    "Créer des vidéos et les publier sur YouTube et Instagram est gratuit. Le forfait gratuit exporte jusqu'à {count} minutes de vidéo par mois.",
   "plans.makeVideos": "Créer et télécharger des vidéos",
   "plans.post": "Publier sur YouTube et Instagram",
+  "plans.exportMinutes": { one: "Exporter {count} minute de vidéo par mois", other: "Exporter {count} minutes de vidéo par mois" },
+  "plans.unlimitedExports": "Exports vidéo illimités",
   "plans.minutes": {
     one: "Repérer les versets dans {count} minute d'enregistrement par mois",
     other: "Repérer les versets dans {count} minutes d'enregistrements par mois",
@@ -176,8 +179,8 @@ export const fr: Dictionary = {
   "plans.ownBranding": "Votre propre marque sur les vidéos",
   "plans.exports4k": "Vidéos 4K",
   "plans.bulkVideos": "Créer plusieurs vidéos à la fois",
-  "plans.captionExport": "Sous-titres seuls, pour CapCut et Premiere",
-  "plans.shorts": "Shorts tirés d’une longue vidéo",
+  "plans.captionExport": "Export des sous-titres",
+  "plans.shorts": "D'une longue vidéo à des clips courts",
   "plans.teamSeats": { one: "{count} personne sur le forfait", other: "{count} personnes sur le même forfait" },
   "plans.reviewLinks": "Liens pour faire relire une vidéo",
   "plans.spokenTranslation": "Traduction lue à voix haute après chaque verset",
@@ -202,6 +205,8 @@ export const fr: Dictionary = {
   "plans.feature": "Fonctionnalité",
   "plans.priceRow": "Prix par mois",
   "plans.minutesRow": "Minutes d'enregistrement par mois",
+  "plans.exportMinutesRow": "Minutes de vidéo exportée par mois",
+  "plans.unlimited": "Illimité",
   "plans.peopleRow": "Personnes",
   "plans.autopilotsRow": "Pilotes automatiques",
   "plans.included": "Inclus",
@@ -218,6 +223,7 @@ export const fr: Dictionary = {
   "account.manage": "Gérer",
   "account.manageOrCancel": "Gérer ou annuler",
   "account.usage": "Repérage des versets ce mois-ci",
+  "account.exportUsage": "Vidéo exportée ce mois-ci",
   "account.usedMinutes": { one: "{used} sur {count} minute", other: "{used} sur {count} minutes" },
   "account.slowPayment": "Paddle traite encore la demande. Rechargez la page dans quelques minutes.",
 

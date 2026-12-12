@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Spinner } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
+import { MessageText } from "@/components/ui/MessageText";
 import { ExportResult } from "@/components/publish/ExportResult";
 import { ResolutionNote } from "@/components/studio/ResolutionNote";
 import type { CaptionTrack } from "@/lib/publish/captions";
@@ -173,7 +174,7 @@ export function ExportPage({
         {status === "error" && (
           <div className="space-y-4">
             <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
-              {error || "Export failed. Select Export again to retry."}
+              <MessageText text={error || "Export failed. Select Export again to retry."} />
             </div>
             <div className="flex justify-end gap-2">
               <Button variant="ghost" size="md" onClick={handleClose}>

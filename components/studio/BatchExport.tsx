@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSession } from "@/components/auth/SessionProvider";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { Dropdown } from "@/components/ui/Dropdown";
+import { MessageText } from "@/components/ui/MessageText";
 import { Modal } from "@/components/ui/Modal";
 import { PlanTag } from "@/components/ui/PlanTag";
 import { TranslationChecklist } from "@/components/studio/TranslationChecklist";
@@ -202,7 +203,7 @@ function BatchRow({
       <div className="min-w-0 flex-1">
         <p className="text-sm text-fg">{job.label}</p>
         {job.language && <p className="truncate text-xs text-muted">{job.language}</p>}
-        {error && <p className="text-xs text-red-300">{error}</p>}
+        {error && <p className="text-xs text-red-300"><MessageText text={error} /></p>}
       </div>
       <span className="shrink-0 text-xs tabular-nums text-muted">{job.aspectRatio}</span>
       <span

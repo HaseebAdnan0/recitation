@@ -5,6 +5,7 @@ import { ensureTable } from "@/lib/db/ensure-table";
 import { PLANS } from "@/lib/plans/plans";
 import { standingOf } from "@/lib/plans/server";
 import type { AiUsage } from "@/lib/usage/limits";
+import { currentMonth, SECONDS_PER_MINUTE } from "@/lib/usage/month";
 
 // Mirrors lib/db/schema.sql.
 const CREATE_TABLE = `CREATE TABLE IF NOT EXISTS ai_usage (
@@ -14,13 +15,6 @@ const CREATE_TABLE = `CREATE TABLE IF NOT EXISTS ai_usage (
   PRIMARY KEY (user_id, month),
   CONSTRAINT fk_usage_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
-
-const SECONDS_PER_MINUTE = 60;
-
-/** The current month, UTC, e.g. "2026-12". */
-function currentMonth(): string {
-  return new Date().toISOString().slice(0, "2026-12".length);
-}
 
 async function usedSeconds(userId: number, month: string): Promise<number> {
   const [row] = await dbQuery<{ seconds: number }>("SELECT seconds FROM ai_usage WHERE user_id = ? AND month = ?", [

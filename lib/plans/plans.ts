@@ -16,6 +16,8 @@ export interface Plan {
   monthlyPrice: number;
   /** Minutes of audio ayahs can be found in, per month. A team shares its minutes. */
   aiMinutes: number;
+  /** Minutes of video that can be exported a month, or null for no limit. */
+  exportMinutes: number | null;
   /** People on the plan, the owner included. */
   seats: number;
   /** Autopilots running at once. */
@@ -33,12 +35,13 @@ const AGENCY_FEATURES: readonly PlanFeature[] = [...TEAM_FEATURES, "clientApprov
 
 /** Every plan, cheapest first. */
 export const PLANS: Record<PlanId, Plan> = {
-  free: { id: "free", name: "Free", monthlyPrice: 0, aiMinutes: 100, seats: 1, autopilots: 0, accountsPerPlatform: 1, features: [] },
+  free: { id: "free", name: "Free", monthlyPrice: 0, aiMinutes: 100, exportMinutes: 15, seats: 1, autopilots: 0, accountsPerPlatform: 1, features: [] },
   pro: {
     id: "pro",
     name: "Pro",
     monthlyPrice: 8,
     aiMinutes: 1000,
+    exportMinutes: null,
     seats: 1,
     autopilots: 0,
     accountsPerPlatform: 1,
@@ -49,6 +52,7 @@ export const PLANS: Record<PlanId, Plan> = {
     name: "Team",
     monthlyPrice: 20,
     aiMinutes: 3000,
+    exportMinutes: null,
     seats: 5,
     autopilots: 1,
     accountsPerPlatform: 3,
@@ -59,6 +63,7 @@ export const PLANS: Record<PlanId, Plan> = {
     name: "Agency",
     monthlyPrice: 100,
     aiMinutes: 20_000,
+    exportMinutes: null,
     seats: 20,
     autopilots: 10,
     accountsPerPlatform: 10,

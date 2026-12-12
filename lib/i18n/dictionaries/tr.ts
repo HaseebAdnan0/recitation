@@ -26,6 +26,7 @@ export const tr: Dictionary = {
   "nav.studio": "Stüdyo",
   "nav.clips": "Klipler",
   "nav.videos": "Videolar",
+  "nav.import": "Ses yükle",
 
   "footer.madeBy": "Hazırlayan: {maker}",
   "footer.site": "Site",
@@ -64,7 +65,7 @@ export const tr: Dictionary = {
 
   "hero.title": "{brand} ile Kur'an tilaveti videoları hazırlayın",
   "hero.body":
-    "{brand} ücretsiz bir web sitesidir. Sure ve kâri seçin ya da kendi sesinizi yükleyin; Arapça metni ve meali tilavetle eş zamanlı gösteren bir video alın.",
+    "Sure ve kâri seçin ya da kendi tilavetinizi yükleyin. {brand} her ayeti ve mealini okunduğu anda gösterir, videonuz paylaşıma hazır olur.",
   "hero.makeVideo": "Video hazırla",
   "hero.makeClips": "Kısa klip hazırla",
   "hero.howItWorks": "Nasıl çalışır?",
@@ -97,7 +98,7 @@ export const tr: Dictionary = {
 
   "aboutSite.title": "{brand} ne yapar?",
   "aboutSite.body":
-    "{brand}, Kur'an tilaveti videoları hazırlamak için ücretsiz bir web sitesidir. Her video tarayıcınızda, kendi cihazınızda oluşturulur. Bu sayfa herkese açıktır; video hazırlamak için yalnızca ücretsiz bir hesap gerekir.",
+    "{brand}, tilaveti her ayetin ve mealinin okunduğu anda göründüğü hazır bir videoya dönüştürür. Videolar kendi cihazınızda oluşturulur; ücretsiz bir hesapla başlayabilirsiniz.",
   "aboutSite.videoTitle": "Tilavet videosu hazırlayın",
   "aboutSite.videoBody":
     "Sure ve kâri seçin ya da kendi sesinizi yükleyin. Stüdyo, Arapça metni ve meali seçtiğiniz arka planın üzerinde tilavetle eş zamanlı gösterir.",
@@ -122,7 +123,7 @@ export const tr: Dictionary = {
   "pricing.questions": "Sorular",
   "pricing.minutesQuestion": "Dakikalar ne için?",
   "pricing.minutesAnswer":
-    "{brand} kaydı dinler ve içindeki ayetleri bulur. Dinlediği her ses dakikası sayılır. Video hazırlamak, indirmek ve paylaşmak dakika harcamaz.",
+    "{brand} kaydı dinler ve içindeki ayetleri bulur. Dinlediği her ses dakikası sayılır. Dışa aktarılan video ayrı sayılır ve yalnızca ücretsiz planda sınırlıdır.",
   "pricing.carryQuestion": "Kullanılmayan dakikalar devreder mi?",
   "pricing.carryAnswer": "Hayır. Sayaç her ayın 1'inde sıfırlanır.",
   "pricing.cancelQuestion": "İptal edebilir miyim?",
@@ -146,15 +147,18 @@ export const tr: Dictionary = {
   "plans.price": "Ayda {price}",
   "plans.forever": "her zaman",
   "plans.aMonth": "/ ay",
-  "plans.freeForEveryone": "Video hazırlamak, indirmek ve YouTube ile Instagram'da paylaşmak her planda ücretsizdir.",
+  "plans.freeForEveryone":
+    "Video hazırlamak ve YouTube ile Instagram'da paylaşmak ücretsizdir. Ücretsiz planda ayda en fazla {count} dakikalık video dışa aktarılır.",
   "plans.makeVideos": "Video hazırlama ve indirme",
   "plans.post": "YouTube ve Instagram'da paylaşma",
+  "plans.exportMinutes": "Ayda {count} dakikalık video dışa aktarma",
+  "plans.unlimitedExports": "Sınırsız video dışa aktarma",
   "plans.minutes": "Ayda {count} dakikalık kayıtta ayet bulma",
   "plans.ownBranding": "Videolarda kendi markanız",
   "plans.exports4k": "4K videolar",
   "plans.bulkVideos": "Tek seferde çok sayıda video",
-  "plans.captionExport": "CapCut ve Premiere için yalnızca yazılar",
-  "plans.shorts": "Uzun videodan seçilen Shorts",
+  "plans.captionExport": "Altyazı dışa aktarma",
+  "plans.shorts": "Uzun videodan kısa klipler",
   "plans.teamSeats": "Aynı planda {count} kişi",
   "plans.reviewLinks": "Videoyu başkalarına inceletme bağlantıları",
   "plans.spokenTranslation": "Her ayetten sonra sesli okunan meal",
@@ -179,6 +183,8 @@ export const tr: Dictionary = {
   "plans.feature": "Özellik",
   "plans.priceRow": "Aylık fiyat",
   "plans.minutesRow": "Aylık kayıt dakikası",
+  "plans.exportMinutesRow": "Aylık dışa aktarılan video dakikası",
+  "plans.unlimited": "Sınırsız",
   "plans.peopleRow": "Kişi",
   "plans.autopilotsRow": "Otopilot",
   "plans.included": "Dahil",
@@ -195,6 +201,7 @@ export const tr: Dictionary = {
   "account.manage": "Yönet",
   "account.manageOrCancel": "Yönet veya iptal et",
   "account.usage": "Bu ay kayıtlarda ayet bulma",
+  "account.exportUsage": "Bu ay dışa aktarılan video",
   "account.usedMinutes": "{used} / {count} dakika",
   "account.slowPayment": "Paddle işlemi sürdürüyor. Birkaç dakika sonra sayfayı yenileyin.",
 

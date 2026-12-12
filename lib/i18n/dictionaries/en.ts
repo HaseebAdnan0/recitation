@@ -30,6 +30,7 @@ const messages = {
   "nav.studio": "Studio",
   "nav.clips": "Clips",
   "nav.videos": "Videos",
+  "nav.import": "Import audio",
 
   "footer.madeBy": "Made by {maker}",
   "footer.site": "Site",
@@ -68,7 +69,7 @@ const messages = {
 
   "hero.title": "Make Quran recitation videos with {brand}",
   "hero.body":
-    "{brand} is a free website. Choose a surah and reciter, or upload your own audio, and get a video with the Arabic and translation in time with the recitation.",
+    "Pick a surah and a reciter, or upload your own recitation. {brand} shows each ayah and its translation as it is recited, and your video is ready to post.",
   "hero.makeVideo": "Make a video",
   "hero.makeClips": "Make short clips",
   "hero.howItWorks": "How it works",
@@ -104,7 +105,7 @@ const messages = {
 
   "aboutSite.title": "What {brand} does",
   "aboutSite.body":
-    "{brand} is a free website for making Quran recitation videos. Your browser builds each video on your own device. This page is public, and making videos needs only a free account.",
+    "{brand} turns a recitation into a finished video, with each ayah and its translation shown as it is recited. Videos are made on your own device, and you can start with a free account.",
   "aboutSite.videoTitle": "Make a recitation video",
   "aboutSite.videoBody":
     "Pick a surah and a reciter, or upload your own audio. The Studio sets the Arabic text and a translation in time with the recitation, over a background you choose.",
@@ -129,7 +130,7 @@ const messages = {
   "pricing.questions": "Questions",
   "pricing.minutesQuestion": "What are the minutes for?",
   "pricing.minutesAnswer":
-    "{brand} listens to a recording and finds the ayahs in it. Each minute of audio it listens to counts. Making, downloading and posting videos uses no minutes.",
+    "{brand} listens to a recording and finds the ayahs in it. Each minute of audio it listens to counts. Exported video is counted separately, and only on the Free plan.",
   "pricing.carryQuestion": "Do unused minutes carry over?",
   "pricing.carryAnswer": "No. The count starts again on the 1st of every month.",
   "pricing.cancelQuestion": "Can I cancel?",
@@ -161,9 +162,11 @@ const messages = {
   "plans.forever": "forever",
   "plans.aMonth": "a month",
   "plans.freeForEveryone":
-    "Making videos, downloading them, and posting to YouTube and Instagram are free on every plan.",
+    "Making videos and posting them to YouTube and Instagram is free. The Free plan exports up to {count} minutes of video a month.",
   "plans.makeVideos": "Make and download videos",
   "plans.post": "Post to YouTube and Instagram",
+  "plans.exportMinutes": { one: "Export {count} minute of video a month", other: "Export {count} minutes of video a month" },
+  "plans.unlimitedExports": "Unlimited video exports",
   "plans.minutes": {
     one: "Find ayahs in {count} minute of recordings a month",
     other: "Find ayahs in {count} minutes of recordings a month",
@@ -171,8 +174,8 @@ const messages = {
   "plans.ownBranding": "Your own branding on videos",
   "plans.exports4k": "4K videos",
   "plans.bulkVideos": "Make many videos at once",
-  "plans.captionExport": "Captions on their own, for CapCut and Premiere",
-  "plans.shorts": "Shorts picked from a long video",
+  "plans.captionExport": "Captions export",
+  "plans.shorts": "Long video to short clips",
   "plans.teamSeats": { one: "{count} person on the plan", other: "{count} people sharing the plan" },
   "plans.reviewLinks": "Links for others to review a video",
   "plans.spokenTranslation": "Translation read aloud after each ayah",
@@ -197,6 +200,8 @@ const messages = {
   "plans.feature": "Feature",
   "plans.priceRow": "Price a month",
   "plans.minutesRow": "Minutes of recordings a month",
+  "plans.exportMinutesRow": "Minutes of exported video a month",
+  "plans.unlimited": "Unlimited",
   "plans.peopleRow": "People",
   "plans.autopilotsRow": "Autopilots",
   "plans.included": "Included",
@@ -213,6 +218,7 @@ const messages = {
   "account.manage": "Manage",
   "account.manageOrCancel": "Manage or cancel",
   "account.usage": "Finding ayahs in recordings this month",
+  "account.exportUsage": "Exported video this month",
   "account.usedMinutes": { one: "{used} of {count} minute", other: "{used} of {count} minutes" },
   "account.slowPayment": "Paddle is still working on this. Reload the page in a few minutes.",
 

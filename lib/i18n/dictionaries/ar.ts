@@ -26,6 +26,7 @@ export const ar: Dictionary = {
   "nav.studio": "الاستوديو",
   "nav.clips": "المقاطع",
   "nav.videos": "الفيديوهات",
+  "nav.import": "استيراد صوت",
 
   "footer.madeBy": "من إعداد {maker}",
   "footer.site": "الموقع",
@@ -67,7 +68,7 @@ export const ar: Dictionary = {
 
   "hero.title": "أنشئ فيديوهات تلاوة القرآن الكريم مع {brand}",
   "hero.body":
-    "{brand} موقع مجاني. اختر السورة والقارئ، أو ارفع ملفك الصوتي، واحصل على فيديو يعرض الآيات وترجمتها متزامنة مع التلاوة.",
+    "اختر السورة والقارئ، أو ارفع تلاوتك. يعرض {brand} كل آية مع ترجمتها لحظة تلاوتها، فيصبح الفيديو جاهزًا للنشر.",
   "hero.makeVideo": "أنشئ فيديو",
   "hero.makeClips": "أنشئ مقاطع قصيرة",
   "hero.howItWorks": "كيف يعمل",
@@ -99,7 +100,7 @@ export const ar: Dictionary = {
 
   "aboutSite.title": "ماذا يقدم {brand}",
   "aboutSite.body":
-    "{brand} موقع مجاني لإنشاء فيديوهات تلاوة القرآن الكريم. يُنشأ كل فيديو في متصفحك وعلى جهازك. هذه الصفحة متاحة للجميع، ولا يلزمك لإنشاء الفيديوهات سوى حساب مجاني.",
+    "يحوّل {brand} التلاوة إلى فيديو جاهز يعرض كل آية مع ترجمتها لحظة تلاوتها. تُنشأ الفيديوهات على جهازك، ويمكنك البدء بحساب مجاني.",
   "aboutSite.videoTitle": "أنشئ فيديو تلاوة",
   "aboutSite.videoBody":
     "اختر السورة والقارئ، أو ارفع ملفك الصوتي. يعرض الاستوديو نص الآيات وترجمتها متزامنين مع التلاوة فوق الخلفية التي تختارها.",
@@ -128,7 +129,7 @@ export const ar: Dictionary = {
   "pricing.questions": "الأسئلة الشائعة",
   "pricing.minutesQuestion": "فيمَ تُستخدم الدقائق؟",
   "pricing.minutesAnswer":
-    "يستمع {brand} إلى التسجيل ويحدد الآيات فيه، وتُحتسب كل دقيقة صوت يستمع إليها. أما إنشاء الفيديوهات وتنزيلها ونشرها فلا يستهلك أي دقائق.",
+    "يستمع {brand} إلى التسجيل ويحدد الآيات فيه، وتُحتسب كل دقيقة صوت يستمع إليها. أما الفيديو المُصدَّر فيُحتسب على حدة، وفي الباقة المجانية فقط.",
   "pricing.carryQuestion": "هل تُرحَّل الدقائق غير المستخدمة؟",
   "pricing.carryAnswer": "لا. يبدأ الحساب من جديد في أول كل شهر.",
   "pricing.cancelQuestion": "هل يمكنني الإلغاء؟",
@@ -160,9 +161,12 @@ export const ar: Dictionary = {
   "plans.price": "{price} شهريًا",
   "plans.forever": "دائمًا",
   "plans.aMonth": "شهريًا",
-  "plans.freeForEveryone": "إنشاء الفيديوهات وتنزيلها ونشرها على YouTube وInstagram مجاني في كل الباقات.",
+  "plans.freeForEveryone":
+    "إنشاء الفيديوهات ونشرها على YouTube وInstagram مجاني. تتيح الباقة المجانية تصدير فيديوهات مدتها حتى {count} دقيقة شهريًا.",
   "plans.makeVideos": "إنشاء الفيديوهات وتنزيلها",
   "plans.post": "النشر على YouTube وInstagram",
+  "plans.exportMinutes": { few: "تصدير {count} دقائق من الفيديو شهريًا", other: "تصدير {count} دقيقة من الفيديو شهريًا" },
+  "plans.unlimitedExports": "تصدير فيديوهات بلا حدود",
   "plans.minutes": {
     few: "تحديد الآيات في {count} دقائق من التسجيلات شهريًا",
     many: "تحديد الآيات في {count} دقيقة من التسجيلات شهريًا",
@@ -171,8 +175,8 @@ export const ar: Dictionary = {
   "plans.ownBranding": "شعارك وهويتك على الفيديوهات",
   "plans.exports4k": "فيديوهات بدقة 4K",
   "plans.bulkVideos": "إنشاء عدة فيديوهات دفعة واحدة",
-  "plans.captionExport": "النصوص وحدها لبرامج CapCut وPremiere",
-  "plans.shorts": "مقاطع قصيرة مختارة من فيديو طويل",
+  "plans.captionExport": "تصدير النصوص",
+  "plans.shorts": "من فيديو طويل إلى مقاطع قصيرة",
   "plans.teamSeats": {
     one: "شخص واحد في الباقة",
     two: "شخصان يتشاركان الباقة",
@@ -202,6 +206,8 @@ export const ar: Dictionary = {
   "plans.feature": "الميزة",
   "plans.priceRow": "السعر الشهري",
   "plans.minutesRow": "دقائق التسجيلات شهريًا",
+  "plans.exportMinutesRow": "دقائق الفيديو المُصدَّر شهريًا",
+  "plans.unlimited": "بلا حدود",
   "plans.peopleRow": "عدد الأشخاص",
   "plans.autopilotsRow": "الخطط التلقائية",
   "plans.included": "مشمول",
@@ -218,6 +224,7 @@ export const ar: Dictionary = {
   "account.manage": "إدارة",
   "account.manageOrCancel": "إدارة أو إلغاء",
   "account.usage": "تحديد الآيات في التسجيلات هذا الشهر",
+  "account.exportUsage": "الفيديو المُصدَّر هذا الشهر",
   "account.usedMinutes": { few: "{used} من {count} دقائق", other: "{used} من {count} دقيقة" },
   "account.slowPayment": "ما زالت Paddle تعالج الطلب. أعد تحميل الصفحة بعد بضع دقائق.",
 

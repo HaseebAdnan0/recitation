@@ -26,6 +26,7 @@ export const id: Dictionary = {
   "nav.studio": "Studio",
   "nav.clips": "Klip",
   "nav.videos": "Video",
+  "nav.import": "Impor audio",
 
   "footer.madeBy": "Dibuat oleh {maker}",
   "footer.site": "Situs",
@@ -64,7 +65,7 @@ export const id: Dictionary = {
 
   "hero.title": "Buat video tilawah Al-Qur'an dengan {brand}",
   "hero.body":
-    "{brand} adalah situs web gratis. Pilih surah dan qari, atau unggah audio Anda sendiri, dan dapatkan video dengan teks Arab dan terjemahan yang selaras dengan tilawah.",
+    "Pilih surah dan qari, atau unggah tilawah Anda sendiri. {brand} menampilkan setiap ayat dan terjemahannya saat dibacakan, dan video Anda siap diposting.",
   "hero.makeVideo": "Buat video",
   "hero.makeClips": "Buat klip pendek",
   "hero.howItWorks": "Cara kerjanya",
@@ -97,7 +98,7 @@ export const id: Dictionary = {
 
   "aboutSite.title": "Apa yang dilakukan {brand}",
   "aboutSite.body":
-    "{brand} adalah situs web gratis untuk membuat video tilawah Al-Qur'an. Setiap video dibuat oleh browser di perangkat Anda sendiri. Halaman ini terbuka untuk umum, dan untuk membuat video Anda hanya perlu akun gratis.",
+    "{brand} mengubah tilawah menjadi video siap pakai, dengan setiap ayat dan terjemahannya tampil saat dibacakan. Video dibuat di perangkat Anda sendiri, dan Anda bisa mulai dengan akun gratis.",
   "aboutSite.videoTitle": "Buat video tilawah",
   "aboutSite.videoBody":
     "Pilih surah dan qari, atau unggah audio Anda sendiri. Studio menyelaraskan teks Arab dan terjemahan dengan tilawah, di atas latar pilihan Anda.",
@@ -122,7 +123,7 @@ export const id: Dictionary = {
   "pricing.questions": "Pertanyaan",
   "pricing.minutesQuestion": "Untuk apa menit itu?",
   "pricing.minutesAnswer":
-    "{brand} mendengarkan rekaman dan menemukan ayat di dalamnya. Setiap menit audio yang didengarkan akan dihitung. Membuat, mengunduh, dan memposting video tidak memakai menit.",
+    "{brand} mendengarkan rekaman dan menemukan ayat di dalamnya. Setiap menit audio yang didengarkan akan dihitung. Video yang diekspor dihitung terpisah, dan hanya di paket gratis.",
   "pricing.carryQuestion": "Apakah sisa menit terbawa ke bulan berikutnya?",
   "pricing.carryAnswer": "Tidak. Hitungan dimulai lagi setiap tanggal 1.",
   "pricing.cancelQuestion": "Bisakah saya membatalkan?",
@@ -146,15 +147,18 @@ export const id: Dictionary = {
   "plans.price": "{price} per bulan",
   "plans.forever": "selamanya",
   "plans.aMonth": "per bulan",
-  "plans.freeForEveryone": "Membuat video, mengunduhnya, dan memposting ke YouTube dan Instagram gratis di semua paket.",
+  "plans.freeForEveryone":
+    "Membuat video dan mempostingnya ke YouTube dan Instagram gratis. Paket gratis bisa mengekspor hingga {count} menit video per bulan.",
   "plans.makeVideos": "Buat dan unduh video",
   "plans.post": "Posting ke YouTube dan Instagram",
+  "plans.exportMinutes": "Ekspor {count} menit video per bulan",
+  "plans.unlimitedExports": "Ekspor video tanpa batas",
   "plans.minutes": "Temukan ayat dalam {count} menit rekaman per bulan",
   "plans.ownBranding": "Merek Anda sendiri di video",
   "plans.exports4k": "Video 4K",
   "plans.bulkVideos": "Buat banyak video sekaligus",
-  "plans.captionExport": "Teks saja, untuk CapCut dan Premiere",
-  "plans.shorts": "Shorts dipilih dari video panjang",
+  "plans.captionExport": "Ekspor teks",
+  "plans.shorts": "Video panjang jadi klip pendek",
   "plans.teamSeats": "{count} orang dalam satu paket",
   "plans.reviewLinks": "Tautan agar orang lain bisa meninjau video",
   "plans.spokenTranslation": "Terjemahan dibacakan setelah setiap ayat",
@@ -179,6 +183,8 @@ export const id: Dictionary = {
   "plans.feature": "Fitur",
   "plans.priceRow": "Harga per bulan",
   "plans.minutesRow": "Menit rekaman per bulan",
+  "plans.exportMinutesRow": "Menit video yang diekspor per bulan",
+  "plans.unlimited": "Tanpa batas",
   "plans.peopleRow": "Orang",
   "plans.autopilotsRow": "Autopilot",
   "plans.included": "Termasuk",
@@ -195,6 +201,7 @@ export const id: Dictionary = {
   "account.manage": "Kelola",
   "account.manageOrCancel": "Kelola atau batalkan",
   "account.usage": "Pencarian ayat dalam rekaman bulan ini",
+  "account.exportUsage": "Video yang diekspor bulan ini",
   "account.usedMinutes": "{used} dari {count} menit",
   "account.slowPayment": "Paddle masih memprosesnya. Muat ulang halaman beberapa menit lagi.",
 
