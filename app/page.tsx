@@ -3,6 +3,7 @@ import { AboutSite } from "@/components/library/AboutSite";
 import { Hero } from "@/components/library/Hero";
 import { LibraryBrowser } from "@/components/library/LibraryBrowser";
 import { ImportRecitationCard } from "@/components/import/ImportRecitationCard";
+import { TodayStrip } from "@/components/today/TodayStrip";
 import { PageSpinner } from "@/components/ui/Modal";
 
 export default function Home() {
@@ -21,7 +22,8 @@ export default function Home() {
             Choose a surah to make a video from, or listen to clips, Salah, Taraweeh nights and complete Quran
             recordings.
           </p>
-          <div className="mt-6">
+          <div className="mt-6 space-y-6">
+            <TodayStrip />
             <Suspense fallback={<PageSpinner />}>
               <LibraryBrowser />
             </Suspense>
