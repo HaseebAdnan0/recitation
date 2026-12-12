@@ -259,3 +259,20 @@ CREATE TABLE IF NOT EXISTS plan_items (
   KEY idx_plan_item_autopilot (autopilot_id),
   CONSTRAINT fk_plan_item_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- A channel's public page at /c/handle, hidden until published. The app also creates this table.
+CREATE TABLE IF NOT EXISTS channels (
+  user_id      BIGINT UNSIGNED NOT NULL,
+  handle       VARCHAR(30)     CHARACTER SET ascii NOT NULL,
+  name         VARCHAR(60)     NOT NULL,
+  bio          VARCHAR(300)    NOT NULL,
+  links_json   TEXT            NOT NULL,
+  videos_json  TEXT            NOT NULL,
+  logo         MEDIUMTEXT      NULL,
+  logo_version CHAR(36)        CHARACTER SET ascii NOT NULL,
+  is_published TINYINT(1)      NOT NULL DEFAULT 0,
+  updated_at   TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id),
+  UNIQUE KEY uq_channel_handle (handle),
+  CONSTRAINT fk_channel_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
