@@ -45,6 +45,10 @@ export async function fetchRecording({ audioUrl }: Recording): Promise<CutRecord
     await res.body?.cancel();
     throw new Error(`The recording did not download (HTTP ${res.status})`);
   }
+  if (Number(res.headers.get("content-length")) > MAX_STUDIO_BYTES) {
+    await res.body.cancel();
+    throw new RecordingTooLongError();
+  }
   const chunks: Uint8Array<ArrayBuffer>[] = [];
   let bytes = 0;
   const reader = res.body.getReader();

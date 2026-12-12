@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { chargeForSeconds } from "@/lib/align/request";
-import { fetchRecording, findTimings, publishedTimings } from "@/lib/recordings/find-timings";
+import { fetchRecording, findTimings, publishedTimings, RecordingTooLongError } from "@/lib/recordings/find-timings";
 import { savedTimings } from "@/lib/recordings/saved-timings";
 import { POST } from "./route";
 
@@ -69,9 +69,26 @@ describe("opening a library recording", () => {
     expect(chargeForSeconds).toHaveBeenCalledWith(USER_ID, 90);
   });
 
-  it("counts a recording whose ayah times are published", async () => {
+  it("transcribes a recording with published times, and uses them for ayahs it missed", async () => {
+    const missed = { verseKey: "112:2", number: 2, startMs: 60_000, endMs: 90_000 };
+    vi.mocked(publishedTimings).mockResolvedValue([{ ...VERSES[0], endMs: 59_000 }, missed]);
+    const { timings } = await (await open("published")).json();
+    expect(timings).toEqual([VERSES[0], missed]);
+    expect(findTimings).toHaveBeenCalledOnce();
+    expect(chargeForSeconds).toHaveBeenCalledWith(USER_ID, 90);
+  });
+
+  it("falls back to published times when a recording is too long to transcribe", async () => {
+    vi.mocked(fetchRecording).mockRejectedValue(new RecordingTooLongError());
+    expect(await (await open("published")).json()).toEqual({ timings: VERSES });
+    expect(chargeForSeconds).toHaveBeenCalledExactlyOnceWith(USER_ID, 60);
+  });
+
+  it("still transcribes when the published times don't load", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(publishedTimings).mockRejectedValue(new Error("down"));
     expect((await open("published")).status).toBe(200);
-    expect(chargeForSeconds).toHaveBeenCalledWith(USER_ID, 60);
+    expect(findTimings).toHaveBeenCalledOnce();
   });
 
   it.each([RECORDING.id, "published"])("refuses when no minutes are left (%s)", async (id) => {

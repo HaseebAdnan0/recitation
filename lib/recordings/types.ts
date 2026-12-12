@@ -53,7 +53,7 @@ export interface Recording {
 /** What is needed to open a recording in the Studio. */
 export interface RecordingTimings {
   timings: VerseTiming[];
-  /** Every Quran word heard, in order. Missing when the ayah times were published. */
+  /** Every Quran word heard, in order. Missing when the recording is too long to transcribe. */
   spoken?: SpokenWord[];
   durationMs?: number;
 }

@@ -179,7 +179,7 @@ export interface StudioSource {
   availableTimings: VerseTiming[];
   /** Every word heard, in order, when the recording was transcribed. */
   spoken?: SpokenWord[];
-  /** The recording's ayah times were published with it, not found by listening. */
+  /** The recording's ayah times are published, so each one can be trusted. */
   hasPublishedTimes?: boolean;
 }
 

@@ -29,8 +29,7 @@ export async function prepareForStudio(
   recording: Recording,
   onStatus: (message: string) => void,
 ): Promise<StudioRecording> {
-  const isPublished = recording.timingsId !== undefined;
-  onStatus(isPublished ? "Loading ayahs…" : "Finding ayahs…");
+  onStatus("Finding ayahs…");
   const { timings, spoken, durationMs } = await requestTimings(recording.id);
 
   const title = recordingHeading(recording);
@@ -47,7 +46,7 @@ export async function prepareForStudio(
       availableTimings: timings,
       spoken,
       durationMs,
-      hasPublishedTimes: isPublished || undefined,
+      hasPublishedTimes: recording.timingsId !== undefined || undefined,
     },
     segments,
     title,
