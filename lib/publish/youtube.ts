@@ -1,9 +1,7 @@
 import { putVideo } from "@/lib/publish/upload";
+import { MANAGE_SCOPE, UPLOAD_SCOPE } from "@/lib/publish/youtube-scopes";
 
 const SIGN_IN_SCRIPT = "https://accounts.google.com/gsi/client";
-const UPLOAD_SCOPE = "https://www.googleapis.com/auth/youtube.upload";
-/** Playlists and subtitles. Asked for only when the user picks either. */
-const MANAGE_SCOPE = "https://www.googleapis.com/auth/youtube.force-ssl";
 const API_URL = "https://www.googleapis.com/youtube/v3";
 const CAPTIONS_URL = "https://www.googleapis.com/upload/youtube/v3/captions?part=snippet&uploadType=multipart";
 const UPLOAD_URL = "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status";

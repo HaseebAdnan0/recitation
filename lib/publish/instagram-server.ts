@@ -1,7 +1,7 @@
 // Instagram API with Unified Login — SERVER ONLY.
 //
-// The account's access token lives in an encrypted httpOnly cookie, so
-// disconnecting deletes the only copy.
+// lib/publish/instagram-accounts.ts decides where connections are kept. The
+// encrypted httpOnly cookie here holds one where accounts can't be saved.
 
 import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
@@ -79,8 +79,8 @@ export function clearedAccountCookie() {
   return [ACCOUNT_COOKIE, "", cookieOptions(0)] as const;
 }
 
-/** The account connected in this browser, or null. */
-export async function connectedAccount(): Promise<InstagramAccount | null> {
+/** The account this browser's cookie holds, or null. */
+export async function cookieAccount(): Promise<InstagramAccount | null> {
   if (!isInstagramConfigured()) return null;
   const sealed = (await cookies()).get(ACCOUNT_COOKIE)?.value;
   const account = sealed ? unseal<InstagramAccount>(sealed, appSecret()) : null;

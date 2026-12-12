@@ -4,8 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Slider, Toggle } from "@/components/ui/controls";
 import { Field, FIELD_CLASS, FormError, PublishDone, UploadProgress } from "@/components/publish/PublishForm";
+import { AccountPicker } from "@/components/publish/AccountPicker";
 import { PostInAppButton } from "@/components/publish/PostInAppButton";
-import { useInstagramConnection } from "@/hooks/useInstagramConnection";
+import { useAccountChoice } from "@/hooks/useAccountChoice";
+import { useAccountConnection } from "@/hooks/useAccountConnection";
+import type { PlatformAccounts } from "@/lib/publish/accounts";
 import { postToInstagram } from "@/lib/publish/instagram-client";
 import { INSTAGRAM_CAPTION_MAX, instagramProblem, type VideoFacts } from "@/lib/publish/limits";
 import { composePost, type PostSubject } from "@/lib/publish/post-text";
@@ -24,14 +27,14 @@ const DEFAULT_SETTINGS: Settings = {
 };
 
 export function InstagramForm({
-  username,
+  connected,
   file,
   facts,
   subject,
   onPickCover,
   onBack,
 }: {
-  username: string | null;
+  connected: PlatformAccounts;
   file: File;
   /** Null until the preview has read the video's size and length. */
   facts: VideoFacts | null;
@@ -50,7 +53,8 @@ export function InstagramForm({
   const [inAppStatus, setInAppStatus] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const writingRef = useRef<AbortController | null>(null);
-  const { error: connectionError, connect, disconnect } = useInstagramConnection();
+  const { account, ready, choose } = useAccountChoice(connected);
+  const { error: connectionError, connect, disconnect } = useAccountConnection("instagram", connected.limit);
 
   useEffect(
     () => () => {
@@ -86,6 +90,7 @@ export function InstagramForm({
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (!account) return;
     const controller = new AbortController();
     abortRef.current = controller;
     const { signal } = controller;
@@ -93,7 +98,7 @@ export function InstagramForm({
     setProgress(0);
     setStage("uploading");
     try {
-      const permalink = await postToInstagram(file, reel, {
+      const permalink = await postToInstagram(account.id, file, reel, {
         onProgress: setProgress,
         onProcessing: () => setStage("processing"),
         signal,
@@ -116,7 +121,7 @@ export function InstagramForm({
     return <PublishDone message="Posted to Instagram." link={link} linkLabel="Open on Instagram" onBack={onBack} />;
   }
 
-  if (!username) {
+  if (!account) {
     return (
       <div className="space-y-4">
         <p className="text-sm leading-relaxed text-muted">
@@ -142,10 +147,10 @@ export function InstagramForm({
   return (
     <form onSubmit={submit} className="space-y-4">
       <div className="flex items-center justify-between gap-3 text-sm">
-        <span className="truncate text-fg">@{username}</span>
+        <AccountPicker account={account} ready={ready} onChoose={choose} disabled={busy} />
         <button
           type="button"
-          onClick={() => void disconnect()}
+          onClick={() => void disconnect(account.id)}
           disabled={busy}
           className="shrink-0 text-muted underline hover:text-fg disabled:opacity-60"
         >

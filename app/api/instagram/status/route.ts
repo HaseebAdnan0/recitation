@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { connectedAccount, readAccountId } from "@/lib/publish/instagram-accounts";
 import {
-  connectedAccount,
   InstagramError,
   ownsVideo,
   publishReel,
@@ -10,12 +10,12 @@ import { deleteObject } from "@/lib/storage/r2";
 
 export const runtime = "nodejs";
 
-/** POST { key, containerId } — publish the reel once Instagram has processed it. */
+/** POST { accountId, key, containerId } — publish the reel once Instagram has processed it. */
 export async function POST(req: NextRequest) {
-  const account = await connectedAccount();
+  const body = await req.json().catch(() => null);
+  const account = await connectedAccount(readAccountId(body));
   if (!account) return NextResponse.json({ error: "Connect Instagram first." }, { status: 401 });
 
-  const body = await req.json().catch(() => null);
   const key = String(body?.key ?? "");
   const containerId = String(body?.containerId ?? "");
   if (!ownsVideo(account, key) || !/^\d+$/.test(containerId)) {

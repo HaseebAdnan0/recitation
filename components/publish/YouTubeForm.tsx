@@ -3,7 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { Slider, Toggle } from "@/components/ui/controls";
+import { AccountPicker } from "@/components/publish/AccountPicker";
 import { Field, FIELD_CLASS, FormError, PublishDone, UploadProgress } from "@/components/publish/PublishForm";
+import { useAccountChoice } from "@/hooks/useAccountChoice";
+import type { PlatformAccounts } from "@/lib/publish/accounts";
+import { savedChannelToken } from "@/lib/publish/accounts-client";
 import { YOUTUBE_DESCRIPTION_MAX, YOUTUBE_TITLE_MAX, youtubeText, type VideoFacts } from "@/lib/publish/limits";
 import { composePost, videoTitle, type PostSubject } from "@/lib/publish/post-text";
 import { readHashtags, type PostText } from "@/lib/publish/reel";
@@ -71,6 +75,7 @@ function readTags(text: string): string[] {
 
 export function YouTubeForm({
   clientId,
+  connected,
   file,
   facts,
   subject,
@@ -79,6 +84,8 @@ export function YouTubeForm({
   onBack,
 }: {
   clientId: string;
+  /** Null when Google asks for access at each visit. */
+  connected: PlatformAccounts | null;
   file: File;
   facts: VideoFacts | null;
   subject: PostSubject;
@@ -108,13 +115,25 @@ export function YouTubeForm({
   const abortRef = useRef<AbortController | null>(null);
   const writingRef = useRef<AbortController | null>(null);
 
+  const { account, ready, choose } = useAccountChoice(connected);
+  const usesSavedChannel = connected !== null;
+
   useEffect(() => {
-    loadGoogleSignIn().catch((err: Error) => setError(err.message));
+    if (!usesSavedChannel) loadGoogleSignIn().catch((err: Error) => setError(err.message));
     return () => {
       abortRef.current?.abort();
       writingRef.current?.abort();
     };
-  }, []);
+  }, [usesSavedChannel]);
+
+  const accessToken = (manage: boolean) =>
+    account ? savedChannelToken(account.id) : signInToGoogle(clientId, manage);
+
+  function chooseChannel(id: string) {
+    choose(id);
+    setPlaylists(null);
+    setPlaylistId(NO_PLAYLIST);
+  }
 
   const usesManageScope = subtitles || Boolean(playlistId);
   const editOptions = (change: Partial<Options>) => setOptions((current) => ({ ...current, ...change }));
@@ -140,7 +159,7 @@ export function YouTubeForm({
   async function loadPlaylists() {
     setError(null);
     try {
-      setPlaylists(await listPlaylists(await signInToGoogle(clientId, true)));
+      setPlaylists(await listPlaylists(await accessToken(true)));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load your playlists.");
     }
@@ -213,7 +232,7 @@ export function YouTubeForm({
     setProgress(0);
     setStage("signing-in");
     try {
-      const token = await signInToGoogle(clientId, usesManageScope);
+      const token = await accessToken(usesManageScope);
       if (signal.aborted) return;
       setStage("uploading");
       const id = await uploadToYouTube(
@@ -278,6 +297,7 @@ export function YouTubeForm({
   const busy = stage !== "form";
   return (
     <form onSubmit={submit} className="space-y-4">
+      {account && <AccountPicker account={account} ready={ready} onChoose={chooseChannel} disabled={busy} />}
       <fieldset disabled={busy || writing} className="min-w-0 space-y-3">
         <Field label="Title">
           <input
@@ -473,8 +493,9 @@ export function YouTubeForm({
       {stage === "finishing" && <UploadProgress label="Adding thumbnail, playlist and subtitles" progress={null} />}
       {!busy && (
         <p className="text-xs leading-relaxed text-faint">
-          Google will ask you to let AyahTV upload this video
-          {usesManageScope && " and add its subtitles and playlist"}. By selecting Upload, you certify that
+          {!usesSavedChannel &&
+            `Google will ask you to let AyahTV upload this video${usesManageScope ? " and add its subtitles and playlist" : ""}. `}
+          By selecting Upload, you certify that
           you own all rights to this content or are authorized by the owner to publish it on YouTube, and that it complies with the{" "}
           <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer" className="underline hover:text-fg">
             YouTube Terms of Service
@@ -485,9 +506,11 @@ export function YouTubeForm({
             AyahTV privacy policy
           </a>
           .{" "}
-          <button type="button" onClick={forgetGoogleAccount} className="underline hover:text-fg">
-            Use another account
-          </button>
+          {!usesSavedChannel && (
+            <button type="button" onClick={forgetGoogleAccount} className="underline hover:text-fg">
+              Use another account
+            </button>
+          )}
         </p>
       )}
 

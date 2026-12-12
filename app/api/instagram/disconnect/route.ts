@@ -1,11 +1,10 @@
-import { NextResponse } from "next/server";
-import { clearedAccountCookie } from "@/lib/publish/instagram-server";
+import { NextRequest, NextResponse } from "next/server";
+import { forgetAccount, readAccountId } from "@/lib/publish/instagram-accounts";
 
 export const runtime = "nodejs";
 
-/** POST — forget the connected Instagram account. */
-export async function POST() {
-  const res = NextResponse.json({ ok: true });
-  res.cookies.set(...clearedAccountCookie());
-  return res;
+/** POST { accountId } — forget a connected Instagram account. */
+export async function POST(req: NextRequest) {
+  await forgetAccount(readAccountId(await req.json().catch(() => null)));
+  return NextResponse.json({ ok: true });
 }

@@ -1,18 +1,27 @@
 import { NextResponse } from "next/server";
-import { GOOGLE_CLIENT_ID } from "@/lib/publish/apps";
-import { connectedAccount, isInstagramConfigured } from "@/lib/publish/instagram-server";
+import { getSessionUser } from "@/lib/auth/server";
+import type { PlatformAccounts } from "@/lib/publish/accounts";
+import { listAccounts } from "@/lib/publish/accounts-server";
+import { instagramAccounts } from "@/lib/publish/instagram-accounts";
+import { isInstagramConfigured } from "@/lib/publish/instagram-server";
+import { canSaveYouTube, googleClientId } from "@/lib/publish/youtube-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** GET — which publishing services this server offers, and the connected account. */
+async function youtubeAccounts(): Promise<PlatformAccounts | null> {
+  const user = canSaveYouTube() ? await getSessionUser() : null;
+  return user && listAccounts(user, "youtube");
+}
+
+/** GET — which publishing services this server offers, and the connected accounts. */
 export async function GET() {
-  const account = await connectedAccount();
+  const [youtube, instagram] = await Promise.all([
+    youtubeAccounts(),
+    isInstagramConfigured() ? instagramAccounts() : null,
+  ]);
   return NextResponse.json(
-    {
-      youtubeClientId: GOOGLE_CLIENT_ID,
-      instagram: isInstagramConfigured() ? { username: account?.username ?? null } : null,
-    },
+    { youtubeClientId: googleClientId(), youtube, instagram },
     { headers: { "Cache-Control": "private, no-store" } },
   );
 }

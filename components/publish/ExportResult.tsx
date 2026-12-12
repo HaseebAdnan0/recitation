@@ -5,6 +5,7 @@ import { useSession } from "@/components/auth/SessionProvider";
 import { ReviewLinkForm } from "@/components/review/ReviewLinkForm";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { FormError } from "@/components/publish/PublishForm";
+import { ConnectYouTube } from "@/components/publish/ConnectYouTube";
 import { InstagramForm } from "@/components/publish/InstagramForm";
 import { ShareButton } from "@/components/publish/ShareButton";
 import { YouTubeForm } from "@/components/publish/YouTubeForm";
@@ -35,7 +36,8 @@ export function ExportResult({
   const [view, setView] = useState<View>("result");
   const [facts, setFacts] = useState<VideoFacts | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const { youtubeClientId, instagram } = usePublishing();
+  const { youtubeClientId, youtube, instagram } = usePublishing();
+  const needsChannel = youtube !== null && !youtube.accounts.some(({ status }) => status === "ready");
   const { user } = useSession();
   const file = useMemo(() => new File([blob], fileName, { type: "video/mp4" }), [blob, fileName]);
 
@@ -64,9 +66,11 @@ export function ExportResult({
         />
       </div>
 
-      {view === "youtube" && youtubeClientId && (
+      {view === "youtube" && youtube && needsChannel && <ConnectYouTube limit={youtube.limit} onBack={back} />}
+      {view === "youtube" && youtubeClientId && !needsChannel && (
         <YouTubeForm
           clientId={youtubeClientId}
+          connected={youtube}
           file={file}
           facts={facts}
           subject={subject}
@@ -77,7 +81,7 @@ export function ExportResult({
       )}
       {view === "instagram" && instagram && (
         <InstagramForm
-          username={instagram.username}
+          connected={instagram}
           file={file}
           onPickCover={showMoment}
           facts={facts}
