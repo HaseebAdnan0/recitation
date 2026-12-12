@@ -5,7 +5,7 @@ import { useSession } from "@/components/auth/SessionProvider";
 import { MessageText } from "@/components/ui/MessageText";
 import { quotaMessage, type AiUsage } from "@/lib/usage/limits";
 
-/** How much of this month's free ayah detection is left. */
+/** How much of this month's ayah detection is left. */
 export function AiUsageNote() {
   const { user } = useSession();
   const userId = user?.id;
@@ -28,9 +28,9 @@ export function AiUsageNote() {
   return (
     <p className="text-center text-xs text-muted">
       {left > 0 ? (
-        `${left} of ${usage.limitMinutes} free minutes left this month for finding ayahs in recordings.`
+        `${left} of ${usage.limitMinutes} minutes left this month for finding ayahs in recordings.`
       ) : (
-        <MessageText text={quotaMessage(0)} />
+        <MessageText text={quotaMessage(0, usage.limitMinutes)} />
       )}
     </p>
   );

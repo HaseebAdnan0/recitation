@@ -1,0 +1,25 @@
+import { describe, expect, it } from "vitest";
+import { isPaidPlan, planAllows, planWith } from "@/lib/plans/plans";
+
+describe("plans", () => {
+  it("keeps paid features off the free plan", () => {
+    expect(planAllows("free", "ownBranding")).toBe(false);
+    expect(planAllows("pro", "ownBranding")).toBe(true);
+  });
+
+  it("gives teams everything in Pro", () => {
+    expect(planAllows("team", "bulkVideos")).toBe(true);
+    expect(planAllows("pro", "reviewLinks")).toBe(false);
+  });
+
+  it("names the cheapest plan with a feature", () => {
+    expect(planWith("exports4k").id).toBe("pro");
+    expect(planWith("teamSeats").id).toBe("team");
+  });
+
+  it("recognizes only paid plan ids", () => {
+    expect(isPaidPlan("pro")).toBe(true);
+    expect(isPaidPlan("free")).toBe(false);
+    expect(isPaidPlan(null)).toBe(false);
+  });
+});

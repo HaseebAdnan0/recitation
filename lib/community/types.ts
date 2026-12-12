@@ -3,6 +3,7 @@
 // recitations + upvotes). Safe to import from client and server — no secrets.
 // ─────────────────────────────────────────────────────────────────────────
 
+import type { PlanId } from "@/lib/plans/plans";
 import type { VerseTiming } from "@/lib/types";
 
 export type UserRole = "user" | "admin";
@@ -13,6 +14,7 @@ export interface SessionUser {
   email: string;
   displayName: string | null;
   role: UserRole;
+  plan: PlanId;
 }
 
 /** A community recitation card (list view, public-safe). */

@@ -13,6 +13,7 @@ import { cookies } from "next/headers";
 import { createHash, randomBytes } from "node:crypto";
 import { dbQuery, dbExecute } from "@/lib/db/client";
 import type { SessionUser, UserRole } from "@/lib/community/types";
+import { planOf } from "@/lib/plans/server";
 
 const SESSION_COOKIE = "qs_session";
 /** Session lifetime (30 days). */
@@ -178,5 +179,6 @@ export async function getSessionUser(): Promise<SessionUser | null> {
     email: row.email,
     displayName: row.display_name,
     role: row.role,
+    plan: await planOf(row.id),
   };
 }

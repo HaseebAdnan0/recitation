@@ -207,7 +207,7 @@ async function chargeForAudio(userId: number | null, files: Blob[]): Promise<(()
   }
   const reservation = await reserveAiTime(userId, seconds);
   if (reservation.ok) return reservation.refund;
-  return NextResponse.json({ error: quotaMessage(reservation.remainingMinutes) }, { status: 429 });
+  return NextResponse.json({ error: quotaMessage(reservation.remainingMinutes, reservation.limitMinutes) }, { status: 429 });
 }
 
 export async function POST(req: NextRequest) {

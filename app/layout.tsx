@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Geist } from "next/font/google";
 import "./globals.css";
 import { SessionProvider } from "@/components/auth/SessionProvider";
-import { BRAND_NAME } from "@/lib/brand";
+import { BRAND_NAME, BRAND_SITE } from "@/lib/brand";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 
@@ -18,6 +18,9 @@ const geist = Geist({
 // origin (e.g. https://ayahtv.com); falls back to localhost for dev.
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
+/** Anywhere but the live site, such as staging, stays out of search results. */
+const isLiveSite = siteUrl === `https://${BRAND_SITE}`;
+
 const title = `${BRAND_NAME}: Make Quran recitation videos`;
 const description =
   "Choose a surah and reciter, or upload your own recitation, and make a video with the Arabic text and translation of each ayah. Find short clips in long recitations.";
@@ -26,6 +29,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: { default: title, template: `%s | ${BRAND_NAME}` },
   description,
+  robots: isLiveSite ? undefined : { index: false, follow: false },
   openGraph: {
     title,
     description,
