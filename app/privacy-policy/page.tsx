@@ -24,7 +24,7 @@ export default function PrivacyPage() {
         <p>
           AyahTV is a website for making Quran recitation videos with the Arabic text and a translation of each ayah.
           Making videos is free, and paid plans add more. Your browser builds each video on your own device. We do not receive a copy unless you post the video to
-          Instagram.
+          Instagram or make a review link for it.
         </p>
         <p>
           Please read this policy with care. If you do not agree with the practices described here, please do not use
@@ -180,6 +180,14 @@ export default function PrivacyPage() {
             a project stay in your browser. We also count the minutes of audio you have ayahs found in each month.
           </li>
           <li>
+            <span className="text-fg">Teams:</span> if you run or join a team, who is in it, the email addresses of the
+            people invited, and which projects are shared with it.
+          </li>
+          <li>
+            <span className="text-fg">Review links:</span> if you make one, the video and its title. Viewers need no
+            account, and we store the name, comments and approval they enter.
+          </li>
+          <li>
             <span className="text-fg">Community activity:</span> your upvotes, and any reports you send about a
             recitation, including the reason and details you write.
           </li>
@@ -244,7 +252,8 @@ export default function PrivacyPage() {
             or post a reel to your Instagram account after you press the button.
           </li>
           <li>
-            <span className="text-fg">To communicate with you:</span> to send sign-in links and answer your messages. We
+            <span className="text-fg">To communicate with you:</span> to send sign-in links and team invitations, and
+            answer your messages. We
             do not send marketing email.
           </li>
           <li>
@@ -350,6 +359,15 @@ export default function PrivacyPage() {
             below.
           </li>
           <li>
+            <span className="text-fg">With your team:</span> the owner sees the email addresses of everyone invited, and
+            you see the owner&apos;s. Teammates can open and edit the projects you share, and see your email address on
+            them. Minutes of finding ayahs count towards one total for the whole team.
+          </li>
+          <li>
+            <span className="text-fg">With people who have your review link:</span> anyone with the link can watch the
+            video, and see every name, comment and approval on it.
+          </li>
+          <li>
             <span className="text-fg">With the public:</span> recitations you choose to publish on the Community page,
             along with your account label unless you publish anonymously.
           </li>
@@ -384,11 +402,12 @@ export default function PrivacyPage() {
       <LegalSection title="Service providers">
         <ul className="list-disc space-y-2 pl-5">
           <li>
-            <span className="text-fg">Hostinger:</span> hosts the website and database, and sends sign-in emails.
+            <span className="text-fg">Hostinger:</span> hosts the website and database, and sends sign-in and team invitation
+            emails.
           </li>
           <li>
-            <span className="text-fg">Cloudflare:</span> stores published audio, and holds Instagram videos while they
-            wait to be posted.
+            <span className="text-fg">Cloudflare:</span> stores published audio and the videos behind review links, and holds
+            Instagram videos while they wait to be posted.
           </li>
           <li>
             <span className="text-fg">OpenRouter and AssemblyAI:</span> transcribe the audio you submit for automatic

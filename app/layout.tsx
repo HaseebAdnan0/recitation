@@ -5,6 +5,7 @@ import { SessionProvider } from "@/components/auth/SessionProvider";
 import { BRAND_NAME, BRAND_SITE } from "@/lib/brand";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
+import { TeamInvitationNotice } from "@/components/team/TeamInvitationNotice";
 
 // UI sans via next/font. Arabic + display fonts are loaded by a Google Fonts
 // <link> below under their real family names ("Amiri", "Cinzel", "Cormorant
@@ -68,6 +69,7 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col" suppressHydrationWarning>
         <SessionProvider>
           <SiteHeader />
+          <TeamInvitationNotice />
           {children}
           <SiteFooter />
         </SessionProvider>

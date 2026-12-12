@@ -10,10 +10,11 @@
 // ─────────────────────────────────────────────────────────────────────────
 
 import { cookies } from "next/headers";
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { dbQuery, dbExecute } from "@/lib/db/client";
 import type { SessionUser, UserRole } from "@/lib/community/types";
-import { planOf } from "@/lib/plans/server";
+import { standingOf } from "@/lib/plans/server";
+import { sha256 } from "@/lib/sha256";
 
 const SESSION_COOKIE = "qs_session";
 /** Session lifetime (30 days). */
@@ -22,10 +23,6 @@ const SESSION_TTL_SEC = 60 * 60 * 24 * 30;
 const TOKEN_TTL_MS = 15 * 60 * 1000;
 /** Max sign-in requests per email per minute. */
 const REQUESTS_PER_MINUTE = 5;
-
-function sha256(input: string): string {
-  return createHash("sha256").update(input).digest("hex");
-}
 
 /** Emails listed in ADMIN_EMAILS (comma-separated) get the admin role. */
 export function isAdminEmail(email: string): boolean {
@@ -179,6 +176,6 @@ export async function getSessionUser(): Promise<SessionUser | null> {
     email: row.email,
     displayName: row.display_name,
     role: row.role,
-    plan: await planOf(row.id),
+    ...(await standingOf(row.id)),
   };
 }

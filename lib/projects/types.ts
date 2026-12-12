@@ -22,4 +22,8 @@ export interface ProjectSummary {
   title: string;
   /** ISO date. */
   updatedAt: string;
+  /** The team can open and edit it. */
+  isShared: boolean;
+  /** The teammate whose project it is. Null for the user's own. */
+  ownerEmail: string | null;
 }

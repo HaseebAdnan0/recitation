@@ -3,6 +3,8 @@
 import { dbQuery } from "@/lib/db/client";
 import { ensureTable } from "@/lib/db/ensure-table";
 import { isPaidPlan, type PaidPlanId, type PlanId } from "@/lib/plans/plans";
+import { resolveStanding, type HeldPlan, type Standing } from "@/lib/plans/standing";
+import { ensureTeamTables } from "@/lib/team/tables";
 
 // Mirrors lib/db/schema.sql.
 const CREATE_TABLE = `CREATE TABLE IF NOT EXISTS subscriptions (
@@ -24,12 +26,16 @@ export function ensureSubscriptions(): Promise<unknown> {
   return ensureTable(CREATE_TABLE);
 }
 
+/** SQL that is true for a subscription in force now. */
+export function isActive(table: string): string {
+  return `${table}.active = 1 AND (${table}.ends_at IS NULL OR ${table}.ends_at > UTC_TIMESTAMP())`;
+}
+
 /** The best plan a user holds themselves, whether paid for or given. */
 export async function ownPlan(userId: number): Promise<PlanId> {
   await ensureSubscriptions();
   const rows = await dbQuery<{ plan: PaidPlanId }>(
-    `SELECT plan FROM subscriptions
-      WHERE user_id = ? AND active = 1 AND (ends_at IS NULL OR ends_at > UTC_TIMESTAMP())`,
+    `SELECT s.plan FROM subscriptions s WHERE s.user_id = ? AND ${isActive("s")}`,
     [userId],
   );
   const plans = rows.map((row) => row.plan).filter(isPaidPlan);
@@ -37,7 +43,23 @@ export async function ownPlan(userId: number): Promise<PlanId> {
   return plans.includes("pro") ? "pro" : "free";
 }
 
+/** A user's plan and team, counting the Team plan of someone whose team they joined. */
+export async function standingOf(userId: number): Promise<Standing> {
+  await ensureSubscriptions();
+  await ensureTeamTables();
+  const held = await dbQuery<HeldPlan>(
+    `SELECT s.user_id AS holderId, s.plan FROM subscriptions s
+      WHERE s.user_id = ? AND ${isActive("s")}
+     UNION ALL
+     SELECT s.user_id AS holderId, s.plan FROM team_members m
+       JOIN subscriptions s ON s.user_id = m.owner_id
+      WHERE m.member_id = ? AND s.plan = 'team' AND ${isActive("s")}`,
+    [userId, userId],
+  );
+  return resolveStanding(userId, held);
+}
+
 /** The plan whose features and limits apply to a user. */
 export async function planOf(userId: number): Promise<PlanId> {
-  return ownPlan(userId);
+  return (await standingOf(userId)).plan;
 }

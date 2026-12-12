@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { SignInGate } from "@/components/auth/SignInGate";
 import { AccountPlan } from "@/components/billing/AccountPlan";
+import { TeamSection } from "@/components/team/TeamSection";
 
 export const metadata: Metadata = {
   title: "Account",
@@ -14,7 +15,7 @@ export default function AccountPage() {
         <h1 className="font-display text-3xl text-fg">Account</h1>
         <div className="mt-8 space-y-4">
           <AccountPlan />
-          {/* The team section goes here. */}
+          <TeamSection />
         </div>
       </SignInGate>
     </main>

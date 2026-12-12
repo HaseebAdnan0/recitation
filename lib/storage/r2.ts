@@ -9,6 +9,7 @@
 
 import {
   S3Client,
+  GetObjectCommand,
   PutObjectCommand,
   HeadObjectCommand,
   DeleteObjectCommand,
@@ -61,17 +62,28 @@ export function publicUrl(key: string): string {
   return `${base.replace(/\/+$/, "")}/${key.replace(/^\/+/, "")}`;
 }
 
-/** Presigned PUT URL the browser uses to upload the audio blob directly. */
+/**
+ * Presigned PUT URL the browser uses to upload the audio blob directly. With
+ * `contentLength`, R2 refuses a file of any other size.
+ */
 export function presignUpload(
   key: string,
   contentType: string,
   expiresInSec = 600,
+  contentLength?: number,
 ): Promise<string> {
   const cmd = new PutObjectCommand({
     Bucket: bucket(),
     Key: key,
     ContentType: contentType,
+    ContentLength: contentLength,
   });
+  return getSignedUrl(getClient(), cmd, { expiresIn: expiresInSec });
+}
+
+/** A link to watch a video for a while, without revealing its public address. */
+export function presignVideo(key: string, expiresInSec: number): Promise<string> {
+  const cmd = new GetObjectCommand({ Bucket: bucket(), Key: key, ResponseContentType: "video/mp4" });
   return getSignedUrl(getClient(), cmd, { expiresIn: expiresInSec });
 }
 
