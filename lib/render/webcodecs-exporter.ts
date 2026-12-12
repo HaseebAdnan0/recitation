@@ -66,12 +66,14 @@ const FRAME_DUR_US = 1_000_000 / FPS;
  */
 const KEYFRAME_INTERVAL = FPS * 5;
 /**
- * Target bits-per-pixel-per-frame. Tuned low because the content is near-static
- * — the encoder only needs enough bitrate to keep the Arabic text edges crisp,
- * not to carry motion. ~0.024 → ~1.5 Mbps at 1080×1920 (vs ~5 Mbps at the
- * general-footage 0.08), cutting file size ~3–4× with no perceptible loss.
+ * Target bits-per-pixel-per-frame. Starfield and textured backgrounds are fine
+ * noise that a starved encoder smears, and YouTube re-encodes on top, so this
+ * follows YouTube's upload guidance: ~6 Mbps at 1080p, ~11 Mbps at 1440p.
  */
-const BITS_PER_PIXEL_FRAME = 0.024;
+const BITS_PER_PIXEL_FRAME = 0.1;
+const MIN_VIDEO_BITRATE = 1_200_000;
+/** YouTube's recommended ceiling for 1440p at 30fps. */
+const MAX_VIDEO_BITRATE = 16_000_000;
 /** Cap encoder queue depth so we don't buffer the whole video in RAM. */
 const MAX_QUEUE = 12;
 /**
@@ -81,15 +83,20 @@ const MAX_QUEUE = 12;
  */
 const BG_SAMPLE_FPS = 15;
 /** Longest edge of cached background frames (downscaled to bound memory). */
-const BG_CACHE_MAX_EDGE = 1280;
+const BG_CACHE_MAX_EDGE = 1920;
 /**
  * Memory budget for the looping-background frame cache (~768 MB). The cache is
  * ALWAYS sampled at the full output FPS (never choppy); when a loop is too long
  * to fit the budget at 30fps we cache a 30fps *prefix* and loop that shorter
  * segment instead of lowering the frame rate. At BG_CACHE_MAX_EDGE this fits a
- * ~7s 30fps loop — long enough to read as continuous decorative motion.
+ * ~4s 30fps loop — long enough to read as continuous decorative motion.
  */
 const BG_CACHE_BUDGET_BYTES = 768 * 1024 * 1024;
+
+function videoBitrate(width: number, height: number): number {
+  const target = Math.round(width * height * FPS * BITS_PER_PIXEL_FRAME);
+  return Math.min(MAX_VIDEO_BITRATE, Math.max(MIN_VIDEO_BITRATE, target));
+}
 
 /** Feature-detect the WebCodecs + VideoFrame/AudioData surface we rely on. */
 export function isWebCodecsExportSupported(): boolean {
@@ -363,10 +370,7 @@ export async function exportVideoWebCodecs(
   onProgress({ stage: "preparing", progress: 0 });
 
   const { width, height } = resolveExportDimensions(config.aspectRatio, config.resolution);
-  const bitrate = Math.min(
-    6_000_000,
-    Math.max(1_200_000, Math.round(width * height * FPS * BITS_PER_PIXEL_FRAME)),
-  );
+  const bitrate = videoBitrate(width, height);
 
   // Probe H.264 support up front — cheap, and lets us fall back before any
   // rendering happens.
@@ -559,7 +563,7 @@ export async function exportVideoWebCodecs(
         frameCount: totalFrames,
         width,
         height,
-        maxVideoEdge: BG_CACHE_MAX_EDGE,
+        maxVideoEdge: Math.max(width, height),
         timeline: compiledTimeline,
         signal,
       });
@@ -766,10 +770,7 @@ export async function exportVideoWebCodecsWorker(
   onProgress({ stage: "preparing", progress: 0 });
 
   const { width, height } = resolveExportDimensions(config.aspectRatio, config.resolution);
-  const bitrate = Math.min(
-    6_000_000,
-    Math.max(1_200_000, Math.round(width * height * FPS * BITS_PER_PIXEL_FRAME)),
-  );
+  const bitrate = videoBitrate(width, height);
 
   const videoCodec = await pickVideoCodec(width, height, bitrate);
   if (!videoCodec) {
@@ -813,7 +814,7 @@ export async function exportVideoWebCodecsWorker(
         frameCount: totalFrames,
         width,
         height,
-        maxVideoEdge: BG_CACHE_MAX_EDGE,
+        maxVideoEdge: Math.max(width, height),
         timeline: compiledTimeline,
         signal,
       });
@@ -829,7 +830,7 @@ export async function exportVideoWebCodecsWorker(
         startSec: syncStartSec,
         fps: FPS,
         frameCount: totalFrames,
-        maxEdge: BG_CACHE_MAX_EDGE,
+        maxEdge: Math.max(width, height),
         timestampAtFrame,
         signal,
       });
