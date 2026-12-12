@@ -11,10 +11,13 @@ import {
   reciterLabel,
 } from "@/lib/quran/api";
 import { canTrim, END_SCREEN_MS, trimTimings } from "@/lib/render/timing";
-import { buildPhraseScreens, heardWords } from "@/lib/render/phrases";
-import { buildScreens } from "@/lib/render/screens";
-import { scriptArabic } from "@/lib/render/arabic-fonts";
-import { compileTimeline, type TimelineScreenInput } from "@/lib/render/audio-fades";
+import {
+  exportScene,
+  projectScreens,
+  projectTimeline,
+  projectVerses,
+  type VideoContent,
+} from "@/lib/render/assemble-video";
 import { placeBackgrounds } from "@/lib/render/backgrounds";
 import { passageOf, reviewPassage } from "@/lib/quran/waqf";
 import { segmentReference, segmentsLabel, segmentsOfTimings } from "@/lib/quran/segments";
@@ -26,7 +29,7 @@ import type { PostSubject } from "@/lib/publish/post-text";
 import { proxied } from "@/lib/proxy-hosts";
 import { Button } from "@/components/ui/Button";
 import { Modal, Spinner } from "@/components/ui/Modal";
-import { StudioPreview, type DisplayVerse } from "@/components/studio/StudioPreview";
+import { StudioPreview } from "@/components/studio/StudioPreview";
 import { BACKGROUND_SECTION_ID } from "@/components/studio/BackgroundSection";
 import { ControlPanel, type InspectorTab } from "@/components/studio/ControlPanel";
 import { SaveControl } from "@/components/studio/SaveControl";
@@ -37,19 +40,9 @@ import { StudioEmptyState } from "@/components/studio/StudioEmptyState";
 import { GuidedTour, HelpTourButton, tourSeen } from "@/components/tour/GuidedTour";
 import type { ExportInput } from "@/lib/render/exporter";
 import { captionTracks } from "@/lib/publish/captions";
-import type { Ayah, PassageRange, StudioSource, VerseTiming } from "@/lib/types";
+import type { PassageRange, StudioSource } from "@/lib/types";
 
 const STUDIO_TOUR_KEY = "ayahtv-studio-tour-v1";
-
-/** The ayah's text, cut to words `from..to` when the segment is trimmed there. */
-function ayahText(ayah: Ayah | undefined, from: number | null | undefined, to: number | null | undefined): string {
-  if (!ayah) return "";
-  if ((from == null && to == null) || !ayah.words?.length) return ayah.arabic;
-  return ayah.words
-    .filter((w) => w.position >= (from ?? 1) && w.position <= (to ?? Infinity))
-    .map((w) => w.textUthmani)
-    .join(" ");
-}
 
 function playableUrl(url: string): string {
   if (url.startsWith("blob:") || url.startsWith("data:") || url.startsWith("/api/")) return url;
@@ -267,64 +260,17 @@ export function StudioView() {
     return urls;
   }, [sources]);
 
-  const sourceDurations = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const src of Object.values(sources)) {
-      if (src.durationMs && src.durationMs > 0) map.set(src.id, src.durationMs);
-    }
-    return map;
-  }, [sources]);
+  const content = useMemo<VideoContent>(
+    () => ({ segments, sources, ayahs: ayahByKey, translations: translationMap }),
+    [segments, sources, ayahByKey, translationMap],
+  );
 
-  // Build visual screens in exact timeline order (preserves repeats & combined clips).
-  const screens = useMemo(() => {
-    const spoken = new Map(Object.values(sources).map((source) => [source.id, source.spoken ?? []]));
-    if (config.textSplit === "phrase") {
-      return buildPhraseScreens(segments, { ayahs: ayahByKey, translations: translationMap, spoken });
-    }
-    return buildScreens(
-      segments.map((seg) => {
-        const ayah = ayahByKey.get(seg.verseKey);
-        const timing: VerseTiming = {
-          verseKey: seg.verseKey,
-          number: seg.ayah,
-          startMs: seg.startMs,
-          endMs: seg.endMs,
-          words: seg.words,
-        };
-        return {
-          timing,
-          words: ayah?.words,
-          end: ayah?.end,
-          arabic: ayahText(ayah, seg.startWord, seg.endWord),
-          translation: translationMap?.get(seg.verseKey),
-          heard: heardWords(seg, { spoken }),
-          fromWord: seg.startWord,
-          toWord: seg.endWord,
-          surah: seg.surah,
-          sourceId: seg.sourceId,
-          segmentId: seg.id,
-          clipId: seg.clipId,
-        };
-      }),
-      { preserveOrder: true },
-    );
-  }, [segments, sources, config.textSplit, ayahByKey, translationMap]);
+  const screens = useMemo(() => projectScreens(content, config.textSplit), [content, config.textSplit]);
 
-  const compiledTimeline = useMemo(() => {
-    const inputs: TimelineScreenInput[] = screens.map((s) => ({
-      verseKey: s.verseKey,
-      surah: s.surah ?? 1,
-      number: s.number,
-      startMs: s.startMs,
-      endMs: s.endMs,
-      sourceId: s.sourceId ?? Object.keys(sources)[0] ?? "primary",
-      segmentId: s.segmentId ?? s.verseKey,
-      clipId: s.clipId,
-      continues: s.continues,
-      wordTimes: config.highlightWords ? s.wordTimes : undefined,
-    }));
-    return compileTimeline(inputs, config.fades, sourceDurations);
-  }, [screens, sources, config.fades, config.highlightWords, sourceDurations]);
+  const compiledTimeline = useMemo(
+    () => projectTimeline(screens, sources, { fades: config.fades, highlightWords: config.highlightWords }),
+    [screens, sources, config.fades, config.highlightWords],
+  );
 
   const captions = useMemo(
     () => captionTracks(screens, compiledTimeline.compiledEntries, config.translationId),
@@ -336,16 +282,8 @@ export function StudioView() {
     [config.backgrounds, config.loopBackgrounds, compiledTimeline.durationMs],
   );
 
-  const displayVerses = useMemo<DisplayVerse[]>(
-    () =>
-      screens.map(({ number, verseKey, surah, arabic, arabicWords, scriptWords, translation }) => ({
-        number,
-        verseKey,
-        arabic,
-        ...scriptArabic(arabicWords, scriptWords, config.arabicScript),
-        translation,
-        reference: `${getSurah(surah ?? 0)?.nameSimple ?? ""} ${verseKey}`.trim(),
-      })),
+  const displayVerses = useMemo(
+    () => projectVerses(screens, config.arabicScript),
     [screens, config.arabicScript],
   );
 
@@ -423,23 +361,23 @@ export function StudioView() {
         ? `Surah ${primarySurah.number}`
         : "Project";
 
-  function handleGenerate() {
-    if (!ready) return;
+  function projectExport(): ExportInput | null {
     const primaryUrl = Object.values(audioUrls)[0];
-    if (!primaryUrl) return;
+    if (!ready || !primaryUrl) return null;
     const fileBase = (title || headingText || "ayahtv-recitation").replace(/[^\w-]+/g, "");
-    const exportTimeline = config.showEndScreen ? { ...compiledTimeline, endScreenMs: END_SCREEN_MS } : compiledTimeline;
-    setExportInput({
-      config,
+    const endScreenMs = config.showEndScreen ? END_SCREEN_MS : undefined;
+    return {
+      ...exportScene(config, displayVerses, compiledTimeline, backgroundRuns, endScreenMs),
       audioUrl: primaryUrl,
       audioUrls,
-      background: backgroundRuns[0]?.background ?? null,
-      backgroundRuns: backgroundRuns.length > 1 ? backgroundRuns : undefined,
-      verses: displayVerses,
-      timeline: exportTimeline,
-      compiledTimeline: exportTimeline,
       fileName: `${fileBase || "recitation"}.mp4`,
-    });
+    };
+  }
+
+  function handleGenerate() {
+    const input = projectExport();
+    if (!input) return;
+    setExportInput(input);
     window.history.pushState(window.history.state, "", EXPORT_HASH);
     setExportOpen(true);
   }
