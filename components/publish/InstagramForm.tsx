@@ -6,6 +6,7 @@ import { Slider, Toggle } from "@/components/ui/controls";
 import { Field, FIELD_CLASS, FormError, PublishDone, UploadProgress } from "@/components/publish/PublishForm";
 import { PostInAppButton } from "@/components/publish/PostInAppButton";
 import { useInstagramConnection } from "@/hooks/useInstagramConnection";
+import { recordPost } from "@/lib/content-plan/client";
 import { postToInstagram } from "@/lib/publish/instagram-client";
 import { INSTAGRAM_CAPTION_MAX, instagramProblem, type VideoFacts } from "@/lib/publish/limits";
 import { composePost, type PostSubject } from "@/lib/publish/post-text";
@@ -93,12 +94,20 @@ export function InstagramForm({
     setProgress(0);
     setStage("uploading");
     try {
-      const permalink = await postToInstagram(file, reel, {
+      const { mediaId, permalink } = await postToInstagram(file, reel, {
         onProgress: setProgress,
         onProcessing: () => setStage("processing"),
         signal,
       });
       setLink(permalink);
+      recordPost(subject, {
+        platform: "instagram",
+        title: post.title,
+        url: permalink ?? `https://www.instagram.com/${username}/`,
+        externalId: mediaId,
+        seconds: facts?.seconds ?? null,
+        postedAt: new Date(),
+      });
       setStage("done");
     } catch (err) {
       if (signal.aborted) return;

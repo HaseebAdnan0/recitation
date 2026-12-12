@@ -33,9 +33,9 @@ export async function POST(req: NextRequest) {
     }
 
     // A retry after a lost response finds the reel already published.
-    const permalink = code === "FINISHED" ? await publishReel(account, containerId) : null;
+    const reel = code === "FINISHED" ? await publishReel(account, containerId) : null;
     await deleteObject(key).catch(() => undefined);
-    return NextResponse.json({ done: true, permalink });
+    return NextResponse.json({ done: true, mediaId: reel?.id ?? null, permalink: reel?.permalink ?? null });
   } catch (err) {
     // The next check finds out whether the reel was published anyway.
     if (err instanceof InstagramError && err.isTemporary) {
