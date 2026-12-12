@@ -11,6 +11,7 @@ const LINKS = [
   { href: "/about", label: "About" },
   { href: "/privacy-policy", label: "Privacy policy" },
   { href: "/terms", label: "Terms of service" },
+  { href: "/refunds", label: "Refund policy" },
 ];
 
 /** Bottom links and credits. Left out of the Studio, which fills the screen. */

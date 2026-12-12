@@ -8,6 +8,7 @@ import {
   LegalSection,
 } from "@/components/legal/LegalPage";
 import { BRAND_NAME, MAKER_NAME, META_APP_MANAGER } from "@/lib/brand";
+import { REFUND_DAYS } from "@/lib/plans/plans";
 
 export const metadata: Metadata = {
   title: "Terms of service",
@@ -84,10 +85,11 @@ export default function TermsPage() {
           projects stay, with the limits of the Free plan.
         </p>
         <p>
-          To ask for a refund, email us or contact Paddle at <LegalLink href="https://paddle.net">paddle.net</LegalLink>{" "}
-          within 14 days of the payment. Paddle decides refunds under its{" "}
-          <LegalLink href="https://www.paddle.com/legal/refund-policy">refund policy</LegalLink>. Any right to a refund
-          you have by law still applies.
+          You can get a full refund within {REFUND_DAYS} days of any payment. See the{" "}
+          <Link href="/refunds" className={LEGAL_LINK_CLASS}>
+            refund policy
+          </Link>
+          .
         </p>
       </LegalSection>
 

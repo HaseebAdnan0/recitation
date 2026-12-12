@@ -3,6 +3,9 @@
 export type PlanId = "free" | "pro" | "team";
 export type PaidPlanId = Exclude<PlanId, "free">;
 
+/** Days after a payment in which it is refunded in full. */
+export const REFUND_DAYS = 14;
+
 /** Things only some plans can do. Posting to YouTube and Instagram is never one of them. */
 export type PlanFeature = "ownBranding" | "exports4k" | "bulkVideos" | "teamSeats" | "reviewLinks";
 

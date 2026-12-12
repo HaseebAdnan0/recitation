@@ -3,6 +3,7 @@ import { PlanCards } from "@/components/billing/PlanCards";
 import { MessageText } from "@/components/ui/MessageText";
 import { BRAND_NAME, CONTACT_EMAIL } from "@/lib/brand";
 import { FREE_FOR_EVERYONE } from "@/lib/plans/describe";
+import { REFUND_DAYS } from "@/lib/plans/plans";
 
 export const metadata: Metadata = {
   title: "Pricing",
@@ -21,7 +22,7 @@ export default function PricingPage() {
         <p>
           <MessageText text={`Students, masjids and anyone who can't pay: email ${CONTACT_EMAIL} for Pro free.`} />
         </p>
-        <p>Prices are in US dollars. Tax may be added at checkout. Cancel at any time.</p>
+        <p>Prices are in US dollars. Tax may be added at checkout. Cancel at any time, with a full refund within {REFUND_DAYS} days of any payment.</p>
       </div>
     </main>
   );
