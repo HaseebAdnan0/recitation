@@ -47,8 +47,9 @@ export default function PrivacyPage() {
             train AI models.
           </li>
           <li>
-            <span className="text-fg">Google data:</span> we use YouTube access only to upload the video you choose and,
-            if you ask, add it to a playlist and add its subtitles. We store no Google user data.
+            <span className="text-fg">Google data:</span> we use YouTube access only to upload the video you choose, add
+            its subtitles unless you turn them off, and add it to a playlist if you pick one. We store no Google user
+            data.
           </li>
           <li>
             <span className="text-fg">Your control:</span> you decide what to upload or publish, and you have the right
@@ -60,7 +61,7 @@ export default function PrivacyPage() {
       <LegalSection id="youtube" title="Google user data AyahTV accesses">
         <p>
           Connecting Google is optional. Upload to YouTube uses YouTube API Services. When you press Upload to YouTube,
-          Google asks you to grant AyahTV this permission:
+          Google asks you to grant AyahTV these permissions:
         </p>
         <ul className="list-disc space-y-2 pl-5">
           <li>
@@ -68,11 +69,11 @@ export default function PrivacyPage() {
             &quot;Manage your YouTube videos&quot;, to upload the video and set its thumbnail.
           </li>
           <li>
-            Only if you choose a playlist or turn on subtitles:{" "}
+            Only if you leave subtitles on or choose a playlist:{" "}
             <span className="text-fg">https://www.googleapis.com/auth/youtube.force-ssl</span>, which Google describes
             as &quot;See, edit, and permanently delete your YouTube videos, ratings, comments and captions&quot;. AyahTV
-            uses it only to list your playlist names, create a playlist you name, add the new video to the playlist
-            you pick, and add subtitle tracks to the new video. It never changes or deletes anything else.
+            uses it only to add subtitle tracks to the new video, list your playlist names, create a playlist you name,
+            and add the new video to the playlist you pick. It never changes or deletes anything else.
           </li>
         </ul>
         <p>With these permissions AyahTV accesses only:</p>
@@ -164,6 +165,10 @@ export default function PrivacyPage() {
           <li>
             <span className="text-fg">Audio you ask us to time:</span> the recording you submit for automatic ayah
             detection.
+          </li>
+          <li>
+            <span className="text-fg">Text you ask AI to write:</span> when you press Write with AI, the surah and ayah
+            numbers, their translation and the reciter&apos;s name.
           </li>
           <li>
             <span className="text-fg">Saved projects and likes:</span> the Studio projects saved to your account, meaning
@@ -306,8 +311,8 @@ export default function PrivacyPage() {
           </li>
         </ul>
         <p>
-          Your browser settings let you block or delete cookies. If you block them, signing in and connecting Instagram
-          will not work, and making videos still will.
+          Your browser settings let you block or delete cookies. If you block them, signing in, making videos and
+          connecting Instagram will not work. Browsing and listening still will.
         </p>
       </LegalSection>
 
@@ -352,7 +357,8 @@ export default function PrivacyPage() {
           </li>
           <li>
             <span className="text-fg">OpenRouter and AssemblyAI:</span> transcribe the audio you submit for automatic
-            ayah detection, under their own policies.
+            ayah detection, under their own policies. OpenRouter also passes the surah, translation and reciter&apos;s name
+            to an AI model when you press Write with AI.
           </li>
           <li>
             <span className="text-fg">
