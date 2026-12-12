@@ -53,8 +53,8 @@ export default function PrivacyPage() {
           </li>
           <li>
             <span className="text-fg">Google data:</span> we use YouTube access only to upload the video you choose, add
-            its subtitles unless you turn them off, and add it to a playlist if you pick one. We store no Google user
-            data.
+            its subtitles unless you turn them off, and add it to a playlist if you pick one. The only Google user data we
+            store is the ID and link of each video you upload, for your own Videos page.
           </li>
           <li>
             <span className="text-fg">Your control:</span> you decide what to upload or publish, and you have the right
@@ -94,7 +94,7 @@ export default function PrivacyPage() {
         <p>
           AyahTV uses Google user data for one feature: uploading the recitation video you made to your own YouTube
           channel, with the title, description, tags, thumbnail, audience, visibility, playlist and subtitles you
-          chose, and showing you a link to the result. AyahTV does not use Google user data for advertising of any kind, credit or lending decisions, or any
+          chose, showing you a link to the result, and listing that link on your own Videos page. AyahTV does not use Google user data for advertising of any kind, credit or lending decisions, or any
           other purpose.
         </p>
         <p>
@@ -107,13 +107,14 @@ export default function PrivacyPage() {
         <p>
           AyahTV does not sell, rent, share, transfer or disclose Google user data to anyone, including data brokers,
           information resellers, advertisers and AI services. Your browser sends the video and its details straight to
-          YouTube, at your request.
+          YouTube, at your request. Hostinger, which hosts our database, stores the video IDs and links for us.
         </p>
       </LegalSection>
 
       <LegalSection title="How AyahTV stores and protects Google user data">
         <p>
-          AyahTV stores no Google user data on its servers or in a database. The access token stays in the memory of the
+          When an upload finishes, AyahTV stores the new video&apos;s ID and link in its database, under your account, so
+          your Videos page can list it. AyahTV stores no other Google user data. The access token stays in the memory of the
           open page and never reaches the AyahTV server. Every connection to Google is encrypted with HTTPS, and AyahTV
           asks for the broader playlist and subtitle permission only when you use those features.
         </p>
@@ -122,8 +123,9 @@ export default function PrivacyPage() {
       <LegalSection title="Retention and deletion of Google user data">
         <p>
           AyahTV keeps the access token only while the page is open. Closing or reloading the page deletes the token,
-          and Google expires every token after about an hour. The video ID and playlist names disappear at the same time. Videos you
-          uploaded stay on your channel until you delete them in YouTube.
+          and Google expires every token after about an hour. The playlist names disappear at the same time. AyahTV keeps the video ID and link until you delete the video
+          from your Videos page or your account is deleted. Videos you uploaded stay on your channel until you delete
+          them in YouTube.
         </p>
         <p>
           To remove AyahTV&apos;s access at any time, open your{" "}
@@ -181,6 +183,12 @@ export default function PrivacyPage() {
             a project stay in your browser. We also count the minutes of audio you have ayahs found in each month.
           </li>
           <li>
+            <span className="text-fg">Planned and posted videos:</span> for each video you plan, its title, surah and
+            ayahs, reciter, platforms, time, status and Studio project. For each video you post through AyahTV or add
+            yourself, its platform, link, ID on that platform, title, surah and ayahs, reciter, length and time, and
+            for Instagram its view and like counts.
+          </li>
+          <li>
             <span className="text-fg">Teams:</span> if you run or join a team, who is in it, the email addresses of the
             people invited, and which projects are shared with it.
           </li>
@@ -220,12 +228,12 @@ export default function PrivacyPage() {
         <p>Information from other services, only when you connect them:</p>
         <ul className="list-disc space-y-2 pl-5">
           <li>
-            <span className="text-fg">Google and YouTube:</span> a temporary access token and the ID of the video you
+            <span className="text-fg">Google and YouTube:</span> a temporary access token, and the ID and link of the video you
             uploaded. See &quot;Google user data AyahTV accesses&quot; above.
           </li>
           <li>
-            <span className="text-fg">Instagram:</span> your account ID, username and an access token. See
-            &quot;Instagram data&quot; below.
+            <span className="text-fg">Instagram:</span> your account ID, username and an access token, the ID and link of each reel you
+            post, and, if you allow it, view, like and reach counts. See &quot;Instagram data&quot; below.
           </li>
         </ul>
         <p>
@@ -241,8 +249,8 @@ export default function PrivacyPage() {
         <ul className="list-disc space-y-2 pl-5">
           <li>
             <span className="text-fg">To provide the Services:</span> to sign you in, find which ayahs are recited and
-            when, store and play published recitations, count upvotes and likes, and save
-            your Studio projects.
+            when, store and play published recitations, count upvotes and likes, save your
+            Studio projects, and show the videos you planned and posted and how they do.
           </li>
           <li>
             <span className="text-fg">To run paid plans:</span> to start your purchase, give you what your plan
@@ -278,8 +286,14 @@ export default function PrivacyPage() {
       <LegalSection id="instagram" title="Instagram data">
         <p>
           When you connect Instagram, AyahTV receives your account ID, username and an access token. These sit in an
-          encrypted cookie on your device for up to 60 days and are used only to post the reels you choose. AyahTV keeps
-          no copy in a database.
+          encrypted cookie on your device for up to 60 days and are used only to post the reels you choose and, if you
+          allow it, read their numbers. AyahTV keeps no copy of them in a database.
+        </p>
+        <p>
+          When you post a reel, AyahTV stores its ID and link in its database with the details of the video. If you
+          allow AyahTV to read your numbers, opening What works on the Videos page reads the views and likes of those
+          reels, which are stored with them, and the views and reach of your whole account, which are shown to you and
+          not stored.
         </p>
         <p>
           Posting a reel places your video in temporary storage at a hard-to-guess web address, where Instagram collects
@@ -424,7 +438,8 @@ export default function PrivacyPage() {
           </li>
         </ul>
         <p>
-          None of these providers receives Google user data from us. Each one handles information under its own privacy
+          Hostinger stores the IDs and links of the YouTube videos you upload, as part of our database. No other provider
+          receives Google user data from us. Each one handles information under its own privacy
           policy.
         </p>
       </LegalSection>
@@ -445,6 +460,10 @@ export default function PrivacyPage() {
           </li>
           <li>
             <span className="text-fg">Published recitations:</span> until you or an admin removes them.
+          </li>
+          <li>
+            <span className="text-fg">Planned and posted videos:</span> with their links and Instagram counts, until you
+            delete them on the Videos page or your account is deleted.
           </li>
           <li>
             <span className="text-fg">Paid plan records:</span> your plan and Paddle IDs, until your account is deleted.
@@ -484,12 +503,13 @@ export default function PrivacyPage() {
         <ul className="list-disc space-y-2 pl-5">
           <li>
             <span className="text-fg">Instagram:</span> choose Post to Instagram on a finished video, then Disconnect,
-            or clear the cookies for this site. Both delete your Instagram data at once. Also remove AyahTV under
+            or clear the cookies for this site. Both delete the connection at once. Delete the links and counts of your
+            reels on the Videos page. Also remove AyahTV under
             Integrations, Connected apps in your Meta business settings.
           </li>
           <li>
-            <span className="text-fg">YouTube:</span> AyahTV stores no YouTube data. Remove access in your Google
-            security settings.
+            <span className="text-fg">YouTube:</span> delete a video on the Videos page to delete its ID and link from AyahTV.
+            Remove access in your Google security settings.
           </li>
           <li>
             <span className="text-fg">Account and recitations:</span> delete your own recitations on the Community page.
