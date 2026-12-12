@@ -22,10 +22,11 @@ export const RESOLUTION_HEIGHTS: Record<ExportResolution, number> = {
   "720p": 720,
   "1080p": 1080,
   "1440p": 1440,
+  "2160p": 2160,
 };
 
 /** Selectable output resolution tiers (smallest → largest), for the UI. */
-export const RESOLUTION_OPTIONS: ExportResolution[] = ["720p", "1080p", "1440p"];
+export const RESOLUTION_OPTIONS: ExportResolution[] = ["720p", "1080p", "1440p", "2160p"];
 
 /**
  * Resolve the actual export pixel dimensions for an aspect ratio + resolution
