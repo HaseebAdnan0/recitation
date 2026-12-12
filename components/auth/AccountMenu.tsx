@@ -11,6 +11,7 @@ import { PLANS } from "@/lib/plans/plans";
 
 const LINKS = [
   { href: "/account", label: "Account and team" },
+  { href: "/masjid", label: "Masjid mode" },
   { href: "/pricing", label: "Plans" },
 ];
 
