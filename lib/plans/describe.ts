@@ -67,6 +67,7 @@ export const PLAN_COMPARISON: ComparisonRow[] = [
   forEachPlan("Minutes of recordings a month", minutesText),
   forEachPlan("People", ({ seats }) => String(seats)),
   ...FREE_POINTS.map((label) => forEachPlan(label, () => true)),
+  forEachPlan("Accounts on each platform", ({ accountsPerPlatform }) => String(accountsPerPlatform)),
   ...COMPARED_FEATURES.map((feature) => forEachPlan(FEATURE_LABELS[feature], ({ features }) => features.includes(feature))),
   forEachPlan("Autopilots", ({ autopilots }) => (autopilots > 0 ? String(autopilots) : false)),
 ];

@@ -259,3 +259,23 @@ CREATE TABLE IF NOT EXISTS plan_items (
   KEY idx_plan_item_autopilot (autopilot_id),
   CONSTRAINT fk_plan_item_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- A YouTube channel or Instagram account someone connected. tokens is encrypted
+-- with the server key numbered key_version. expires_at is when the connection
+-- stops working, and null while it has no end. The app also creates this table.
+CREATE TABLE IF NOT EXISTS social_accounts (
+  id           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id      BIGINT UNSIGNED NOT NULL,
+  platform     ENUM('youtube','instagram') NOT NULL,
+  external_id  VARCHAR(64)     CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  display_name VARCHAR(255)    NOT NULL,
+  picture_url  VARCHAR(1000)   NULL DEFAULT NULL,
+  tokens       TEXT            CHARACTER SET ascii NOT NULL,
+  key_version  TINYINT UNSIGNED NOT NULL,
+  scopes       VARCHAR(500)    CHARACTER SET ascii NOT NULL,
+  expires_at   DATETIME        NULL DEFAULT NULL,
+  created_at   TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_social_account (user_id, platform, external_id),
+  CONSTRAINT fk_social_account_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

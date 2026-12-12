@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestPlan, isPaidPlan, planAllows, planWith } from "@/lib/plans/plans";
+import { bestPlan, isPaidPlan, planAllows, PLANS, planWith } from "@/lib/plans/plans";
 
 describe("plans", () => {
   it("keeps paid features off the free plan", () => {
@@ -10,6 +10,10 @@ describe("plans", () => {
   it("gives teams everything in Pro", () => {
     expect(planAllows("team", "bulkVideos")).toBe(true);
     expect(planAllows("pro", "reviewLinks")).toBe(false);
+  });
+
+  it("allows more social accounts on team plans", () => {
+    expect(Object.values(PLANS).map((plan) => plan.accountsPerPlatform)).toEqual([1, 1, 3, 10]);
   });
 
   it("names the cheapest plan with a feature", () => {
