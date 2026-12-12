@@ -23,11 +23,19 @@ export function readAudioPieces(form: FormData): AudioPiece[] | NextResponse {
 
 const NO_CHARGE = async () => {};
 
+type Charge = (() => Promise<void>) | NextResponse;
+
+/** Count seconds of audio against the user's month. Returns how to undo that, or the refusal to send. */
+export async function chargeForSeconds(userId: number | null, seconds: number): Promise<Charge> {
+  if (userId === null) return NO_CHARGE;
+  const reservation = await reserveAiTime(userId, seconds);
+  if (reservation.ok) return reservation.refund;
+  const { remainingMinutes, limitMinutes, isShared } = reservation;
+  return NextResponse.json({ error: quotaMessage(remainingMinutes, limitMinutes, isShared) }, { status: 429 });
+}
+
 /** Count this audio against the user's month. Returns how to undo that, or the refusal to send. */
-export async function chargeForAudio(
-  userId: number | null,
-  files: Blob[],
-): Promise<(() => Promise<void>) | NextResponse> {
+export async function chargeForAudio(userId: number | null, files: Blob[]): Promise<Charge> {
   if (userId === null) return NO_CHARGE;
   let seconds: number;
   try {
@@ -35,8 +43,5 @@ export async function chargeForAudio(
   } catch {
     return badRequest("This audio could not be read. Choose another file.");
   }
-  const reservation = await reserveAiTime(userId, seconds);
-  if (reservation.ok) return reservation.refund;
-  const { remainingMinutes, limitMinutes, isShared } = reservation;
-  return NextResponse.json({ error: quotaMessage(remainingMinutes, limitMinutes, isShared) }, { status: 429 });
+  return chargeForSeconds(userId, seconds);
 }

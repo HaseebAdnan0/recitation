@@ -7,10 +7,10 @@ export const PIECE_MS = 10 * 60 * 1000;
 export const PIECE_OVERLAP_MS = 5000;
 
 /** Start and end of every piece of a recording, in milliseconds. */
-export function pieceSpans(durationMs: number): Array<{ startMs: number; endMs: number }> {
+export function pieceSpans(durationMs: number, pieceMs = PIECE_MS): Array<{ startMs: number; endMs: number }> {
   const spans: Array<{ startMs: number; endMs: number }> = [];
-  for (let startMs = 0; startMs < durationMs; startMs += PIECE_MS) {
-    spans.push({ startMs, endMs: Math.min(durationMs, startMs + PIECE_MS + PIECE_OVERLAP_MS) });
+  for (let startMs = 0; startMs < durationMs; startMs += pieceMs) {
+    spans.push({ startMs, endMs: Math.min(durationMs, startMs + pieceMs + PIECE_OVERLAP_MS) });
   }
   return spans;
 }
