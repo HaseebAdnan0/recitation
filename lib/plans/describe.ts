@@ -11,10 +11,12 @@ const FEATURE_LABELS: Record<PlanFeature, string> = {
   reviewLinks: "Links for others to review a video",
   autopilot: "Autopilot: a month of videos planned for you",
   masjidMode: "Masjid mode: clips from your salah recordings",
+  channelPage: "A public page for your channel",
+  clientApproval: "Links for clients to approve a month of videos",
 };
 
 /** The comparison shows seats and autopilots as numbers instead. */
-const COMPARED_FEATURES = PLANS.team.features.filter((feature) => feature !== "teamSeats" && feature !== "autopilot");
+const COMPARED_FEATURES = PLANS.agency.features.filter((feature) => feature !== "teamSeats" && feature !== "autopilot");
 
 const FREE_POINTS = ["Make and download videos", "Post to YouTube and Instagram"];
 

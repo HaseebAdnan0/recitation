@@ -38,7 +38,7 @@ export interface OwnReview extends ReviewState {
 
 export type CommentInput = Omit<ReviewComment, "id">;
 
-function readText(value: unknown, max: number): string | null {
+export function readText(value: unknown, max: number): string | null {
   if (typeof value !== "string") return null;
   const text = value.trim();
   return text.length > 0 && text.length <= max ? text : null;

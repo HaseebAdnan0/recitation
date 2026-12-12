@@ -318,3 +318,64 @@ CREATE TABLE IF NOT EXISTS masjids (
   PRIMARY KEY (user_id),
   CONSTRAINT fk_masjid_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- A channel's public page at /c/handle, hidden until published. The app also creates this table.
+CREATE TABLE IF NOT EXISTS channels (
+  user_id      BIGINT UNSIGNED NOT NULL,
+  handle       VARCHAR(30)     CHARACTER SET ascii NOT NULL,
+  name         VARCHAR(60)     NOT NULL,
+  bio          VARCHAR(300)    NOT NULL,
+  links_json   TEXT            NOT NULL,
+  videos_json  TEXT            NOT NULL,
+  logo         MEDIUMTEXT      NULL,
+  logo_version CHAR(36)        CHARACTER SET ascii NOT NULL,
+  is_published TINYINT(1)      NOT NULL DEFAULT 0,
+  updated_at   TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id),
+  UNIQUE KEY uq_channel_handle (handle),
+  CONSTRAINT fk_channel_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- A link for a client to approve a month of planned videos. Only the sha256 of its
+-- secret is stored. The app also creates this table and the two after it.
+CREATE TABLE IF NOT EXISTS approval_links (
+  id         CHAR(36)        CHARACTER SET ascii NOT NULL,
+  user_id    BIGINT UNSIGNED NOT NULL,
+  token_hash CHAR(64)        CHARACTER SET ascii NOT NULL,
+  title      VARCHAR(80)     NOT NULL,
+  starts_at  DATETIME        NOT NULL,
+  ends_at    DATETIME        NOT NULL,
+  created_at TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  expires_at DATETIME        NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_approval_token (token_hash),
+  KEY idx_approval_user (user_id, created_at),
+  KEY idx_approval_expiry (expires_at),
+  CONSTRAINT fk_approval_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- What clients decided about a planned video. The last one on a link stands.
+CREATE TABLE IF NOT EXISTS approval_decisions (
+  id           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  link_id      CHAR(36)        CHARACTER SET ascii NOT NULL,
+  plan_item_id CHAR(36)        CHARACTER SET ascii NOT NULL,
+  author       VARCHAR(80)     NOT NULL,
+  decision     ENUM('approved','changes') NOT NULL,
+  comment      VARCHAR(1000)   NOT NULL,
+  created_at   TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_decision_link (link_id, id),
+  KEY idx_decision_item (plan_item_id),
+  CONSTRAINT fk_decision_link FOREIGN KEY (link_id)      REFERENCES approval_links(id) ON DELETE CASCADE,
+  CONSTRAINT fk_decision_item FOREIGN KEY (plan_item_id) REFERENCES plan_items(id)     ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- The review video that shows with a planned video.
+CREATE TABLE IF NOT EXISTS plan_item_reviews (
+  plan_item_id CHAR(36) CHARACTER SET ascii NOT NULL,
+  review_id    CHAR(36) CHARACTER SET ascii NOT NULL,
+  PRIMARY KEY (plan_item_id),
+  KEY idx_item_review (review_id),
+  CONSTRAINT fk_item_review_item   FOREIGN KEY (plan_item_id) REFERENCES plan_items(id)   ON DELETE CASCADE,
+  CONSTRAINT fk_item_review_review FOREIGN KEY (review_id)    REFERENCES review_links(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
