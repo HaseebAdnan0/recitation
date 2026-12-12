@@ -73,18 +73,31 @@ function valuesOf(recording: Recording, filter: RecordingFilter): string[] {
   return FILTER_VALUES[filter](recording).filter(Boolean).map(String);
 }
 
-function matchesFilters(recording: Recording, filters: RecordingFilters, except?: RecordingFilter): boolean {
-  return RECORDING_FILTERS.every((filter) => {
-    const wanted = filters[filter];
-    return !wanted || filter === except || valuesOf(recording, filter).includes(wanted);
-  });
+type FilterCounts = Record<RecordingFilter, Map<string, number>>;
+
+/** Recordings matching every filter, and what each filter could be set to given the others. */
+function applyFilters(recordings: Recording[], filters: RecordingFilters) {
+  const active = RECORDING_FILTERS.filter((filter) => filters[filter]);
+  const counts = Object.fromEntries(RECORDING_FILTERS.map((filter) => [filter, new Map()])) as FilterCounts;
+  const count = (recording: Recording, filter: RecordingFilter) => {
+    for (const value of valuesOf(recording, filter)) counts[filter].set(value, (counts[filter].get(value) ?? 0) + 1);
+  };
+
+  const matches: Recording[] = [];
+  for (const recording of recordings) {
+    const failed = active.filter((filter) => !valuesOf(recording, filter).includes(filters[filter] ?? ""));
+    if (failed.length > 1) continue;
+    if (failed.length === 1) {
+      count(recording, failed[0]);
+      continue;
+    }
+    matches.push(recording);
+    for (const filter of RECORDING_FILTERS) count(recording, filter);
+  }
+  return { matches, counts };
 }
 
-function countOptions(recordings: Recording[], filter: RecordingFilter): RecordingOption[] {
-  const counts = new Map<string, number>();
-  for (const recording of recordings) {
-    for (const value of valuesOf(recording, filter)) counts.set(value, (counts.get(value) ?? 0) + 1);
-  }
+function toOptions(counts: Map<string, number>): RecordingOption[] {
   return [...counts].map(([value, count]) => ({ value, count }));
 }
 
@@ -93,7 +106,7 @@ export function queryRecordings(all: Recording[], { id, filters, search, sort, p
   const known = id ? all.filter((r) => r.id === id) : all;
   const searched = words.length > 0 ? known.filter((r) => matchesSearch(r, words)) : known;
 
-  const matches = searched.filter((r) => matchesFilters(r, filters));
+  const { matches, counts } = applyFilters(searched, filters);
   // A complete Quran is already in surah order.
   if (filters.type !== "surah") matches.sort(byDate);
   if (sort === "popular") {
@@ -102,19 +115,17 @@ export function queryRecordings(all: Recording[], { id, filters, search, sort, p
   }
 
   const start = (page - 1) * PAGE_SIZE;
-  const optionsFor = (filter: RecordingFilter) =>
-    countOptions(searched.filter((r) => matchesFilters(r, filters, filter)), filter);
   return {
     results: matches.slice(start, start + PAGE_SIZE),
     total: matches.length,
     hasMore: start + PAGE_SIZE < matches.length,
     options: {
-      type: optionsFor("type"),
-      reciter: optionsFor("reciter"),
-      year: optionsFor("year"),
-      prayer: optionsFor("prayer"),
-      surah: optionsFor("surah"),
-      set: optionsFor("set"),
+      type: toOptions(counts.type),
+      reciter: toOptions(counts.reciter),
+      year: toOptions(counts.year),
+      prayer: toOptions(counts.prayer),
+      surah: toOptions(counts.surah),
+      set: toOptions(counts.set),
     },
   };
 }
