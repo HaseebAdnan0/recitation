@@ -30,7 +30,7 @@ import { textStateAt, textStateKey, type TextState } from "@/lib/render/text-sta
 import {
   assembleTimelinePcm,
   type AudioSlice,
-  sourcePositionAtSceneMs,
+  recitationPositionAtSceneMs,
   type PlanarPcm,
   type SourcePcm,
 } from "@/lib/render/audio-fades";
@@ -537,7 +537,7 @@ export async function exportVideoWebCodecs(
           let targetSec = sceneSec % bgDuration;
           if (syncStartSec !== null && background) {
             if (compiledTimeline) {
-              const pos = sourcePositionAtSceneMs(compiledTimeline, sceneSec * 1000);
+              const pos = recitationPositionAtSceneMs(compiledTimeline, sceneSec * 1000);
               const synced = pos ? syncedVideoTime(background, pos.sourceMs / 1000) : null;
               targetSec = Math.min(bgDuration, synced ?? syncStartSec + sceneSec);
             } else {
@@ -757,7 +757,7 @@ export async function exportVideoWebCodecsWorker(
       // Synced to the recitation: stream one frame per output frame on demand.
       const timestampAtFrame = compiledTimeline
         ? (frameIdx: number) => {
-            const pos = sourcePositionAtSceneMs(compiledTimeline, (frameIdx / FPS) * 1000);
+            const pos = recitationPositionAtSceneMs(compiledTimeline, (frameIdx / FPS) * 1000);
             return pos ? (syncedVideoTime(background, pos.sourceMs / 1000) ?? 0) : 0;
           }
         : undefined;

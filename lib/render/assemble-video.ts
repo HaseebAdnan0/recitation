@@ -11,6 +11,8 @@ import type { TextContent } from "@/lib/render/draw";
 import type { ExportInput } from "@/lib/render/export-shared";
 import { buildPhraseScreens, heardWords } from "@/lib/render/phrases";
 import { buildScreens, type Screen } from "@/lib/render/screens";
+import type { SpokenClips } from "@/lib/spoken/clips";
+import { withSpokenScreens } from "@/lib/spoken/screens";
 import type { ArabicScript, Ayah, StudioConfig, StudioSource, TimelineSegment } from "@/lib/types";
 
 /** What a project says and where its audio comes from. */
@@ -20,6 +22,8 @@ export interface VideoContent {
   /** Ayahs with their words, by verse key. */
   ayahs: Map<string, Ayah>;
   translations: Map<string, string> | null;
+  /** The translation read aloud after each ayah, when there is a voice. */
+  spoken?: SpokenClips | null;
 }
 
 /** One screen's words, with the ayah they belong to. */
@@ -39,7 +43,12 @@ function ayahText(ayah: Ayah | undefined, from: number | null | undefined, to: n
 }
 
 /** The screens in exact timeline order, repeats and combined clips included. */
-export function projectScreens(
+export function projectScreens(content: VideoContent, textSplit: StudioConfig["textSplit"]): Screen[] {
+  const recited = recitedScreens(content, textSplit);
+  return content.spoken ? withSpokenScreens(recited, { ...content, clips: content.spoken }) : recited;
+}
+
+function recitedScreens(
   { segments, sources, ayahs, translations }: VideoContent,
   textSplit: StudioConfig["textSplit"],
 ): Screen[] {
@@ -93,6 +102,7 @@ export function projectTimeline(
     segmentId: s.segmentId ?? s.verseKey,
     clipId: s.clipId,
     continues: s.continues,
+    isSpoken: s.isSpoken,
     wordTimes: highlightWords ? s.wordTimes : undefined,
   }));
   return compileTimeline(inputs, fades, durations);
@@ -141,7 +151,8 @@ export function restyledExport(
   }: { aspectRatio: StudioConfig["aspectRatio"]; fileName: string; translationId?: number },
 ): ExportInput {
   const config: StudioConfig = { ...style.config, aspectRatio, translationId, platform: undefined };
-  const screens = projectScreens(content, config.textSplit);
+  const readsAnotherTranslation = translationId !== style.config.translationId;
+  const screens = projectScreens(readsAnotherTranslation ? { ...content, spoken: null } : content, config.textSplit);
   const compiled = projectTimeline(screens, content.sources, config);
   const runs = placeBackgrounds(config.backgrounds, compiled.durationMs, config.loopBackgrounds);
   const verses = projectVerses(screens, config.arabicScript);

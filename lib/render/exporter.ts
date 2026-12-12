@@ -42,7 +42,7 @@ import {
   isWorkerWebCodecsSupported,
   prepareExportPcm,
 } from "@/lib/render/webcodecs-exporter";
-import { sourcePositionAtSceneMs } from "@/lib/render/audio-fades";
+import { recitationPositionAtSceneMs } from "@/lib/render/audio-fades";
 import { backgroundOpacityAt, backgroundSwitches, type BackgroundRun } from "@/lib/render/backgrounds";
 import type { BackgroundAsset } from "@/lib/types";
 import {
@@ -214,7 +214,7 @@ async function exportVideoRealtime(
     const run = runs.findLast(({ startMs }) => startMs <= sceneMs) ?? runs[0];
     const drawable = run.background ? drawables.get(run.background.url) : undefined;
     if (run !== shownRun && run.background && drawable?.image instanceof HTMLVideoElement) {
-      const sourceMs = (compiledTimeline && sourcePositionAtSceneMs(compiledTimeline, run.startMs)?.sourceMs) ?? 0;
+      const sourceMs = (compiledTimeline && recitationPositionAtSceneMs(compiledTimeline, run.startMs)?.sourceMs) ?? 0;
       drawable.image.currentTime = syncedVideoTime(run.background, sourceMs / 1000) ?? 0;
     }
     shownRun = run;
@@ -266,7 +266,7 @@ async function exportVideoRealtime(
 
   // A synced background starts at the matching moment and plays alongside the
   // realtime capture instead of looping.
-  const firstPos = compiledTimeline ? sourcePositionAtSceneMs(compiledTimeline, 0) : null;
+  const firstPos = compiledTimeline ? recitationPositionAtSceneMs(compiledTimeline, 0) : null;
   const syncStartSec = background
     ? syncedVideoTime(background, firstPos ? firstPos.sourceMs / 1000 : startSec)
     : null;

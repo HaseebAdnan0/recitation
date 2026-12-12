@@ -1,7 +1,7 @@
 // Frames of a video with several backgrounds, one per output frame in order.
 // Each is decoded as it's needed, so memory stays at a few frames.
 
-import { sourcePositionAtSceneMs, type CompiledTimeline } from "@/lib/render/audio-fades";
+import { recitationPositionAtSceneMs, type CompiledTimeline } from "@/lib/render/audio-fades";
 import type { BackgroundRun } from "@/lib/render/backgrounds";
 import { drawBackground } from "@/lib/render/draw";
 import { fitWithin } from "@/lib/render/export-shared";
@@ -113,7 +113,7 @@ async function* videoFrames(
     const perLoop = isSynced ? count : Math.max(1, Math.floor((endSec - startSec) * fps));
     const timeOf = (frame: number) => {
       if (!isSynced) return startSec + (frame % perLoop) / fps;
-      const position = sourcePositionAtSceneMs(timeline, ((first + frame) / fps) * 1000);
+      const position = recitationPositionAtSceneMs(timeline, ((first + frame) / fps) * 1000);
       return syncedVideoTime(background, (position?.sourceMs ?? 0) / 1000) ?? startSec;
     };
 
