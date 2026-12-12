@@ -57,6 +57,15 @@ export async function aiUsage(userId: number): Promise<AiUsage> {
   return { usedMinutes: Math.ceil(seconds / SECONDS_PER_MINUTE), limitMinutes, isShared };
 }
 
+/** Minutes used by every account together. */
+export async function aiMinutesThisMonth(): Promise<number> {
+  await ensureTable(CREATE_TABLE);
+  const [row] = await dbQuery<{ seconds: string | null }>("SELECT SUM(seconds) AS seconds FROM ai_usage WHERE month = ?", [
+    currentMonth(),
+  ]);
+  return Math.ceil(Number(row?.seconds ?? 0) / SECONDS_PER_MINUTE);
+}
+
 export type Reservation =
   | { ok: true; /** Give the time back, when the work failed. */ refund: () => Promise<void> }
   | { ok: false; remainingMinutes: number; limitMinutes: number; isShared: boolean };

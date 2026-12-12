@@ -14,6 +14,8 @@ const LINKS = [
   { href: "/pricing", label: "Plans" },
 ];
 
+const ADMIN_LINK = { href: "/admin", label: "Admin" };
+
 const ITEM_CLASS =
   "block w-full rounded-lg px-2.5 py-2 text-left text-sm text-fg outline-none transition-colors hover:bg-white/5 focus-visible:bg-white/5";
 
@@ -27,6 +29,7 @@ export function AccountMenu({ user }: { user: SessionUser }) {
   useDismiss(ref, open, close);
 
   const name = user.displayName ?? user.email;
+  const links = user.role === "admin" ? [...LINKS, ADMIN_LINK] : LINKS;
   const canConnect = Boolean(publishing.instagram || publishing.youtubeClientId);
 
   return (
@@ -52,7 +55,7 @@ export function AccountMenu({ user }: { user: SessionUser }) {
             </div>
           )}
           <div className="p-1">
-            {LINKS.map(({ href, label }) => (
+            {links.map(({ href, label }) => (
               <Link key={href} href={href} onClick={close} className={ITEM_CLASS}>
                 {label}
               </Link>
