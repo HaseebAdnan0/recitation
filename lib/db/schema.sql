@@ -159,3 +159,72 @@ CREATE TABLE IF NOT EXISTS subscriptions (
   UNIQUE KEY uq_subscription_paddle (paddle_subscription_id),
   CONSTRAINT fk_subscription_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- A seat on someone's Team plan. member_id stays null until the person accepts
+-- the invitation. The app also creates this table, and each one below.
+CREATE TABLE IF NOT EXISTS team_members (
+  id         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  owner_id   BIGINT UNSIGNED NOT NULL,
+  email      VARCHAR(255)    CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  member_id  BIGINT UNSIGNED NULL DEFAULT NULL,
+  created_at TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_team_email (owner_id, email),
+  UNIQUE KEY uq_team_member (member_id),
+  KEY idx_team_invited (email),
+  CONSTRAINT fk_team_owner  FOREIGN KEY (owner_id)  REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_team_member FOREIGN KEY (member_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Invitation emails of the last day, to limit how many go out.
+CREATE TABLE IF NOT EXISTS team_invite_emails (
+  id       BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  owner_id BIGINT UNSIGNED NOT NULL,
+  email    VARCHAR(255)    CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  sent_at  TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_invite_owner (owner_id, sent_at),
+  KEY idx_invite_email (email, sent_at),
+  CONSTRAINT fk_invite_owner FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- A project its owner lets their team open and edit.
+CREATE TABLE IF NOT EXISTS project_shares (
+  project_id    CHAR(36)        CHARACTER SET ascii NOT NULL,
+  team_owner_id BIGINT UNSIGNED NOT NULL,
+  PRIMARY KEY (project_id),
+  KEY idx_share_team (team_owner_id),
+  CONSTRAINT fk_share_project FOREIGN KEY (project_id)    REFERENCES studio_projects(id) ON DELETE CASCADE,
+  CONSTRAINT fk_share_team    FOREIGN KEY (team_owner_id) REFERENCES users(id)           ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- A video anyone with the link can watch and comment on. Only the sha256 of the
+-- link's secret is stored, and it is null until the upload is confirmed.
+CREATE TABLE IF NOT EXISTS review_links (
+  id          CHAR(36)        CHARACTER SET ascii NOT NULL,
+  user_id     BIGINT UNSIGNED NOT NULL,
+  token_hash  CHAR(64)        CHARACTER SET ascii NULL DEFAULT NULL,
+  title       VARCHAR(160)    NOT NULL,
+  video_key   VARCHAR(255)    NOT NULL,
+  approved_by VARCHAR(80)     NULL DEFAULT NULL,
+  created_at  TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  expires_at  DATETIME        NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_review_token (token_hash),
+  KEY idx_review_user (user_id, created_at),
+  KEY idx_review_expiry (expires_at),
+  CONSTRAINT fk_review_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- What viewers said about a moment of the video.
+CREATE TABLE IF NOT EXISTS review_comments (
+  id         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  link_id    CHAR(36)        CHARACTER SET ascii NOT NULL,
+  author     VARCHAR(80)     NOT NULL,
+  body       VARCHAR(1000)   NOT NULL,
+  at_ms      INT UNSIGNED    NOT NULL,
+  created_at TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_review_comment (link_id, at_ms),
+  CONSTRAINT fk_review_comment FOREIGN KEY (link_id) REFERENCES review_links(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
