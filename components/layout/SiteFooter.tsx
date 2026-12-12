@@ -7,6 +7,7 @@ import { MAKER_LINKS, MAKER_NAME } from "@/lib/brand";
 const [MAKER_SITE] = MAKER_LINKS;
 
 const LINKS = [
+  { href: "/pricing", label: "Pricing" },
   { href: "/about", label: "About" },
   { href: "/privacy-policy", label: "Privacy policy" },
   { href: "/terms", label: "Terms of service" },
@@ -25,7 +26,7 @@ export function SiteFooter() {
             {MAKER_NAME}
           </a>
         </span>
-        <nav aria-label="Site" className="flex gap-5">
+        <nav aria-label="Site" className="flex flex-wrap gap-x-5 gap-y-2">
           {LINKS.map(({ href, label }) => (
             <Link key={href} href={href} className="hover:text-fg">
               {label}
