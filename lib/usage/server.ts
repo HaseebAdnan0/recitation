@@ -3,7 +3,7 @@
 import { dbExecute, dbQuery } from "@/lib/db/client";
 import { ensureTable } from "@/lib/db/ensure-table";
 import { PLANS } from "@/lib/plans/plans";
-import { planOf } from "@/lib/plans/server";
+import { standingOf } from "@/lib/plans/server";
 import type { AiUsage } from "@/lib/usage/limits";
 
 // Mirrors lib/db/schema.sql.
@@ -30,41 +30,57 @@ async function usedSeconds(userId: number, month: string): Promise<number> {
   return Number(row?.seconds ?? 0);
 }
 
-async function monthlyMinutes(userId: number): Promise<number> {
-  return PLANS[await planOf(userId)].aiMinutes;
+interface Allowance {
+  /** Whose month the time counts against: the owner's, for everyone in a team. */
+  accountId: number;
+  limitMinutes: number;
+  isShared: boolean;
+}
+
+/**
+ * Time is counted where it is used: joining or leaving a team mid-month moves
+ * nothing between the person's own month and the team's.
+ */
+async function allowanceOf(userId: number): Promise<Allowance> {
+  const { plan, teamOwnerId } = await standingOf(userId);
+  return {
+    accountId: teamOwnerId ?? userId,
+    limitMinutes: PLANS[plan].aiMinutes,
+    isShared: teamOwnerId !== null,
+  };
 }
 
 export async function aiUsage(userId: number): Promise<AiUsage> {
   await ensureTable(CREATE_TABLE);
-  const limitMinutes = await monthlyMinutes(userId);
-  const seconds = await usedSeconds(userId, currentMonth());
-  return { usedMinutes: Math.ceil(seconds / SECONDS_PER_MINUTE), limitMinutes };
+  const { accountId, limitMinutes, isShared } = await allowanceOf(userId);
+  const seconds = await usedSeconds(accountId, currentMonth());
+  return { usedMinutes: Math.ceil(seconds / SECONDS_PER_MINUTE), limitMinutes, isShared };
 }
 
 export type Reservation =
   | { ok: true; /** Give the time back, when the work failed. */ refund: () => Promise<void> }
-  | { ok: false; remainingMinutes: number; limitMinutes: number };
+  | { ok: false; remainingMinutes: number; limitMinutes: number; isShared: boolean };
 
-/** Count audio against a user's month, unless that would pass the limit. */
+/** Count audio against a user's month, or their team's, unless that would pass the limit. */
 export async function reserveAiTime(userId: number, audioSeconds: number): Promise<Reservation> {
   await ensureTable(CREATE_TABLE);
-  const limitMinutes = await monthlyMinutes(userId);
+  const { accountId, limitMinutes, isShared } = await allowanceOf(userId);
   const limitSeconds = limitMinutes * SECONDS_PER_MINUTE;
   const month = currentMonth();
   const seconds = Math.ceil(audioSeconds);
-  await dbExecute("INSERT IGNORE INTO ai_usage (user_id, month) VALUES (?, ?)", [userId, month]);
+  await dbExecute("INSERT IGNORE INTO ai_usage (user_id, month) VALUES (?, ?)", [accountId, month]);
   const { affectedRows } = await dbExecute(
     "UPDATE ai_usage SET seconds = seconds + ? WHERE user_id = ? AND month = ? AND seconds + ? <= ?",
-    [seconds, userId, month, seconds, limitSeconds],
+    [seconds, accountId, month, seconds, limitSeconds],
   );
   if (affectedRows === 0) {
-    const left = limitSeconds - (await usedSeconds(userId, month));
-    return { ok: false, remainingMinutes: Math.max(0, Math.floor(left / SECONDS_PER_MINUTE)), limitMinutes };
+    const left = limitSeconds - (await usedSeconds(accountId, month));
+    return { ok: false, remainingMinutes: Math.max(0, Math.floor(left / SECONDS_PER_MINUTE)), limitMinutes, isShared };
   }
   const refund = async () => {
     await dbExecute("UPDATE ai_usage SET seconds = seconds - LEAST(seconds, ?) WHERE user_id = ? AND month = ?", [
       seconds,
-      userId,
+      accountId,
       month,
     ]);
   };

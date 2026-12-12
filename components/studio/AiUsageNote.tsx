@@ -28,9 +28,9 @@ export function AiUsageNote() {
   return (
     <p className="text-center text-xs text-muted">
       {left > 0 ? (
-        `${left} of ${usage.limitMinutes} minutes left this month for finding ayahs in recordings.`
+        `${left} of ${usage.limitMinutes} minutes left this month${usage.isShared ? " for your team" : ""} for finding ayahs in recordings.`
       ) : (
-        <MessageText text={quotaMessage(0, usage.limitMinutes)} />
+        <MessageText text={quotaMessage(0, usage.limitMinutes, usage.isShared)} />
       )}
     </p>
   );
