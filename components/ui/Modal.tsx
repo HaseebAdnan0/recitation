@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
+import { useTranslator } from "@/components/i18n/TranslatorProvider";
 import { cn } from "@/lib/utils";
 
 export function Modal({
@@ -17,6 +18,7 @@ export function Modal({
   title?: React.ReactNode;
   className?: string;
 }) {
+  const t = useTranslator();
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
 
@@ -109,7 +111,7 @@ export function Modal({
             <div id={titleId} className="font-medium">{title}</div>
             <button
               onClick={onClose}
-              aria-label="Close"
+              aria-label={t("common.close")}
               className="text-muted transition-colors hover:text-fg"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">

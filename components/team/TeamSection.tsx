@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useSession } from "@/components/auth/SessionProvider";
+import { useTranslator } from "@/components/i18n/TranslatorProvider";
 import { FIELD_CLASS, FormError } from "@/components/publish/PublishForm";
 import { Button } from "@/components/ui/Button";
 import { PageSpinner } from "@/components/ui/Modal";
@@ -14,6 +15,7 @@ const ROW_CLASS = "flex items-center justify-between gap-3 rounded-xl border bor
 
 /** Manage the people on your team, answer invitations, or leave a team. */
 export function TeamSection() {
+  const t = useTranslator();
   const { refresh: refreshSession } = useSession();
   const [team, setTeam] = useState<TeamOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -52,9 +54,7 @@ export function TeamSection() {
   const invite = (email: string) =>
     change(async () => {
       const { emailed } = await requestJson<{ emailed: boolean }>("/api/team/members", "POST", { email });
-      return emailed
-        ? `We emailed an invitation to ${email}.`
-        : `${email} is invited, but no email was sent. Ask them to sign in with that address and open the Team page.`;
+      return t(emailed ? "team.emailed" : "team.notEmailed", { email });
     });
 
   const answer = (id: number, accept: boolean) =>
@@ -65,8 +65,7 @@ export function TeamSection() {
     });
 
   function removeSeat({ id, email, joined }: TeamSeat) {
-    const warning = `Remove ${email} from your team? Projects they shared with the team stop being shared.`;
-    if (joined && !window.confirm(warning)) return;
+    if (joined && !window.confirm(t("team.confirmRemove", { email }))) return;
     void change(async () => {
       await requestJson(`/api/team/members/${id}`, "DELETE");
       return null;
@@ -74,7 +73,7 @@ export function TeamSection() {
   }
 
   function leave() {
-    if (!window.confirm("Leave this team? Projects you shared with it stop being shared.")) return;
+    if (!window.confirm(t("team.confirmLeave"))) return;
     void change(async () => {
       await requestJson("/api/team/membership", "DELETE");
       await refreshSession();
@@ -86,7 +85,7 @@ export function TeamSection() {
 
   const { owned, membership, invitations } = team;
   return (
-    <section aria-label="Team" className="space-y-4">
+    <section aria-label={t("team.title")} className="space-y-4">
       {error && <FormError>{error}</FormError>}
       {note && (
         <p role="status" className="text-sm text-muted">
@@ -96,13 +95,13 @@ export function TeamSection() {
 
       {invitations.map(({ id, ownerEmail }) => (
         <div key={id} className={ROW_CLASS}>
-          <p className="min-w-0 break-words text-sm text-fg">{ownerEmail} invited you to their team.</p>
+          <p className="min-w-0 break-words text-sm text-fg">{t("team.invitedYou", { email: ownerEmail })}</p>
           <div className="flex shrink-0 gap-1">
             <Button size="sm" variant="primary" disabled={isBusy} onClick={() => void answer(id, true)}>
-              Accept
+              {t("team.accept")}
             </Button>
             <Button size="sm" variant="ghost" disabled={isBusy} onClick={() => void answer(id, false)}>
-              Decline
+              {t("team.decline")}
             </Button>
           </div>
         </div>
@@ -111,11 +110,11 @@ export function TeamSection() {
       {membership && (
         <div className={ROW_CLASS}>
           <div className="min-w-0">
-            <p className="truncate text-sm text-fg">You are on {membership.ownerEmail}&apos;s team</p>
-            {!membership.active && <p className="text-xs text-muted">Their Team plan has ended.</p>}
+            <p className="truncate text-sm text-fg">{t("team.memberOf", { email: membership.ownerEmail })}</p>
+            {!membership.active && <p className="text-xs text-muted">{t("team.theirPlanEnded")}</p>}
           </div>
           <Button size="sm" variant="ghost" disabled={isBusy} onClick={leave}>
-            Leave
+            {t("team.leave")}
           </Button>
         </div>
       )}
@@ -124,14 +123,13 @@ export function TeamSection() {
 
       {!owned && !membership && invitations.length === 0 && (
         <p className="text-sm text-muted">
-          You are not on a team. The Team plan has {PLANS.team.seats} seats, shared projects, review links and{" "}
-          {PLANS.team.aiMinutes} shared minutes a month for finding ayahs.
+          {t("team.none", { seats: PLANS.team.seats, minutes: PLANS.team.aiMinutes })}
         </p>
       )}
 
       {(owned?.active || membership?.active) && (
         <Link href="/reviews" className="inline-block text-sm text-muted underline hover:text-fg">
-          Your review links
+          {t("team.reviewLinks")}
         </Link>
       )}
     </section>
@@ -149,6 +147,7 @@ function OwnTeam({
   onInvite: (email: string) => Promise<boolean>;
   onRemove: (seat: TeamSeat) => void;
 }) {
+  const t = useTranslator();
   const [email, setEmail] = useState("");
   const isFull = seats.length >= maxSeats;
 
@@ -160,24 +159,24 @@ function OwnTeam({
   return (
     <div className="space-y-3">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-sm font-medium text-fg">Your team</h2>
+        <h2 className="text-sm font-medium text-fg">{t("team.yours")}</h2>
         <span className="text-xs tabular-nums text-muted">
-          {seats.length + 1} of {maxSeats + 1} seats
+          {t("team.seats", { used: seats.length + 1, count: maxSeats + 1 })}
         </span>
       </div>
       {!active && (
-        <p className="text-sm text-muted">Your Team plan has ended, so the people below are back on their own plans.</p>
+        <p className="text-sm text-muted">{t("team.planEnded")}</p>
       )}
       {seats.length > 0 && (
         <ul className="space-y-2">
           {seats.map((seat) => (
             <li key={seat.id} className={ROW_CLASS}>
               <div className="min-w-0">
-                <div className="truncate text-sm text-fg">{seat.email}</div>
-                {!seat.joined && <div className="text-xs text-muted">Invited</div>}
+                <div className="truncate text-sm text-fg"><bdi>{seat.email}</bdi></div>
+                {!seat.joined && <div className="text-xs text-muted">{t("team.invited")}</div>}
               </div>
               <Button size="sm" variant="ghost" disabled={isBusy} onClick={() => onRemove(seat)}>
-                Remove
+                {t("team.remove")}
               </Button>
             </li>
           ))}
@@ -188,14 +187,15 @@ function OwnTeam({
           <input
             type="email"
             required
-            aria-label="Email of the person to add"
+            dir="ltr"
+            aria-label={t("team.emailLabel")}
             placeholder="name@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             className={FIELD_CLASS}
           />
           <Button type="submit" variant="primary" disabled={isBusy}>
-            Invite
+            {t("team.invite")}
           </Button>
         </form>
       )}

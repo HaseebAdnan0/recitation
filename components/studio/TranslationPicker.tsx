@@ -64,13 +64,13 @@ export function TranslationPicker({
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="listbox"
         aria-expanded={open}
-        className="flex w-full items-center justify-between gap-2 rounded-xl border border-border bg-surface px-3 py-2.5 text-left text-sm outline-none transition-colors hover:border-border-strong focus-visible:ring-2 focus-visible:ring-emerald/40"
+        className="flex w-full items-center justify-between gap-2 rounded-xl border border-border bg-surface px-3 py-2.5 text-start text-sm outline-none transition-colors hover:border-border-strong focus-visible:ring-2 focus-visible:ring-emerald/40"
       >
         <span className="min-w-0 truncate">
           {selected ? (
             <>
               <span className="truncate">{selected.name}</span>
-              <span className="ml-2 text-xs text-faint">{languageLabel(selected.languageName)}</span>
+              <span className="ms-2 text-xs text-faint">{languageLabel(selected.languageName)}</span>
             </>
           ) : (
             <span className="text-muted">Select a translation…</span>
@@ -82,7 +82,7 @@ export function TranslationPicker({
       </button>
 
       {open && (
-        <div className="absolute right-0 z-30 mt-2 max-h-80 w-full min-w-80 overflow-hidden rounded-xl border border-border bg-bg-soft shadow-2xl">
+        <div className="absolute end-0 z-30 mt-2 max-h-80 w-full min-w-80 overflow-hidden rounded-xl border border-border bg-bg-soft shadow-2xl">
           <div className="border-b border-border p-2">
             <input
               autoFocus
@@ -111,7 +111,7 @@ export function TranslationPicker({
                       setQuery("");
                     }}
                     className={cn(
-                      "flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm transition-colors hover:bg-white/5",
+                      "flex w-full items-center justify-between gap-2 px-3 py-2 text-start text-sm transition-colors hover:bg-white/5",
                       t.id === value && "text-emerald",
                     )}
                   >

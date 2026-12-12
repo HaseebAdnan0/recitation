@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTranslator } from "@/components/i18n/TranslatorProvider";
 import { Button } from "@/components/ui/Button";
 
 const COPIED_MS = 2000;
@@ -11,13 +12,14 @@ const hasShareMenu = () => Boolean(navigator.share) && window.matchMedia("(point
 export function ShareLink({
   path,
   title,
-  label = "Share",
+  label,
 }: {
   /** Builds the address to share, from the site's root. */
   path: () => string;
   title?: string;
   label?: string;
 }) {
+  const t = useTranslator();
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -36,7 +38,7 @@ export function ShareLink({
       }
     } catch (err) {
       const dismissed = err instanceof DOMException && err.name === "AbortError";
-      if (!dismissed) window.prompt("Copy this link", url);
+      if (!dismissed) window.prompt(t("common.copyLink"), url);
     }
   }
 
@@ -45,7 +47,7 @@ export function ShareLink({
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         <path d="M12 15V3M8 7l4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" />
       </svg>
-      {copied ? "Link copied" : label}
+      {copied ? t("common.linkCopied") : (label ?? t("common.share"))}
     </Button>
   );
 }

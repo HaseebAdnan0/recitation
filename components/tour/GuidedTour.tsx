@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { useTranslator } from "@/components/i18n/TranslatorProvider";
 import { cn } from "@/lib/utils";
 
 /**
@@ -47,21 +48,22 @@ export function markTourSeen(key: string): void {
 /** Help (?) icon button to open or replay the guided tour at any time. */
 export function HelpTourButton({
   onClick,
-  label = "Guide",
+  label,
   showLabel = true,
   className,
 }: {
   onClick: () => void;
-  label?: string;
+  label: string;
   showLabel?: boolean;
   className?: string;
 }) {
+  const t = useTranslator();
   return (
     <button
       type="button"
       onClick={onClick}
-      aria-label="Open guided tour"
-      title="Guided tour"
+      aria-label={t("tour.open")}
+      title={t("tour.name")}
       className={cn(
         "inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-1.5 text-xs text-muted transition-colors hover:border-gold/60 hover:text-fg",
         !showLabel && "h-8 w-8 justify-center p-0",
@@ -94,7 +96,7 @@ export function GuidedTour({
   onClose,
   onEnterStep,
   storageKey,
-  label = "Guided tour",
+  label,
 }: {
   steps: TourStep[];
   open: boolean;
@@ -104,6 +106,7 @@ export function GuidedTour({
   storageKey: string;
   label?: string;
 }) {
+  const t = useTranslator();
   const [index, setIndex] = useState(0);
   const [box, setBox] = useState<Box | null>(null);
   const step = steps[index];
@@ -227,7 +230,7 @@ export function GuidedTour({
   }
 
   return (
-    <div className="fixed inset-0 z-[70]" role="dialog" aria-modal="true" aria-label={label}>
+    <div className="fixed inset-0 z-[70]" role="dialog" aria-modal="true" aria-label={label ?? t("tour.name")}>
       {/* Spotlight cutout via giant outer box-shadow so the rest of the screen dims. */}
       {box ? (
         <div
@@ -258,7 +261,7 @@ export function GuidedTour({
             type="button"
             onClick={finish}
             className="shrink-0 rounded-md p-1 text-faint transition-colors hover:text-fg"
-            aria-label="Close tour"
+            aria-label={t("tour.close")}
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M18 6 6 18M6 6l12 12" />
@@ -275,7 +278,7 @@ export function GuidedTour({
               key={s.title}
               type="button"
               onClick={() => setIndex(i)}
-              aria-label={`Go to step ${i + 1}`}
+              aria-label={t("tour.goToStep", { step: i + 1 })}
               className={cn(
                 "h-1.5 rounded-full transition-all",
                 i === index ? "w-5 bg-gold" : "w-1.5 bg-white/20 hover:bg-white/40",
@@ -286,7 +289,7 @@ export function GuidedTour({
 
         <div className="mt-3.5 flex items-center justify-between gap-2">
           <span className="text-xs tabular-nums text-faint">
-            Step {index + 1} of {steps.length}
+            {t("tour.progress", { step: index + 1, total: steps.length })}
           </span>
           <div className="flex items-center gap-2">
             {index > 0 ? (
@@ -295,7 +298,7 @@ export function GuidedTour({
                 onClick={back}
                 className="rounded-full border border-border bg-surface px-3 py-1 text-xs text-muted transition-colors hover:text-fg"
               >
-                Back
+                {t("common.back")}
               </button>
             ) : (
               <button
@@ -303,7 +306,7 @@ export function GuidedTour({
                 onClick={finish}
                 className="rounded-full px-2.5 py-1 text-xs text-faint transition-colors hover:text-fg"
               >
-                Skip
+                {t("common.skip")}
               </button>
             )}
             <button
@@ -311,7 +314,7 @@ export function GuidedTour({
               onClick={next}
               className="rounded-full bg-gold px-3.5 py-1 text-xs font-medium text-black transition-opacity hover:opacity-90"
             >
-              {isLast ? "Done" : "Next"}
+              {t(isLast ? "common.done" : "common.next")}
             </button>
           </div>
         </div>

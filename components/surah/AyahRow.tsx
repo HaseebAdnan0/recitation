@@ -25,7 +25,7 @@ export function AyahRow({
       aria-checked={selected}
       onClick={onToggle}
       className={cn(
-        "group flex w-full gap-4 rounded-2xl border p-5 text-left transition-colors",
+        "group flex w-full gap-4 rounded-2xl border p-5 text-start transition-colors",
         "outline-none focus-visible:ring-2 focus-visible:ring-emerald/40",
         selected
           ? "border-emerald/40 bg-emerald/5"
@@ -58,7 +58,7 @@ export function AyahRow({
           >
             {ayah.number}
           </span>
-          <p className="arabic flex-1 text-right text-2xl leading-[2.1] text-fg sm:text-3xl">
+          <p className="arabic flex-1 text-start text-2xl leading-[2.1] text-fg sm:text-3xl">
             {ayah.arabic}
             {/* A no-break space keeps the end marker on the line of the last word. */}
             {" "}
@@ -72,7 +72,7 @@ export function AyahRow({
           </p>
         </div>
         {ayah.translation && (
-          <p className="mt-3 pl-10 text-sm leading-relaxed text-muted">
+          <p className="mt-3 ps-10 text-sm leading-relaxed text-muted">
             {ayah.translation}
           </p>
         )}

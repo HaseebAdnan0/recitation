@@ -38,7 +38,7 @@ export function BackgroundSection() {
                 )}
               >
                 <BackgroundThumb background={background} className="h-full w-full" />
-                <span className="absolute bottom-1 left-1 rounded bg-black/70 px-1 text-xs tabular-nums text-white">
+                <span className="absolute bottom-1 start-1 rounded bg-black/70 px-1 text-xs tabular-nums text-white">
                   {i + 1}
                 </span>
               </button>
@@ -46,7 +46,7 @@ export function BackgroundSection() {
                 type="button"
                 onClick={() => removeBackgrounds([id])}
                 aria-label={`Remove background ${i + 1}`}
-                className="absolute -right-1.5 -top-1.5 grid h-6 w-6 place-items-center rounded-full border border-border bg-surface-2 text-xs text-fg hover:bg-red-500"
+                className="absolute -end-1.5 -top-1.5 grid h-6 w-6 place-items-center rounded-full border border-border bg-surface-2 text-xs text-fg hover:bg-red-500"
               >
                 ✕
               </button>

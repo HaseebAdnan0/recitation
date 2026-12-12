@@ -4,10 +4,12 @@ import { useState } from "react";
 import { AccountMenu } from "@/components/auth/AccountMenu";
 import { useSession } from "@/components/auth/SessionProvider";
 import { SignInDialog } from "@/components/auth/SignInDialog";
+import { useTranslator } from "@/components/i18n/TranslatorProvider";
 import { Button } from "@/components/ui/Button";
 
 /** Header account control: sign-in button, or the signed-in user's menu. */
 export function AuthControl() {
+  const t = useTranslator();
   const { user, loading } = useSession();
   const [open, setOpen] = useState(false);
 
@@ -20,7 +22,7 @@ export function AuthControl() {
   return (
     <>
       <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
-        Sign in
+        {t("common.signIn")}
       </Button>
       <SignInDialog open={open} onClose={() => setOpen(false)} />
     </>

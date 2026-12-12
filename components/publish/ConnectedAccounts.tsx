@@ -64,7 +64,7 @@ function PlatformRows({ platform, accounts, limit }: PlatformAccounts & { platfo
 function AccountItem({ account, onDisconnect }: { account: SocialAccount; onDisconnect: () => void }) {
   const status = STATUS_TEXT[account.status];
   return (
-    <div className="mt-1 flex items-center gap-2 pl-7">
+    <div className="mt-1 flex items-center gap-2 ps-7">
       {account.picture && (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={account.picture} alt="" referrerPolicy="no-referrer" className="h-5 w-5 shrink-0 rounded-full" />

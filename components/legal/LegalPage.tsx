@@ -5,7 +5,7 @@ export const LEGAL_LINK_CLASS = "text-fg underline underline-offset-2 hover:text
 
 export function LegalPage({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <main className="mx-auto w-full max-w-2xl px-5 pb-24 pt-10 sm:px-8">
+    <main lang="en" dir="ltr" className="mx-auto w-full max-w-2xl px-5 pb-24 pt-10 sm:px-8">
       <h1 className="font-display text-3xl text-fg">{title}</h1>
       <p className="mt-2 text-sm text-faint">Last updated {UPDATED}</p>
       <div className="mt-8 space-y-8">{children}</div>

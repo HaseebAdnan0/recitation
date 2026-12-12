@@ -214,7 +214,7 @@ export function SalahClips({ masjid }: { masjid: Masjid }) {
         {file && (
           <div className="flex flex-wrap items-center justify-end gap-3">
             {minutes !== null && (
-              <p className="mr-auto text-sm text-muted">
+              <p className="me-auto text-sm text-muted">
                 {isOverLimit && usage ? (
                   <MessageText text={quotaMessage(minutesLeft, usage.limitMinutes, usage.isShared)} />
                 ) : (

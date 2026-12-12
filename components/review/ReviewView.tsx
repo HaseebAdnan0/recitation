@@ -111,7 +111,7 @@ export function ReviewView({ token }: { token: string }) {
           </Field>
           <div className="flex flex-wrap items-center justify-end gap-2">
             {review.approvedBy ? (
-              <span className="mr-auto text-sm text-emerald">Approved by {review.approvedBy}</span>
+              <span className="me-auto text-sm text-emerald">Approved by {review.approvedBy}</span>
             ) : (
               <Button type="button" variant="emerald" disabled={isBusy} onClick={approveVideo}>
                 Approve video

@@ -62,13 +62,13 @@ export function WordTrimmer({
           aria-expanded={open}
           className="text-xs text-muted transition-colors hover:text-fg"
         >
-          {open ? "▾" : "▸"} {summary}
+          <span className="inline-block rtl:-scale-x-100">{open ? "▾" : "▸"}</span> {summary}
         </button>
         {value !== null && (
           <button
             type="button"
             onClick={() => onChange(null)}
-            className="ml-auto text-xs text-emerald hover:underline"
+            className="ms-auto text-xs text-emerald hover:underline"
           >
             Use whole ayah
           </button>

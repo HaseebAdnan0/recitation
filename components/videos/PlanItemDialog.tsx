@@ -149,7 +149,7 @@ export function PlanItemDialog({
                 variant="ghost"
                 disabled={isBusy}
                 onClick={() => remove(item)}
-                className="mr-auto"
+                className="me-auto"
               >
                 Delete
               </Button>

@@ -83,12 +83,12 @@ export function MasjidSetup({
             type="file"
             accept={LOGO_TYPES.join()}
             onChange={(e) => void chooseLogo(e.target.files?.[0])}
-            className="block w-full text-sm text-muted file:mr-4 file:rounded-lg file:border-0 file:bg-surface-2 file:px-4 file:py-2 file:text-sm file:text-fg"
+            className="block w-full text-sm text-muted file:me-4 file:rounded-lg file:border-0 file:bg-surface-2 file:px-4 file:py-2 file:text-sm file:text-fg"
           />
         </span>
       </label>
       <div className="flex items-center justify-end gap-2">
-        {error && <p role="alert" className="mr-auto text-sm text-red-300">{error}</p>}
+        {error && <p role="alert" className="me-auto text-sm text-red-300">{error}</p>}
         {onCancel && (
           <Button type="button" variant="ghost" onClick={onCancel}>
             Cancel

@@ -9,6 +9,7 @@ import { useStudio } from "@/lib/store";
 import { getSurah, getSurahs } from "@/lib/quran/api";
 import { parseVerseKey } from "@/lib/quran/segments";
 import { clamp, cn, formatTimestamp } from "@/lib/utils";
+import { useTranslator } from "@/components/i18n/TranslatorProvider";
 import { BackgroundBar } from "@/components/studio/BackgroundBar";
 import { BackgroundLane } from "@/components/studio/BackgroundLane";
 import type { PlacedBackground } from "@/lib/render/backgrounds";
@@ -86,6 +87,7 @@ export function TimelineDock({
   onAddBackground: () => void;
   onOpenClipsTab: () => void;
 }) {
+  const t = useTranslator();
   const segments = useStudio((s) => s.segments);
   const selectedSegmentId = useStudio((s) => s.selectedSegmentId);
   const selectSegment = useStudio((s) => s.selectSegment);
@@ -329,6 +331,7 @@ export function TimelineDock({
 
   return (
     <section
+      dir="ltr"
       aria-label="Studio timeline"
       className="flex shrink-0 flex-col border-t border-border bg-bg-soft"
     >
@@ -341,11 +344,11 @@ export function TimelineDock({
               type="button"
               onClick={() => setMode(tab)}
               className={cn(
-                "rounded-md px-2.5 py-1 capitalize transition-colors",
+                "rounded-md px-2.5 py-1 transition-colors",
                 mode === tab ? "bg-white/12 text-fg" : "text-muted hover:text-fg",
               )}
             >
-              {tab}
+              {t(`studio.${tab}`)}
             </button>
           ))}
         </div>
@@ -355,21 +358,19 @@ export function TimelineDock({
             type="button"
             onClick={undo}
             disabled={!canUndo}
-            title="Undo (Ctrl+Z)"
-            aria-label="Undo"
+            title={`${t("studio.undo")} (Ctrl+Z)`}
             className="rounded-lg border border-border bg-surface px-2 py-1 text-[13px] text-muted transition-colors hover:text-fg disabled:opacity-35"
           >
-            Undo
+            {t("studio.undo")}
           </button>
           <button
             type="button"
             onClick={redo}
             disabled={!canRedo}
-            title="Redo (Ctrl+Shift+Z)"
-            aria-label="Redo"
+            title={`${t("studio.redo")} (Ctrl+Shift+Z)`}
             className="rounded-lg border border-border bg-surface px-2 py-1 text-[13px] text-muted transition-colors hover:text-fg disabled:opacity-35"
           >
-            Redo
+            {t("studio.redo")}
           </button>
         </div>
 
@@ -377,13 +378,13 @@ export function TimelineDock({
 
         <div data-tour="studio-add-controls" className="flex items-center gap-1.5">
           <Button size="sm" variant="secondary" onClick={openAddModal}>
-            + Add ayah
+            + {t("studio.addAyah")}
           </Button>
           <Button size="sm" variant="secondary" onClick={onOpenClipsTab}>
-            + Join clip
+            + {t("studio.joinClip")}
           </Button>
           <Button size="sm" variant="secondary" onClick={onAddBackground}>
-            + Background
+            + {t("studio.background")}
           </Button>
         </div>
 

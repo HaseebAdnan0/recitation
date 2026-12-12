@@ -2,6 +2,7 @@
 
 import { useCallback, useRef, useState } from "react";
 import Link from "next/link";
+import { useTranslator } from "@/components/i18n/TranslatorProvider";
 import { useDismiss } from "@/hooks/useDismiss";
 import { cn } from "@/lib/utils";
 
@@ -20,7 +21,7 @@ export interface DropdownOption<T extends string> {
 const SEARCHABLE_OPTIONS = 12;
 
 const OPTION_CLASS =
-  "flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm transition-colors hover:bg-white/5";
+  "flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-start text-sm transition-colors hover:bg-white/5";
 
 /** A button that opens a list to choose from. */
 export function Dropdown<T extends string>({
@@ -30,6 +31,7 @@ export function Dropdown<T extends string>({
   value,
   onChange,
   align = "left",
+  side = "bottom",
   className,
 }: {
   label: string;
@@ -38,9 +40,12 @@ export function Dropdown<T extends string>({
   options: Array<DropdownOption<T>>;
   value: T | undefined;
   onChange: (value: T) => void;
+  /** The edge the list lines up with. Mirrored in right-to-left languages. */
   align?: "left" | "right";
+  side?: "top" | "bottom";
   className?: string;
 }) {
+  const t = useTranslator();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const ref = useRef<HTMLDivElement>(null);
@@ -65,7 +70,7 @@ export function Dropdown<T extends string>({
         className="flex h-10 w-full items-center gap-1.5 rounded-xl border border-border bg-surface px-2 text-sm text-fg outline-none transition-colors hover:border-border-strong focus-visible:ring-2 focus-visible:ring-emerald/40"
       >
         {selected?.icon}
-        <span className={cn("min-w-0 flex-1 truncate text-left", !selected && "text-muted")}>
+        <span className={cn("min-w-0 flex-1 truncate text-start", !selected && "text-muted")}>
           {selected?.label ?? placeholder}
         </span>
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0 text-muted" aria-hidden>
@@ -75,8 +80,9 @@ export function Dropdown<T extends string>({
       {open && (
         <div
           className={cn(
-            "absolute z-30 mt-1 w-max min-w-full max-w-[min(22rem,calc(100vw-2.5rem))] rounded-xl border border-border bg-bg-soft p-1 shadow-2xl",
-            align === "right" ? "right-0" : "left-0",
+            "absolute z-30 w-max min-w-full max-w-[min(22rem,calc(100vw-2.5rem))] rounded-xl border border-border bg-bg-soft p-1 shadow-2xl",
+            align === "right" ? "end-0" : "start-0",
+            side === "top" ? "bottom-full mb-1" : "mt-1",
           )}
         >
           {options.length > SEARCHABLE_OPTIONS && (
@@ -85,8 +91,8 @@ export function Dropdown<T extends string>({
               autoFocus
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder={`Find a ${label.toLowerCase()}`}
-              aria-label={`Find a ${label.toLowerCase()}`}
+              placeholder={t("common.find", { label: label.toLowerCase() })}
+              aria-label={t("common.find", { label: label.toLowerCase() })}
               className="mb-1 h-9 w-full rounded-lg border border-border bg-surface px-2.5 text-sm text-fg outline-none focus:border-border-strong"
             />
           )}
@@ -95,9 +101,9 @@ export function Dropdown<T extends string>({
               const content = (
                 <>
                   {option.icon}
-                  <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                  <bdi className="min-w-0 flex-1 truncate">{option.label}</bdi>
                   {option.tag}
-                  {option.detail && <span className="whitespace-nowrap pl-3 text-xs tabular-nums text-muted">{option.detail}</span>}
+                  {option.detail && <span className="whitespace-nowrap ps-3 text-xs tabular-nums text-muted">{option.detail}</span>}
                 </>
               );
               if (option.href) {
@@ -123,7 +129,7 @@ export function Dropdown<T extends string>({
                 </button>
               );
             })}
-            {found.length === 0 && <p className="px-2.5 py-2 text-sm text-muted">Nothing found</p>}
+            {found.length === 0 && <p className="px-2.5 py-2 text-sm text-muted">{t("common.nothingFound")}</p>}
           </div>
         </div>
       )}

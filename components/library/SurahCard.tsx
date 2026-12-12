@@ -17,7 +17,7 @@ export function SurahCard({ surah }: { surah: SurahMeta }) {
       type="button"
       onClick={() => router.push(`/surah/${surah.number}`)}
       className={cn(
-        "group card flex w-full items-start gap-4 p-5 text-left",
+        "group card flex w-full items-start gap-4 p-5 text-start",
         "transition-colors hover:border-border-strong hover:bg-surface-2",
         "outline-none focus-visible:ring-2 focus-visible:ring-emerald/40",
       )}

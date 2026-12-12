@@ -19,7 +19,7 @@ export function BackgroundBar({ clip }: { clip: BackgroundClip }) {
   return (
     <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-2.5">
       <BackgroundThumb background={clip.background} className="h-10 w-16 rounded-md" />
-      <div className="ml-auto flex flex-wrap items-center gap-1.5">
+      <div dir="ltr" className="ms-auto flex flex-wrap items-center gap-1.5">
         <LoopButton />
         <button
           type="button"

@@ -27,7 +27,7 @@ export function ItemSummary({ item }: { item: ApprovalItem }) {
         {[postDate(postAt), ...platforms.map((platform) => PLATFORM_NAMES[platform])].join(" · ")}
       </p>
       {decisions.length > 0 && (
-        <ul className="space-y-1.5 border-l border-border pl-3">
+        <ul className="space-y-1.5 border-s border-border ps-3">
           {decisions.map(({ id, author, decision, comment }) => (
             <li key={id} className="text-sm">
               <span className="text-xs text-muted">

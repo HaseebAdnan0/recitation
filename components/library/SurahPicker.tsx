@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslator } from "@/components/i18n/TranslatorProvider";
 import { SurahCard } from "@/components/library/SurahCard";
 import { Button } from "@/components/ui/Button";
 import { Eyebrow } from "@/components/ui/controls";
@@ -13,6 +14,7 @@ const PREVIEW_COUNT = 6;
 
 /** Surahs to make a video from, narrowed to a search or to one surah. */
 export function SurahPicker({ search, surahNumber }: { search: string; surahNumber?: number }) {
+  const t = useTranslator();
   const [expanded, setExpanded] = useState(false);
 
   const found = getSurahs().filter(
@@ -22,12 +24,12 @@ export function SurahPicker({ search, surahNumber }: { search: string; surahNumb
   const shown = expanded ? found : found.slice(0, PREVIEW_COUNT);
 
   return (
-    <section data-tour="home-surahs" aria-label="Surahs" className="space-y-3">
+    <section data-tour="home-surahs" aria-label={t("library.surahs")} className="space-y-3">
       <div className="flex items-center justify-between gap-3">
-        <Eyebrow>Make a video from a surah</Eyebrow>
+        <Eyebrow>{t("library.fromSurah")}</Eyebrow>
         {found.length > PREVIEW_COUNT && (
           <Button size="sm" variant="ghost" aria-expanded={expanded} onClick={() => setExpanded((open) => !open)}>
-            {expanded ? "Show fewer" : `Show all ${found.length}`}
+            {expanded ? t("library.showFewer") : t("library.showAll", { count: found.length })}
           </Button>
         )}
       </div>

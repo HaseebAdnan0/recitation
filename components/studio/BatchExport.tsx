@@ -142,7 +142,7 @@ function BatchSetup({
             onChange={setSplit}
           />
         )}
-        <Button variant="primary" className="ml-auto shrink-0" disabled={jobs.length === 0 || isTooMany} onClick={start}>
+        <Button variant="primary" className="ms-auto shrink-0" disabled={jobs.length === 0 || isTooMany} onClick={start}>
           {jobs.length === 1 ? "Make 1 video" : `Make ${jobs.length} videos`}
         </Button>
       </div>
@@ -207,7 +207,7 @@ function BatchRow({
       <span className="shrink-0 text-xs tabular-nums text-muted">{job.aspectRatio}</span>
       <span
         className={cn(
-          "w-20 shrink-0 text-right text-xs tabular-nums",
+          "w-20 shrink-0 text-end text-xs tabular-nums",
           status === "done" ? "text-emerald" : status === "failed" ? "text-red-300" : "text-muted",
         )}
       >
@@ -230,7 +230,7 @@ function BatchRow({
       </div>
       {status === "rendering" && (
         <span
-          className="absolute bottom-0 left-0 h-0.5 bg-emerald transition-[width] duration-200"
+          className="absolute bottom-0 start-0 h-0.5 bg-emerald transition-[width] duration-200"
           style={{ width: `${Math.round(progress * 100)}%` }}
         />
       )}

@@ -38,7 +38,7 @@ export function EntryButton({
       title={`${title}\n${details}`}
       aria-label={`${title}, ${details}`}
       className={cn(
-        "block w-full rounded-lg border text-left outline-none transition-colors hover:border-border-strong focus-visible:ring-2 focus-visible:ring-emerald/60",
+        "block w-full rounded-lg border text-start outline-none transition-colors hover:border-border-strong focus-visible:ring-2 focus-visible:ring-emerald/60",
         isCompact ? "px-1.5 py-1 text-xs" : "px-3 py-2.5 text-sm",
         STATUS_CLASS[status],
       )}

@@ -19,7 +19,7 @@ export function ReciterSelect({ id, className }: { id?: string; className?: stri
         value={reciterId}
         onChange={(e) => updateConfig({ reciterId: Number(e.target.value) })}
         className={cn(
-          "w-full appearance-none rounded-xl border border-border bg-surface py-2.5 pl-3 pr-10 text-sm",
+          "w-full appearance-none rounded-xl border border-border bg-surface py-2.5 ps-3 pe-10 text-sm",
           "outline-none transition-colors hover:border-border-strong",
           "focus-visible:border-border-strong focus-visible:ring-2 focus-visible:ring-emerald/40",
         )}
@@ -39,7 +39,7 @@ export function ReciterSelect({ id, className }: { id?: string; className?: stri
         strokeWidth="2"
         strokeLinecap="round"
         strokeLinejoin="round"
-        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted"
+        className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-muted"
         aria-hidden
       >
         <path d="m6 9 6 6 6-6" />

@@ -43,7 +43,7 @@ export default async function PrivacyPage() {
       </LegalSection>
 
       <LegalSection title="Summary">
-        <ul className="list-disc space-y-2 pl-5">
+        <ul className="list-disc space-y-2 ps-5">
           <li>
             <span className="text-fg">Free account:</span> browsing and listening need no account. Making videos needs a
             free one, which takes only your email address.
@@ -81,7 +81,7 @@ export default async function PrivacyPage() {
           {savesYouTube ? "connect a YouTube channel" : "press Upload to YouTube"}, Google asks you to grant AyahTV
           these permissions:
         </p>
-        <ul className="list-disc space-y-2 pl-5">
+        <ul className="list-disc space-y-2 ps-5">
           <li>
             <span className="text-fg">https://www.googleapis.com/auth/youtube.upload</span>, which Google describes as
             &quot;Manage your YouTube videos&quot;, to upload the video and set its thumbnail.
@@ -95,7 +95,7 @@ export default async function PrivacyPage() {
           </li>
         </ul>
         <p>With these permissions AyahTV accesses only:</p>
-        <ul className="list-disc space-y-2 pl-5">
+        <ul className="list-disc space-y-2 ps-5">
           {savesYouTube ? (
             <>
               <li>a refresh token, which keeps the channel connected, and temporary access tokens made from it,</li>
@@ -204,7 +204,7 @@ export default async function PrivacyPage() {
           depends on how you use the Services.
         </p>
         <p>Information you give us directly:</p>
-        <ul className="list-disc space-y-2 pl-5">
+        <ul className="list-disc space-y-2 ps-5">
           <li>
             <span className="text-fg">Account information:</span> your email address when you sign in. We use emailed
             sign-in links, so we never ask for or store a password.
@@ -264,7 +264,7 @@ export default async function PrivacyPage() {
           </li>
         </ul>
         <p>Information collected automatically:</p>
-        <ul className="list-disc space-y-2 pl-5">
+        <ul className="list-disc space-y-2 ps-5">
           <li>
             <span className="text-fg">Technical information:</span> when your browser requests a page, our hosting
             provider receives your IP address, browser type, the page requested, and the date and time. Every website
@@ -280,7 +280,7 @@ export default async function PrivacyPage() {
           </li>
         </ul>
         <p>Information from other services, only when you connect them:</p>
-        <ul className="list-disc space-y-2 pl-5">
+        <ul className="list-disc space-y-2 ps-5">
           <li>
             <span className="text-fg">Google and YouTube:</span>{" "}
             {savesYouTube
@@ -303,7 +303,7 @@ export default async function PrivacyPage() {
 
       <LegalSection title="How we use information">
         <p>We use personal information for these purposes:</p>
-        <ul className="list-disc space-y-2 pl-5">
+        <ul className="list-disc space-y-2 ps-5">
           <li>
             <span className="text-fg">To provide the Services:</span> to sign you in, find which ayahs are recited and
             when, store and play published recitations, count upvotes and likes, save your
@@ -366,7 +366,7 @@ export default async function PrivacyPage() {
           If you live in the European Economic Area, the United Kingdom, or another place with similar laws, we rely on
           these legal bases:
         </p>
-        <ul className="list-disc space-y-2 pl-5">
+        <ul className="list-disc space-y-2 ps-5">
           <li>
             <span className="text-fg">Contract:</span> to provide the features you ask for, such as signing in,
             publishing a recitation or using a paid plan.
@@ -390,7 +390,7 @@ export default async function PrivacyPage() {
           We use only the cookies and storage needed for features to work. We use no advertising cookies, analytics
           cookies or tracking pixels.
         </p>
-        <ul className="list-disc space-y-2 pl-5">
+        <ul className="list-disc space-y-2 ps-5">
           <li>
             <span className="text-fg">Sign-in cookie:</span> keeps you signed in for 30 days.
           </li>
@@ -419,7 +419,7 @@ export default async function PrivacyPage() {
 
       <LegalSection title="How we share information">
         <p>We do not sell, rent or trade personal information. We share information only in these situations:</p>
-        <ul className="list-disc space-y-2 pl-5">
+        <ul className="list-disc space-y-2 ps-5">
           <li>
             <span className="text-fg">With service providers:</span> companies who process information so the Services
             work, listed under &quot;Service providers&quot; below.
@@ -483,7 +483,7 @@ export default async function PrivacyPage() {
       </LegalSection>
 
       <LegalSection title="Service providers">
-        <ul className="list-disc space-y-2 pl-5">
+        <ul className="list-disc space-y-2 ps-5">
           <li>
             <span className="text-fg">Hostinger:</span> hosts the website and database
             {savesYouTube && ", including connected YouTube channels with their encrypted tokens"}, and sends sign-in and team invitation
@@ -528,7 +528,7 @@ export default async function PrivacyPage() {
 
       <LegalSection title="How long we keep information">
         <p>We keep personal information only as long as needed for the purposes in this policy:</p>
-        <ul className="list-disc space-y-2 pl-5">
+        <ul className="list-disc space-y-2 ps-5">
           <li>
             <span className="text-fg">Account details:</span> until you ask us to delete the account.
           </li>
@@ -590,7 +590,7 @@ export default async function PrivacyPage() {
       </LegalSection>
 
       <LegalSection id="delete" title="Delete your data">
-        <ul className="list-disc space-y-2 pl-5">
+        <ul className="list-disc space-y-2 ps-5">
           <li>
             <span className="text-fg">Instagram:</span>{" "}
             {savesInstagram
@@ -615,7 +615,7 @@ export default async function PrivacyPage() {
 
       <LegalSection title="Your rights and choices">
         <p>Depending on where you live, you have some or all of these rights:</p>
-        <ul className="list-disc space-y-2 pl-5">
+        <ul className="list-disc space-y-2 ps-5">
           <li>
             <span className="text-fg">Access:</span> ask what personal information we hold about you, and get a copy.
           </li>

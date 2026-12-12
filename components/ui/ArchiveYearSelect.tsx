@@ -44,7 +44,7 @@ export function ArchiveYearSelect({ className }: { className?: string }) {
           value={mosqueValue}
           onChange={(e) => handleMosqueChange(e.target.value)}
           className={cn(
-            "w-full appearance-none rounded-xl border bg-surface py-2.5 pl-3 pr-9 text-sm outline-none transition-colors",
+            "w-full appearance-none rounded-xl border bg-surface py-2.5 ps-3 pe-9 text-sm outline-none transition-colors",
             archiveRecitation
               ? "border-emerald/50 text-fg"
               : "border-border text-muted hover:border-border-strong",
@@ -68,7 +68,7 @@ export function ArchiveYearSelect({ className }: { className?: string }) {
           strokeWidth="2"
           strokeLinecap="round"
           strokeLinejoin="round"
-          className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted"
+          className="pointer-events-none absolute end-2.5 top-1/2 -translate-y-1/2 text-muted"
           aria-hidden
         >
           <path d="m6 9 6 6 6-6" />
@@ -82,7 +82,7 @@ export function ArchiveYearSelect({ className }: { className?: string }) {
               aria-label="Taraweeh Hijri year"
               value={yearValue}
               onChange={(e) => handleYearChange(Number(e.target.value))}
-              className="w-full appearance-none rounded-xl border border-emerald/50 bg-surface py-2.5 pl-3 pr-8 text-sm tabular-nums text-fg outline-none transition-colors hover:border-emerald"
+              className="w-full appearance-none rounded-xl border border-emerald/50 bg-surface py-2.5 ps-3 pe-8 text-sm tabular-nums text-fg outline-none transition-colors hover:border-emerald"
             >
               {ARCHIVE_YEARS.map((year) => (
                 <option key={year} value={year} className="bg-bg-soft">
@@ -99,7 +99,7 @@ export function ArchiveYearSelect({ className }: { className?: string }) {
               strokeWidth="2"
               strokeLinecap="round"
               strokeLinejoin="round"
-              className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted"
+              className="pointer-events-none absolute end-2.5 top-1/2 -translate-y-1/2 text-muted"
               aria-hidden
             >
               <path d="m6 9 6 6 6-6" />

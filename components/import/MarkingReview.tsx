@@ -166,7 +166,7 @@ export function MarkingReview({
                     </div>
                     <p
                       dir="rtl"
-                      className="arabic mt-1 text-right text-lg leading-relaxed text-fg"
+                      className="arabic mt-1 text-start text-lg leading-relaxed text-fg"
                     >
                       {a.arabic}
                     </p>
@@ -213,7 +213,7 @@ export function MarkingReview({
                           <button
                             type="button"
                             onClick={() => setStartToCurrent(i)}
-                            className="ml-auto rounded-lg border border-border bg-surface-2 px-2.5 py-1 text-xs text-muted transition-colors hover:border-emerald/60 hover:text-emerald"
+                            className="ms-auto rounded-lg border border-border bg-surface-2 px-2.5 py-1 text-xs text-muted transition-colors hover:border-emerald/60 hover:text-emerald"
                             title="Set start to the current audio time"
                           >
                             Set to playhead

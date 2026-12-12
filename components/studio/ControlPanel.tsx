@@ -2,6 +2,7 @@
 
 import type { StudioSource } from "@/lib/types";
 import { useStudio } from "@/lib/store";
+import { useTranslator } from "@/components/i18n/TranslatorProvider";
 import { ReciterSelect } from "@/components/ui/ReciterSelect";
 import { ArchiveYearSelect } from "@/components/ui/ArchiveYearSelect";
 import { Eyebrow, Segmented, Slider, Toggle } from "@/components/ui/controls";
@@ -46,6 +47,7 @@ export function ControlPanel({
   spoken: SpokenTranslation;
   sources: StudioSource[];
 }) {
+  const t = useTranslator();
   const config = usePlanConfig();
   const updateConfig = useStudio((s) => s.updateConfig);
   const setTranslationId = useStudio((s) => s.setTranslationId);
@@ -73,9 +75,9 @@ export function ControlPanel({
       <div className="grid grid-cols-3 gap-1 rounded-xl border border-border bg-surface p-1">
         {(
           [
-            { id: "style", label: "Look", tour: "studio-tab-look" },
-            { id: "audio", label: "Sound", tour: "studio-tab-sound" },
-            { id: "clips", label: "Clips", tour: "studio-tab-clips" },
+            { id: "style", label: t("studio.look"), tour: "studio-tab-look" },
+            { id: "audio", label: t("studio.sound"), tour: "studio-tab-sound" },
+            { id: "clips", label: t("studio.clips"), tour: "studio-tab-clips" },
           ] as const
         ).map((item) => (
           <button
@@ -99,11 +101,11 @@ export function ControlPanel({
 
           <div data-tour="studio-text" className="space-y-5">
             <div className="space-y-2">
-              <Eyebrow>Text on screen</Eyebrow>
+              <Eyebrow>{t("studio.textOnScreen")}</Eyebrow>
               <Segmented<TextSplit>
                 options={[
-                  { value: "phrase", label: <span className="text-sm">Short phrases</span> },
-                  { value: "ayah", label: <span className="text-sm">Whole ayah</span> },
+                  { value: "phrase", label: <span className="text-sm">{t("studio.shortPhrases")}</span> },
+                  { value: "ayah", label: <span className="text-sm">{t("studio.wholeAyah")}</span> },
                 ]}
                 value={config.textSplit}
                 onChange={(v) => updateConfig({ textSplit: v })}
@@ -116,7 +118,7 @@ export function ControlPanel({
             </div>
 
             <Toggle
-              label="Arabic"
+              label={t("studio.arabic")}
               checked={config.showArabic}
               onChange={(v) => updateConfig(v ? { showArabic: true } : { showArabic: false, showTranslation: true })}
             />
@@ -124,7 +126,7 @@ export function ControlPanel({
             {config.showArabic && (
               <>
                 <div className="space-y-2">
-                  <Eyebrow>Script</Eyebrow>
+                  <Eyebrow>{t("studio.script")}</Eyebrow>
                   <Segmented<ArabicScript>
                     options={ARABIC_SCRIPT_OPTIONS}
                     value={config.arabicScript}
@@ -134,7 +136,7 @@ export function ControlPanel({
 
                 {/* Arabic size */}
                 <Slider
-                  label="Arabic size"
+                  label={t("studio.arabicSize")}
                   value={config.arabicSize}
                   min={36}
                   max={120}
@@ -144,7 +146,7 @@ export function ControlPanel({
 
                 {/* Line spacing */}
                 <Slider
-                  label="Arabic line spacing"
+                  label={t("studio.arabicSpacing")}
                   value={config.lineSpacing}
                   min={1.4}
                   max={3}
@@ -157,11 +159,11 @@ export function ControlPanel({
           </div>
 
           <div className="flex items-center gap-3">
-            <Eyebrow className="flex-1">Highlight each word</Eyebrow>
+            <Eyebrow className="flex-1">{t("studio.highlight")}</Eyebrow>
             {config.highlightWords && (
               <input
                 type="color"
-                aria-label="Highlight color"
+                aria-label={t("studio.highlightColor")}
                 value={config.highlightColor}
                 onChange={(e) => updateConfig({ highlightColor: e.target.value })}
                 className="h-7 w-9 cursor-pointer rounded-lg border border-border bg-transparent"
@@ -170,7 +172,7 @@ export function ControlPanel({
             <Toggle checked={config.highlightWords} onChange={(v) => updateConfig({ highlightWords: v })} />
           </div>
           <Toggle
-            label="Surah and ayah number"
+            label={t("studio.reference")}
             checked={config.showReference}
             onChange={(v) => updateConfig({ showReference: v })}
           />
@@ -179,15 +181,15 @@ export function ControlPanel({
           {/* Translation */}
           <div data-tour="studio-translation" className="space-y-3">
             <Toggle
-              label="Translation"
+              label={t("studio.translation")}
               checked={config.showTranslation}
               onChange={(v) => updateConfig(v ? { showTranslation: true } : { showTranslation: false, showArabic: true })}
             />
             {config.showTranslation && (
-              <div className="space-y-3 border-l border-border pl-3">
+              <div className="space-y-3 border-s border-border ps-3">
                 <TranslationPicker value={config.translationId} onChange={setTranslationId} />
                 <Slider
-                  label="Translation size"
+                  label={t("studio.translationSize")}
                   value={config.translationSize}
                   min={18}
                   max={64}
@@ -195,10 +197,10 @@ export function ControlPanel({
                   onChange={(v) => updateConfig({ translationSize: v })}
                 />
                 <div className="space-y-2">
-                  <Eyebrow>Translation font</Eyebrow>
+                  <Eyebrow>{t("studio.translationFont")}</Eyebrow>
                   <Segmented<TranslationFont>
                     options={[
-                      { value: "sans", label: <span className="text-sm">Default</span> },
+                      { value: "sans", label: <span className="text-sm">{t("studio.defaultFont")}</span> },
                       { value: "cinzel", label: <span className="font-display text-sm">Cinzel</span> },
                     ]}
                     value={config.translationFont}
@@ -213,7 +215,7 @@ export function ControlPanel({
 
           {/* Text colour */}
           <div className="space-y-2">
-            <Eyebrow>Text color</Eyebrow>
+            <Eyebrow>{t("studio.textColor")}</Eyebrow>
             <div className="flex items-center gap-3">
               <input
                 type="color"
@@ -227,28 +229,28 @@ export function ControlPanel({
 
           <details className="group">
             <summary className="flex cursor-pointer list-none items-center justify-between [&::-webkit-details-marker]:hidden">
-              <Eyebrow>Text shadow</Eyebrow>
+              <Eyebrow>{t("studio.textShadow")}</Eyebrow>
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-muted transition-transform group-open:rotate-180" aria-hidden>
                 <path d="M6 9l6 6 6-6" />
               </svg>
             </summary>
-            <div className="mt-3 space-y-3 border-l border-border pl-3">
+            <div className="mt-3 space-y-3 border-s border-border ps-3">
               <Slider
-                label="Strength"
+                label={t("studio.strength")}
                 value={Math.round(config.shadowOpacity * 100)}
                 min={0}
                 max={100}
                 suffix="%"
                 onChange={(v) => updateConfig({ shadowOpacity: v / 100 })}
               />
-              <Slider label="Blur" value={config.shadowBlur} min={0} max={40} suffix="px" onChange={(v) => updateConfig({ shadowBlur: v })} />
-              <Slider label="Spread" value={config.shadowSpread} min={0} max={20} suffix="px" onChange={(v) => updateConfig({ shadowSpread: v })} />
+              <Slider label={t("studio.blur")} value={config.shadowBlur} min={0} max={40} suffix="px" onChange={(v) => updateConfig({ shadowBlur: v })} />
+              <Slider label={t("studio.spread")} value={config.shadowSpread} min={0} max={20} suffix="px" onChange={(v) => updateConfig({ shadowSpread: v })} />
             </div>
           </details>
 
           {/* Overlay */}
           <Slider
-            label="Dark overlay"
+            label={t("studio.overlay")}
             value={Math.round(config.overlayOpacity * 100)}
             min={0}
             max={90}
@@ -265,7 +267,7 @@ export function ControlPanel({
         <div className="space-y-5">
           {/* Audio source(s) */}
           <div className="space-y-2">
-            <Eyebrow>{sources.length > 1 ? `Audio sources (${sources.length})` : "Recitation source"}</Eyebrow>
+            <Eyebrow>{sources.length > 1 ? `Audio sources (${sources.length})` : t("studio.source")}</Eyebrow>
             {!isCustom && sources.length <= 1 && (
               <div className="space-y-2">
                 <ReciterSelect />
@@ -301,7 +303,7 @@ export function ControlPanel({
 
           {/* Fade In & Fade Out */}
           <div data-tour="studio-fades" className="space-y-2 border-t border-border pt-4">
-            <Eyebrow>Soft start and end</Eyebrow>
+            <Eyebrow>{t("studio.fades")}</Eyebrow>
             <FadeControls value={config.fades} onChange={setFades} />
           </div>
         </div>
