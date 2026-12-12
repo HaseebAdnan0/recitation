@@ -37,7 +37,7 @@ export function Hero() {
         {t("hero.body", { brand: BRAND_NAME })}
       </p>
       <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-        <a href="#make-video" className={buttonClass({ variant: "gold", size: "lg" })}>
+        <a href="#library" className={buttonClass({ variant: "gold", size: "lg" })}>
           {t("hero.makeVideo")}
         </a>
         <Link

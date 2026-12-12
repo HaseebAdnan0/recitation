@@ -24,7 +24,7 @@ export function TodayStrip() {
     <section aria-labelledby="today-heading" className="rounded-2xl border border-border bg-surface p-4">
       <div className="flex items-baseline justify-between gap-3">
         <h3 id="today-heading" className="text-base font-semibold text-fg">
-          Today from the Haram
+          Latest from the Haram
         </h3>
         <Link href="/today" className="text-sm text-muted underline underline-offset-2 hover:text-fg">
           See all

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AuthControl } from "@/components/auth/AuthControl";
+import { ImportRecitationButton } from "@/components/import/ImportRecitationButton";
 import { useTranslator } from "@/components/i18n/TranslatorProvider";
 import { Logo } from "@/components/layout/Logo";
 import type { MessageKey } from "@/lib/i18n/dictionaries/en";
@@ -53,7 +54,10 @@ export function SiteHeader() {
             })}
           </nav>
         </div>
-        <AuthControl />
+        <div className="flex items-center gap-2">
+          <ImportRecitationButton />
+          <AuthControl />
+        </div>
       </div>
     </header>
   );

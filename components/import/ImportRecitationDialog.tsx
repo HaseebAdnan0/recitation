@@ -66,9 +66,6 @@ function isAudioFile(file: File): boolean {
   return AUDIO_EXTENSIONS.has(ext);
 }
 
-/** Which drop zone a file is being dragged over, for highlighting. */
-type DragTarget = "card" | "field" | null;
-
 /** Whether the ayahs recited are found from the speech or chosen by hand. */
 type PassageMode = "detect" | "choose";
 
@@ -124,12 +121,12 @@ function readAudioDuration(objectUrl: string): Promise<number> {
   });
 }
 
-export function ImportRecitationCard() {
+/** Upload your own recitation, time its ayahs and build a video from it. */
+export function ImportRecitationDialog({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const setCustomProject = useStudio((s) => s.setCustomProject);
   const { user } = useSession();
 
-  const [open, setOpen] = useState(false);
   const [step, setStep] = useState<Step>("intro");
 
   // Publish-to-community state (review step).
@@ -162,7 +159,7 @@ export function ImportRecitationCard() {
   );
 
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [dragTarget, setDragTarget] = useState<DragTarget>(null);
+  const [isDraggedOver, setIsDraggedOver] = useState(false);
 
   const segments = useMemo(() => segmentsOfTimings(verses), [verses]);
 
@@ -200,7 +197,7 @@ export function ImportRecitationCard() {
   }
 
   function close() {
-    setOpen(false);
+    onClose();
     // Defer reset so the modal can animate out cleanly.
     setTimeout(resetFlow, 0);
   }
@@ -220,7 +217,7 @@ export function ImportRecitationCard() {
 
   function droppedAudioFile(e: React.DragEvent): File | null {
     e.preventDefault();
-    setDragTarget(null);
+    setIsDraggedOver(false);
     const f = e.dataTransfer.files?.[0];
     if (!f) return null;
     if (!isAudioFile(f)) {
@@ -230,25 +227,16 @@ export function ImportRecitationCard() {
     return f;
   }
 
-  function onDropOnCard(e: React.DragEvent) {
-    const f = droppedAudioFile(e);
-    setOpen(true);
-    setStep("config");
-    if (f) selectFile(f);
-  }
-
   function onDropOnField(e: React.DragEvent) {
     const f = droppedAudioFile(e);
     if (f) selectFile(f);
   }
 
-  function dragOverHandler(target: DragTarget) {
-    return (e: React.DragEvent) => {
-      if (!e.dataTransfer.types.includes("Files")) return;
-      e.preventDefault();
-      e.dataTransfer.dropEffect = "copy";
-      setDragTarget(target);
-    };
+  function onDragOver(e: React.DragEvent) {
+    if (!e.dataTransfer.types.includes("Files")) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "copy";
+    setIsDraggedOver(true);
   }
 
   function clearFile() {
@@ -399,7 +387,7 @@ export function ImportRecitationCard() {
       durationMs: durationMs > 0 ? durationMs : undefined,
       title: title.trim() || undefined,
     });
-    setOpen(false);
+    onClose();
     setTimeout(() => {
       // Reset the rest of the local state. The URL is owned by the Studio now,
       // so we drop our reference without revoking it.
@@ -432,43 +420,7 @@ export function ImportRecitationCard() {
 
   return (
     <>
-      {/* ── Entry card ── */}
-      <button
-        type="button"
-        data-tour="home-import"
-        onClick={() => setOpen(true)}
-        onDragOver={dragOverHandler("card")}
-        onDragLeave={() => setDragTarget(null)}
-        onDrop={onDropOnCard}
-        className={cn(
-          "group flex w-full flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-gold/40 bg-surface/40 p-8 text-center transition-colors hover:border-gold/70 hover:bg-surface",
-          dragTarget === "card" && "border-gold bg-surface",
-        )}
-      >
-        <span className="flex h-12 w-12 items-center justify-center rounded-full border border-gold/40 text-gold transition-colors group-hover:border-gold/70">
-          <svg
-            width="22"
-            height="22"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-          >
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-        </span>
-        <span className="font-display text-xl italic text-fg">
-          Import my recitation
-        </span>
-        <span className="max-w-xs text-sm text-muted">
-          {dragTarget === "card"
-            ? "Drop to import this audio"
-            : "Upload or drop your own audio and sync the ayahs"}
-        </span>
-      </button>
-
-      <Modal open={open} onClose={close} title={modalTitle}>
+      <Modal open onClose={close} title={modalTitle}>
         <div className="max-h-[70vh] overflow-y-auto p-5">
           {/* ── Step: intro ── */}
           {step === "intro" && (
@@ -532,13 +484,13 @@ export function ImportRecitationCard() {
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    onDragOver={dragOverHandler("field")}
-                    onDragLeave={() => setDragTarget(null)}
+                    onDragOver={onDragOver}
+                    onDragLeave={() => setIsDraggedOver(false)}
                     onDrop={onDropOnField}
                     className={cn(
                       "flex w-full items-center justify-between gap-3 rounded-xl border border-border bg-surface px-3 py-2.5 text-start text-sm transition-colors hover:border-border-strong",
                       file && "pe-10",
-                      dragTarget === "field" && "border-dashed border-gold",
+                      isDraggedOver && "border-dashed border-gold",
                     )}
                   >
                     <span className="min-w-0 truncate">
@@ -657,7 +609,7 @@ export function ImportRecitationCard() {
                       variant="secondary"
                       size="sm"
                       onClick={() => {
-                        setOpen(false);
+                        onClose();
                         setTimeout(resetFlow, 0);
                         router.push(sharedLibraryPath({ sort: "new" }));
                       }}

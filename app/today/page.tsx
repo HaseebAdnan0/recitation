@@ -7,7 +7,7 @@ import { latestPrayers } from "@/lib/recordings/haramain/today";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Today from the Haram",
+  title: "Latest from the Haram",
   description: "The latest prayers from Makkah and Madinah, ready to listen to or make into a video.",
 };
 
@@ -19,7 +19,7 @@ export default async function TodayPage() {
       <Link href="/#library" className="text-sm text-muted hover:text-fg">
         Library
       </Link>
-      <h1 className="mt-2 font-display text-3xl text-fg">Today from the Haram</h1>
+      <h1 className="mt-2 font-display text-3xl text-fg">Latest from the Haram</h1>
       {days.length > 0 ? (
         <PrayerDays days={days} />
       ) : (
