@@ -2,6 +2,7 @@
 
 import { useCallback, useRef, useState } from "react";
 import Link from "next/link";
+import { useTranslator } from "@/components/i18n/TranslatorProvider";
 import { useDismiss } from "@/hooks/useDismiss";
 import { cn } from "@/lib/utils";
 
@@ -30,6 +31,7 @@ export function Dropdown<T extends string>({
   value,
   onChange,
   align = "left",
+  side = "bottom",
   className,
 }: {
   label: string;
@@ -38,9 +40,12 @@ export function Dropdown<T extends string>({
   options: Array<DropdownOption<T>>;
   value: T | undefined;
   onChange: (value: T) => void;
+  /** The edge the list lines up with. Mirrored in right-to-left languages. */
   align?: "left" | "right";
+  side?: "top" | "bottom";
   className?: string;
 }) {
+  const t = useTranslator();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const ref = useRef<HTMLDivElement>(null);
@@ -75,8 +80,9 @@ export function Dropdown<T extends string>({
       {open && (
         <div
           className={cn(
-            "absolute z-30 mt-1 w-max min-w-full max-w-[min(22rem,calc(100vw-2.5rem))] rounded-xl border border-border bg-bg-soft p-1 shadow-2xl",
+            "absolute z-30 w-max min-w-full max-w-[min(22rem,calc(100vw-2.5rem))] rounded-xl border border-border bg-bg-soft p-1 shadow-2xl",
             align === "right" ? "end-0" : "start-0",
+            side === "top" ? "bottom-full mb-1" : "mt-1",
           )}
         >
           {options.length > SEARCHABLE_OPTIONS && (
@@ -85,8 +91,8 @@ export function Dropdown<T extends string>({
               autoFocus
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder={`Find a ${label.toLowerCase()}`}
-              aria-label={`Find a ${label.toLowerCase()}`}
+              placeholder={t("common.find", { label: label.toLowerCase() })}
+              aria-label={t("common.find", { label: label.toLowerCase() })}
               className="mb-1 h-9 w-full rounded-lg border border-border bg-surface px-2.5 text-sm text-fg outline-none focus:border-border-strong"
             />
           )}
@@ -95,7 +101,7 @@ export function Dropdown<T extends string>({
               const content = (
                 <>
                   {option.icon}
-                  <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                  <bdi className="min-w-0 flex-1 truncate">{option.label}</bdi>
                   {option.tag}
                   {option.detail && <span className="whitespace-nowrap ps-3 text-xs tabular-nums text-muted">{option.detail}</span>}
                 </>
@@ -123,7 +129,7 @@ export function Dropdown<T extends string>({
                 </button>
               );
             })}
-            {found.length === 0 && <p className="px-2.5 py-2 text-sm text-muted">Nothing found</p>}
+            {found.length === 0 && <p className="px-2.5 py-2 text-sm text-muted">{t("common.nothingFound")}</p>}
           </div>
         </div>
       )}

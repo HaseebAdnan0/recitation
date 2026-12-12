@@ -40,6 +40,13 @@
     text-rendering: optimizeLegibility;
   }
 
+  /* Time and amounts run left to right in every language. */
+  input[type="range"],
+  audio,
+  video {
+    direction: ltr;
+  }
+
   ::selection {
     background: color-mix(in srgb, var(--color-emerald) 35%, transparent);
   }
@@ -87,6 +94,20 @@
   &::-webkit-scrollbar {
     display: none;
   }
+}
+
+/* Arabic-script interface text. The display face has no Arabic letters, tracking breaks
+   joined ones, and there are no italics. Outside the layers, so it wins over utilities. */
+html:lang(ar),
+html:lang(ur) {
+  --font-sans: var(--font-interface-arabic), var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-sans);
+}
+.font-display:lang(ar),
+.font-display:lang(ur) {
+  letter-spacing: normal;
+  line-height: 1.5;
+  font-style: normal;
 }
 
 /* Room under the page for the fixed audio player. */
