@@ -5,6 +5,7 @@ import { paddleSubscription } from "@/lib/billing/subscriptions";
 import { BILLING_CLOSED, type BillingStatus } from "@/lib/billing/types";
 import { isDbConfigured } from "@/lib/db/client";
 import { grantedPlan } from "@/lib/plans/grants";
+import { isPaidPlan, type PaidPlanId } from "@/lib/plans/plans";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,7 +13,11 @@ export const dynamic = "force-dynamic";
 async function billingStatus(): Promise<BillingStatus> {
   if (!isDbConfigured()) return BILLING_CLOSED;
   const config = paddleConfig();
-  const paddle = config && { clientToken: config.clientToken, sandbox: config.sandbox };
+  const paddle = config && {
+    clientToken: config.clientToken,
+    sandbox: config.sandbox,
+    plansForSale: Object.keys(config.prices).filter((plan) => isPaidPlan(plan) && Boolean(config.prices[plan])) as PaidPlanId[],
+  };
   const user = await getSessionUser();
   if (!user) return { ...BILLING_CLOSED, paddle };
 

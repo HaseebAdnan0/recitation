@@ -1,7 +1,7 @@
 // Turns a Paddle webhook event into what it means for someone's plan.
 
 import type { PlanPrices } from "@/lib/billing/config";
-import type { PaidPlanId } from "@/lib/plans/plans";
+import { isPaidPlan, type PaidPlanId } from "@/lib/plans/plans";
 
 export interface SubscriptionChange {
   subscriptionId: string;
@@ -48,8 +48,8 @@ function toDate(value: string | null | undefined): Date | null {
 }
 
 function planFor(priceIds: (string | undefined)[], prices: PlanPrices): PaidPlanId | null {
-  if (priceIds.includes(prices.team)) return "team";
-  return priceIds.includes(prices.pro) ? "pro" : null;
+  const plans = Object.keys(prices).filter(isPaidPlan);
+  return plans.reverse().find((plan) => prices[plan] && priceIds.includes(prices[plan])) ?? null;
 }
 
 /** Null for events that are not about a subscription we can read. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isPaidPlan, planAllows, planWith } from "@/lib/plans/plans";
+import { bestPlan, isPaidPlan, planAllows, planWith } from "@/lib/plans/plans";
 
 describe("plans", () => {
   it("keeps paid features off the free plan", () => {
@@ -15,6 +15,11 @@ describe("plans", () => {
   it("names the cheapest plan with a feature", () => {
     expect(planWith("exports4k").id).toBe("pro");
     expect(planWith("teamSeats").id).toBe("team");
+  });
+
+  it("picks the most expensive plan held", () => {
+    expect(bestPlan(["team", "agency", "pro"])).toBe("agency");
+    expect(bestPlan([])).toBe("free");
   });
 
   it("recognizes only paid plan ids", () => {

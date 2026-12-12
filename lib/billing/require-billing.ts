@@ -22,10 +22,10 @@ export async function requireBilling(): Promise<{ user: SessionUser; config: Pad
 }
 
 export async function requireSubscription(): Promise<
-  { config: PaddleConfig; subscription: PaddleSubscription } | NextResponse
+  { user: SessionUser; config: PaddleConfig; subscription: PaddleSubscription } | NextResponse
 > {
   const billing = await requireBilling();
   if (billing instanceof NextResponse) return billing;
   const subscription = await paddleSubscription(billing.user.id);
-  return subscription ? { config: billing.config, subscription } : billingError("You have no paid plan.", 404);
+  return subscription ? { ...billing, subscription } : billingError("You have no paid plan.", 404);
 }

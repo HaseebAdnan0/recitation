@@ -1,6 +1,6 @@
 // What each plan includes: safe to import from client and server.
 
-export type PlanId = "free" | "pro" | "team";
+export type PlanId = "free" | "pro" | "team" | "agency";
 export type PaidPlanId = Exclude<PlanId, "free">;
 
 /** Days after a payment in which it is refunded in full. */
@@ -18,26 +18,48 @@ export interface Plan {
   aiMinutes: number;
   /** People on the plan, the owner included. */
   seats: number;
+  /** Autopilots running at once. */
+  autopilots: number;
   features: readonly PlanFeature[];
 }
 
 const PRO_FEATURES: readonly PlanFeature[] = ["ownBranding", "exports4k", "bulkVideos"];
 
+const TEAM_FEATURES: readonly PlanFeature[] = [...PRO_FEATURES, "teamSeats", "reviewLinks", "autopilot"];
+
+/** Every plan, cheapest first. */
 export const PLANS: Record<PlanId, Plan> = {
-  free: { id: "free", name: "Free", monthlyPrice: 0, aiMinutes: 100, seats: 1, features: [] },
-  pro: { id: "pro", name: "Pro", monthlyPrice: 8, aiMinutes: 1000, seats: 1, features: PRO_FEATURES },
+  free: { id: "free", name: "Free", monthlyPrice: 0, aiMinutes: 100, seats: 1, autopilots: 0, features: [] },
+  pro: { id: "pro", name: "Pro", monthlyPrice: 8, aiMinutes: 1000, seats: 1, autopilots: 0, features: PRO_FEATURES },
   team: {
     id: "team",
     name: "Team",
     monthlyPrice: 20,
     aiMinutes: 3000,
     seats: 5,
-    features: [...PRO_FEATURES, "teamSeats", "reviewLinks", "autopilot"],
+    autopilots: 1,
+    features: TEAM_FEATURES,
+  },
+  agency: {
+    id: "agency",
+    name: "Agency",
+    monthlyPrice: 100,
+    aiMinutes: 20_000,
+    seats: 20,
+    autopilots: 10,
+    features: TEAM_FEATURES,
   },
 };
 
+const PAID_PLANS: readonly unknown[] = Object.keys(PLANS).filter((id) => id !== "free");
+
 export function isPaidPlan(value: unknown): value is PaidPlanId {
-  return value === "pro" || value === "team";
+  return PAID_PLANS.includes(value);
+}
+
+/** The most expensive of these plans, or Free when there are none. */
+export function bestPlan(plans: readonly PlanId[]): PlanId {
+  return plans.reduce((best, plan) => (PLANS[plan].monthlyPrice > PLANS[best].monthlyPrice ? plan : best), "free");
 }
 
 export function planAllows(plan: PlanId, feature: PlanFeature): boolean {

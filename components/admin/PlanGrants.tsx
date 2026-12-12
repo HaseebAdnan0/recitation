@@ -8,7 +8,7 @@ import { PageSpinner } from "@/components/ui/Modal";
 import type { PlanGrant } from "@/lib/plans/grants";
 import { PLANS, type PaidPlanId } from "@/lib/plans/plans";
 
-const PLAN_OPTIONS = (["pro", "team"] as const).map((id) => ({ value: id, label: PLANS[id].name }));
+const PLAN_OPTIONS = (["pro", "team", "agency"] as const).map((id) => ({ value: id, label: PLANS[id].name }));
 
 async function callGrants(method: "GET" | "POST" | "DELETE", body?: object): Promise<{ grants?: PlanGrant[] }> {
   const res = await fetch("/api/admin/plans", {

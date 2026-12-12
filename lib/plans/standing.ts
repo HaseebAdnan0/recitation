@@ -1,4 +1,4 @@
-import type { PaidPlanId, PlanId } from "@/lib/plans/plans";
+import { bestPlan, planAllows, type PaidPlanId, type PlanId } from "@/lib/plans/plans";
 
 export interface Standing {
   /** The plan whose features and limits apply. */
@@ -12,11 +12,11 @@ export interface HeldPlan {
   plan: PaidPlanId;
 }
 
-/** Standing from the active plans a user holds, and the Team plan of a team they joined. */
+/** Standing from the active plans a user holds, and the plan of a team they joined. */
 export function resolveStanding(userId: number, held: HeldPlan[]): Standing {
-  const teams = held.filter(({ plan }) => plan === "team").map(({ holderId }) => Number(holderId));
+  const teams = held.filter(({ plan }) => planAllows(plan, "teamSeats")).map(({ holderId }) => Number(holderId));
   // Their own team comes first, so nobody works in two teams at once.
-  if (teams.includes(userId)) return { plan: "team", teamOwnerId: userId };
-  if (teams.length > 0) return { plan: "team", teamOwnerId: teams[0] };
-  return { plan: held.length > 0 ? "pro" : "free", teamOwnerId: null };
+  const teamOwnerId = teams.includes(userId) ? userId : (teams[0] ?? null);
+  const counted = held.filter(({ holderId }) => teamOwnerId === null || Number(holderId) === teamOwnerId);
+  return { plan: bestPlan(counted.map(({ plan }) => plan)), teamOwnerId };
 }

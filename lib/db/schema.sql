@@ -147,7 +147,7 @@ CREATE TABLE IF NOT EXISTS ai_usage (
 -- this table.
 CREATE TABLE IF NOT EXISTS subscriptions (
   user_id                BIGINT UNSIGNED NOT NULL,
-  plan                   ENUM('pro','team') NOT NULL,
+  plan                   ENUM('pro','team','agency') NOT NULL,
   source                 ENUM('paddle','grant') NOT NULL,
   active                 TINYINT(1)      NOT NULL DEFAULT 1,
   ends_at                DATETIME        NULL DEFAULT NULL,

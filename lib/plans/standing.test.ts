@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 import { resolveStanding } from "@/lib/plans/standing";
 
 describe("resolveStanding", () => {
+  it("uses the plan of the team someone works in", () => {
+    const held = [{ holderId: 1, plan: "pro" as const }, { holderId: 2, plan: "agency" as const }];
+    expect(resolveStanding(1, held)).toEqual({ plan: "agency", teamOwnerId: 2 });
+  });
+
   it("is free without any plan", () => {
     expect(resolveStanding(1, [])).toEqual({ plan: "free", teamOwnerId: null });
   });

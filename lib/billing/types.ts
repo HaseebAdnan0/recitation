@@ -11,7 +11,7 @@ export interface Subscription {
 
 export interface BillingStatus {
   /** What Paddle.js needs, or null where paid plans are not open. */
-  paddle: { clientToken: string; sandbox: boolean } | null;
+  paddle: { clientToken: string; sandbox: boolean; plansForSale: PaidPlanId[] } | null;
   /** The plan the user pays for, until it has fully ended. */
   subscription: Subscription | null;
   /** A plan an admin gave the user. */

@@ -42,7 +42,7 @@ const HEADING_CLASS = "text-center font-display text-3xl text-fg";
 
 export default function PricingPage() {
   return (
-    <main className="mx-auto w-full max-w-5xl px-5 pb-24 pt-14 sm:px-8">
+    <main className="mx-auto w-full max-w-6xl px-5 pb-24 pt-14 sm:px-8">
       <h1 className="text-center font-display text-5xl text-fg">Pick your plan</h1>
       <p className="mt-3 text-center text-muted">Start free. Upgrade when you need more.</p>
       <div className="mt-10">

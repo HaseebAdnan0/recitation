@@ -2,14 +2,14 @@
 
 import { dbQuery } from "@/lib/db/client";
 import { ensureTable } from "@/lib/db/ensure-table";
-import { isPaidPlan, type PaidPlanId, type PlanId } from "@/lib/plans/plans";
+import { bestPlan, isPaidPlan, planAllows, PLANS, type PaidPlanId, type PlanId } from "@/lib/plans/plans";
 import { resolveStanding, type HeldPlan, type Standing } from "@/lib/plans/standing";
 import { ensureTeamTables } from "@/lib/team/tables";
 
 // Mirrors lib/db/schema.sql.
 const CREATE_TABLE = `CREATE TABLE IF NOT EXISTS subscriptions (
   user_id                BIGINT UNSIGNED NOT NULL,
-  plan                   ENUM('pro','team') NOT NULL,
+  plan                   ENUM('pro','team','agency') NOT NULL,
   source                 ENUM('paddle','grant') NOT NULL,
   active                 TINYINT(1)      NOT NULL DEFAULT 1,
   ends_at                DATETIME        NULL DEFAULT NULL,
@@ -22,9 +22,19 @@ const CREATE_TABLE = `CREATE TABLE IF NOT EXISTS subscriptions (
   CONSTRAINT fk_subscription_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
 
-export function ensureSubscriptions(): Promise<unknown> {
-  return ensureTable(CREATE_TABLE);
+// Tables made before the Agency plan don't know it.
+const ADD_AGENCY = "ALTER TABLE subscriptions MODIFY plan ENUM('pro','team','agency') NOT NULL";
+
+export async function ensureSubscriptions(): Promise<void> {
+  await ensureTable(CREATE_TABLE);
+  await ensureTable(ADD_AGENCY);
 }
+
+/** SQL list of the plans that can be shared with a team. */
+export const TEAM_PLANS = Object.values(PLANS)
+  .filter(({ id }) => planAllows(id, "teamSeats"))
+  .map(({ id }) => `'${id}'`)
+  .join(",");
 
 /** SQL that is true for a subscription in force now. */
 export function isActive(table: string): string {
@@ -38,12 +48,10 @@ export async function ownPlan(userId: number): Promise<PlanId> {
     `SELECT s.plan FROM subscriptions s WHERE s.user_id = ? AND ${isActive("s")}`,
     [userId],
   );
-  const plans = rows.map((row) => row.plan).filter(isPaidPlan);
-  if (plans.includes("team")) return "team";
-  return plans.includes("pro") ? "pro" : "free";
+  return bestPlan(rows.map((row) => row.plan).filter(isPaidPlan));
 }
 
-/** A user's plan and team, counting the Team plan of someone whose team they joined. */
+/** A user's plan and team, counting the plan of someone whose team they joined. */
 export async function standingOf(userId: number): Promise<Standing> {
   await ensureSubscriptions();
   await ensureTeamTables();
@@ -53,7 +61,7 @@ export async function standingOf(userId: number): Promise<Standing> {
      UNION ALL
      SELECT s.user_id AS holderId, s.plan FROM team_members m
        JOIN subscriptions s ON s.user_id = m.owner_id
-      WHERE m.member_id = ? AND s.plan = 'team' AND ${isActive("s")}`,
+      WHERE m.member_id = ? AND s.plan IN (${TEAM_PLANS}) AND ${isActive("s")}`,
     [userId, userId],
   );
   return resolveStanding(userId, held);

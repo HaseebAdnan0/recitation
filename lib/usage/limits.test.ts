@@ -11,7 +11,7 @@ describe("quotaMessage", () => {
   });
 
   it("offers only email on the biggest plan", () => {
-    const message = quotaMessage(0, PLANS.team.aiMinutes);
+    const message = quotaMessage(0, PLANS.agency.aiMinutes);
     expect(message).not.toContain(PRICING_LINK_TEXT);
     expect(message).toContain(CONTACT_EMAIL);
   });

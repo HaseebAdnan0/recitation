@@ -6,7 +6,7 @@ import { SignInDialog } from "@/components/auth/SignInDialog";
 import { useBilling } from "@/components/billing/useBilling";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { CheckIcon } from "@/components/ui/CheckIcon";
-import { Spinner } from "@/components/ui/Modal";
+import { Modal, Spinner } from "@/components/ui/Modal";
 import { loadPaddle, postBilling } from "@/lib/billing/client";
 import { PLAN_TAGLINES, planBefore, planPoints, planPrice } from "@/lib/plans/describe";
 import { isPaidPlan, PLANS, type PaidPlanId, type Plan, type PlanId } from "@/lib/plans/plans";
@@ -20,6 +20,8 @@ export function PlanCards() {
   const { user, status, busy, error, run, settle } = useBilling();
   const [signInOpen, setSignInOpen] = useState(false);
   const [chosen, setChosen] = useState<PaidPlanId | null>(null);
+
+  const [switchingTo, setSwitchingTo] = useState<Plan | null>(null);
 
   const paddle = status?.paddle ?? null;
   const subscription = status?.subscription ?? null;
@@ -42,9 +44,7 @@ export function PlanCards() {
   }
 
   function switchTo(plan: PaidPlanId) {
-    const { name } = PLANS[plan];
-    const question = `Switch to ${name} for ${planPrice(PLANS[plan])}? Paddle charges or credits the difference for the rest of this month now.`;
-    if (!window.confirm(question)) return;
+    setSwitchingTo(null);
     setChosen(plan);
     void run(async () => {
       await postBilling("change-plan", { plan });
@@ -54,7 +54,7 @@ export function PlanCards() {
 
   function choose(plan: PaidPlanId) {
     if (!user) setSignInOpen(true);
-    else if (subscription) switchTo(plan);
+    else if (subscription) setSwitchingTo(PLANS[plan]);
     else buy(plan);
   }
 
@@ -73,9 +73,11 @@ export function PlanCards() {
 
     if (user?.plan === id) return note("Your plan");
     if (!isPaidPlan(id)) return link("/studio", "Make a video");
-    if (status && !paddle) return note("Not open yet");
+    if (status && !paddle?.plansForSale.includes(id)) return note("Not open yet");
     if (subscription?.paused || subscription?.endsAt) return link("/account", "Manage your plan");
-    if (!subscription && user?.plan === "team") return note("Included in Team");
+    if (!subscription && user && PLANS[user.plan].monthlyPrice > PLANS[id].monthlyPrice) {
+      return note(`Included in ${PLANS[user.plan].name}`);
+    }
     return (
       <Button variant={variant} disabled={!status || busy} onClick={() => choose(id)}>
         {busy && chosen === id && <Spinner className="h-4 w-4" />}
@@ -87,7 +89,7 @@ export function PlanCards() {
   return (
     <>
       {error && <p className="mb-4 text-sm text-red-300">{error}</p>}
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {Object.values(PLANS).map((plan) => {
           const isRecommended = plan.id === RECOMMENDED;
           const quiet = isRecommended ? "text-black/65" : "text-muted";
@@ -132,7 +134,30 @@ export function PlanCards() {
         })}
       </div>
       {status && !paddle && <p className="mt-4 text-sm text-muted">Paid plans are not open yet.</p>}
+      <Modal
+        open={switchingTo !== null}
+        onClose={() => setSwitchingTo(null)}
+        title={switchingTo ? `Switch to ${switchingTo.name}` : undefined}
+        className="max-w-md"
+      >
+        {switchingTo && <SwitchPlan plan={switchingTo} onSwitch={switchTo} />}
+      </Modal>
       <SignInDialog open={signInOpen} onClose={() => setSignInOpen(false)} />
     </>
+  );
+}
+
+function SwitchPlan({ plan, onSwitch }: { plan: Plan; onSwitch: (plan: PaidPlanId) => void }) {
+  const { id, name } = plan;
+  if (!isPaidPlan(id)) return null;
+  return (
+    <div className="space-y-5 p-5 text-sm">
+      <p className="text-muted">
+        {name} is {planPrice(plan)}. The difference for the rest of this month is charged or credited now.
+      </p>
+      <Button variant="primary" onClick={() => onSwitch(id)}>
+        Switch to {name}
+      </Button>
+    </div>
   );
 }

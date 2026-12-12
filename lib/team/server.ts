@@ -4,14 +4,16 @@ import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { isDuplicateKey } from "@/lib/db/errors";
 import { dbExecute, dbQuery, withTransaction } from "@/lib/db/client";
 import { lockUser } from "@/lib/db/lock-user";
-import { PLANS } from "@/lib/plans/plans";
-import { isActive, ownPlan } from "@/lib/plans/server";
+import { planAllows, PLANS, type PlanId } from "@/lib/plans/plans";
+import { isActive, ownPlan, TEAM_PLANS } from "@/lib/plans/server";
 import { ensureProjectTables, unshareProjectsOf } from "@/lib/projects/server";
 import { ensureTeamTables } from "@/lib/team/tables";
 import type { TeamOverview } from "@/lib/team/types";
 
 /** Seats to give out, the owner's own one aside. */
-const MAX_SEATS = PLANS.team.seats - 1;
+const maxSeats = (plan: PlanId) => PLANS[plan].seats - 1;
+const isTeamPlan = (plan: PlanId) => planAllows(plan, "teamSeats");
+
 const OWNER_EMAILS_PER_DAY = 20;
 const RECIPIENT_EMAILS_PER_DAY = 3;
 
@@ -21,7 +23,7 @@ interface Account {
 }
 
 const OWNER_HAS_TEAM_PLAN = `EXISTS (
-  SELECT 1 FROM subscriptions s WHERE s.user_id = m.owner_id AND s.plan = 'team' AND ${isActive("s")}
+  SELECT 1 FROM subscriptions s WHERE s.user_id = m.owner_id AND s.plan IN (${TEAM_PLANS}) AND ${isActive("s")}
 )`;
 
 export async function teamOverview(user: Account): Promise<TeamOverview> {
@@ -42,12 +44,12 @@ export async function teamOverview(user: Account): Promise<TeamOverview> {
     ),
   ]);
   const joined = others.find(({ member_id }) => member_id !== null);
-  const ownsTeam = plan === "team" || seats.length > 0;
+  const ownsTeam = isTeamPlan(plan) || seats.length > 0;
   return {
     owned: ownsTeam
       ? {
-          active: plan === "team",
-          maxSeats: MAX_SEATS,
+          active: isTeamPlan(plan),
+          maxSeats: maxSeats(plan),
           seats: seats.map(({ id, email, member_id }) => ({ id, email, joined: member_id !== null })),
         }
       : null,
@@ -58,6 +60,13 @@ export async function teamOverview(user: Account): Promise<TeamOverview> {
   };
 }
 
+/** Whether everyone already on the owner's team would fit a plan. */
+export async function teamFits(ownerId: number, plan: PlanId): Promise<boolean> {
+  await ensureTeamTables();
+  const [row] = await dbQuery<{ seats: number }>("SELECT COUNT(*) AS seats FROM team_members WHERE owner_id = ?", [ownerId]);
+  return !isTeamPlan(plan) || Number(row.seats) <= maxSeats(plan);
+}
+
 export type InviteOutcome = "no-plan" | "own-email" | "full" | "already-joined" | "invited" | "invited-no-email";
 
 /**
@@ -66,7 +75,8 @@ export type InviteOutcome = "no-plan" | "own-email" | "full" | "already-joined" 
  */
 export async function inviteToTeam(owner: Account, email: string): Promise<InviteOutcome> {
   if (email === owner.email) return "own-email";
-  if ((await ownPlan(owner.id)) !== "team") return "no-plan";
+  const plan = await ownPlan(owner.id);
+  if (!isTeamPlan(plan)) return "no-plan";
   await ensureTeamTables();
   // Outside the transaction: the range this locks would deadlock with other owners inviting.
   await dbExecute("DELETE FROM team_invite_emails WHERE owner_id = ? AND sent_at < NOW() - INTERVAL 1 DAY", [owner.id]);
@@ -78,7 +88,7 @@ export async function inviteToTeam(owner: Account, email: string): Promise<Invit
     const existing = seats.find((seat) => seat.email === email);
     if (existing && existing.member_id !== null) return "already-joined";
     if (!existing) {
-      if (seats.length >= MAX_SEATS) return "full";
+      if (seats.length >= maxSeats(plan)) return "full";
       await conn.execute("INSERT INTO team_members (owner_id, email) VALUES (?, ?)", [owner.id, email]);
     }
     return (await countInviteEmail(conn, owner.id, email)) ? "invited" : "invited-no-email";
@@ -126,7 +136,7 @@ export type AcceptOutcome = "joined" | "not-found" | "owns-team" | "in-team";
 
 /** Join the team of an invitation sent to this user's email. */
 export async function acceptInvitation(user: Account, seatId: number): Promise<AcceptOutcome> {
-  if ((await ownPlan(user.id)) === "team") return "owns-team";
+  if (isTeamPlan(await ownPlan(user.id))) return "owns-team";
   await ensureTeamTables();
   try {
     const { affectedRows } = await dbExecute(

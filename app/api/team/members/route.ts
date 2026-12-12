@@ -10,10 +10,10 @@ export const runtime = "nodejs";
 type Refusal = Exclude<InviteOutcome, "invited" | "invited-no-email">;
 
 const REFUSALS: Record<Refusal, { error: string; status: number }> = {
-  "no-plan": { error: "You need the Team plan to add people.", status: 403 },
+  "no-plan": { error: "You need the Team or Agency plan to add people.", status: 403 },
   "own-email": { error: "You are already on your own team. Enter someone else's email.", status: 400 },
   full: {
-    error: `Your team has no free seats. The Team plan has ${PLANS.team.seats}, you included. Remove someone first.`,
+    error: `Your team has no free seats. Team has ${PLANS.team.seats} and Agency has ${PLANS.agency.seats}, you included.`,
     status: 409,
   },
   "already-joined": { error: "This person is already on your team.", status: 409 },

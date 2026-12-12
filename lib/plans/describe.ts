@@ -6,13 +6,13 @@ const FEATURE_LABELS: Record<PlanFeature, string> = {
   ownBranding: "Your own branding on videos",
   exports4k: "4K videos",
   bulkVideos: "Make many videos at once",
-  teamSeats: `${PLANS.team.seats} people sharing the plan`,
+  teamSeats: "A team sharing the plan",
   reviewLinks: "Links for others to review a video",
   autopilot: "Autopilot: a month of videos planned for you",
 };
 
-/** The comparison shows seats as a number instead. */
-const COMPARED_FEATURES = PLANS.team.features.filter((feature) => feature !== "teamSeats");
+/** The comparison shows seats and autopilots as numbers instead. */
+const COMPARED_FEATURES = PLANS.team.features.filter((feature) => feature !== "teamSeats" && feature !== "autopilot");
 
 const FREE_POINTS = ["Make and download videos", "Post to YouTube and Instagram"];
 
@@ -23,6 +23,7 @@ export const PLAN_TAGLINES: Record<PlanId, string> = {
   free: "For making videos now and then",
   pro: "For posting every week",
   team: "For channels and teams",
+  agency: "For many channels at once",
 };
 
 const PLAN_ORDER = Object.values(PLANS);
@@ -41,8 +42,13 @@ export function planPoints(plan: Plan): string[] {
   const minutes = `Find ayahs in ${minutesText(plan)} minutes of recordings a month`;
   const before = planBefore(plan);
   if (!before) return [...FREE_POINTS, minutes];
-  const added = plan.features.filter((feature) => !before.features.includes(feature));
-  return [minutes, ...added.map((feature) => FEATURE_LABELS[feature])];
+  const added = plan.features.filter((feature) => !before.features.includes(feature) && feature !== "teamSeats");
+  return [
+    minutes,
+    ...(plan.seats > before.seats ? [`${plan.seats} people sharing the plan`] : []),
+    ...added.map((feature) => FEATURE_LABELS[feature]),
+    ...(plan.autopilots > 1 ? [`${plan.autopilots} autopilots`] : []),
+  ];
 }
 
 export interface ComparisonRow {
@@ -62,6 +68,7 @@ export const PLAN_COMPARISON: ComparisonRow[] = [
   forEachPlan("People", ({ seats }) => String(seats)),
   ...FREE_POINTS.map((label) => forEachPlan(label, () => true)),
   ...COMPARED_FEATURES.map((feature) => forEachPlan(FEATURE_LABELS[feature], ({ features }) => features.includes(feature))),
+  forEachPlan("Autopilots", ({ autopilots }) => (autopilots > 0 ? String(autopilots) : false)),
 ];
 
 export function planPrice(plan: Plan): string {

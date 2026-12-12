@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
     return billingError("You already have a paid plan. Change it on your account page.", 409);
   }
   const current = await ownPlan(user.id);
-  if (current === plan || current === "team") {
+  if (PLANS[current].monthlyPrice >= PLANS[plan].monthlyPrice) {
     return billingError(`You already have ${PLANS[current].name} for free.`, 409);
   }
 

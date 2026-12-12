@@ -77,6 +77,12 @@ export async function hasUnfinishedSubscription(config: PaddleConfig, customerId
   return subscriptions.some((subscription) => subscription.custom_data?.user_id === String(userId));
 }
 
+function itemFor({ prices }: PaddleConfig, plan: PaidPlanId) {
+  const price = prices[plan];
+  if (!price) throw new Error(`No Paddle price is set for the ${plan} plan.`);
+  return { price_id: price, quantity: 1 };
+}
+
 /** Start a purchase for the checkout to finish. Paddle copies the custom data to the subscription. */
 export async function createCheckout(
   config: PaddleConfig,
@@ -85,7 +91,7 @@ export async function createCheckout(
   plan: PaidPlanId,
 ): Promise<string> {
   const transaction = await paddle<{ id: string }>(config, "POST", "/transactions", {
-    items: [{ price_id: config.prices[plan], quantity: 1 }],
+    items: [itemFor(config, plan)],
     customer_id: customerId,
     custom_data: ownerData(userId, config.apiKey),
   });
@@ -94,7 +100,7 @@ export async function createCheckout(
 
 export async function changePlan(config: PaddleConfig, subscriptionId: string, plan: PaidPlanId): Promise<void> {
   await paddle(config, "PATCH", `/subscriptions/${subscriptionId}`, {
-    items: [{ price_id: config.prices[plan], quantity: 1 }],
+    items: [itemFor(config, plan)],
     proration_billing_mode: "prorated_immediately",
     on_payment_failure: "prevent_change",
   });
