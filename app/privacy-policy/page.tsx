@@ -172,6 +172,10 @@ export default function PrivacyPage() {
             detection.
           </li>
           <li>
+            <span className="text-fg">Lectures you caption:</span> the audio of the talk, its transcript and, when you
+            ask for one, its English translation.
+          </li>
+          <li>
             <span className="text-fg">Text you ask AI to write:</span> when you press Write with AI, the surah and ayah
             numbers, their translation and the reciter&apos;s name.
           </li>
@@ -416,6 +420,11 @@ export default function PrivacyPage() {
             to an AI model when you press Write with AI.
           </li>
           <li>
+            <span className="text-fg">Lecture captions:</span> the audio of a talk you caption goes to AssemblyAI to be
+            transcribed. When you ask for an English translation, the transcript goes through OpenRouter to an AI model to
+            be translated. Each handles it under its own policy.
+          </li>
+          <li>
             <span className="text-fg">
               Google Fonts, Quran audio providers, the Internet Archive, Pexels and unpkg:
             </span>{" "}
@@ -460,6 +469,11 @@ export default function PrivacyPage() {
           </li>
           <li>
             <span className="text-fg">Audio sent for timing:</span> used for the request and not published.
+          </li>
+          <li>
+            <span className="text-fg">Lectures you caption:</span> the audio is used only to make your captions. We keep
+            neither it, its transcript nor its translation once the request ends; the captions stay in your browser, and
+            we keep only the minutes counted towards your plan.
           </li>
           <li>
             <span className="text-fg">Google access token:</span> in the memory of the open page only, until you close
