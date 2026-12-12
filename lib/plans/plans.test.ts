@@ -12,6 +12,13 @@ describe("plans", () => {
     expect(planAllows("pro", "reviewLinks")).toBe(false);
   });
 
+  it("starts channel pages at Pro and keeps client approval to Agency", () => {
+    expect(planAllows("free", "channelPage")).toBe(false);
+    expect(planAllows("pro", "channelPage")).toBe(true);
+    expect(planAllows("team", "clientApproval")).toBe(false);
+    expect(planAllows("agency", "clientApproval")).toBe(true);
+  });
+
   it("names the cheapest plan with a feature", () => {
     expect(planWith("exports4k").id).toBe("pro");
     expect(planWith("teamSeats").id).toBe("team");
