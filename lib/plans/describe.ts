@@ -6,6 +6,7 @@ const FEATURE_LABELS: Record<PlanFeature, string> = {
   ownBranding: "Your own branding on videos",
   exports4k: "4K videos",
   bulkVideos: "Make many videos at once",
+  spokenTranslation: "Translation read aloud after each ayah",
   teamSeats: "A team sharing the plan",
   reviewLinks: "Links for others to review a video",
   autopilot: "Autopilot: a month of videos planned for you",

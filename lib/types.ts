@@ -266,6 +266,8 @@ export interface StudioConfig {
   /** Logo and end screen text. Null is AyahTV's; undefined, the account's own once it loads. */
   branding?: Branding | null;
   translationId: number;
+  /** Who reads the translation after each ayah. Off when missing. */
+  spokenVoiceId?: string | null;
   translationSize: number;
   translationFont: TranslationFont;
   /** Hex colour, e.g. "#ffffff". */
