@@ -286,6 +286,7 @@ CREATE TABLE IF NOT EXISTS posted_videos (
   KEY idx_posted_plan_item (plan_item_id),
   CONSTRAINT fk_posted_user      FOREIGN KEY (user_id)      REFERENCES users(id)      ON DELETE CASCADE,
   CONSTRAINT fk_posted_plan_item FOREIGN KEY (plan_item_id) REFERENCES plan_items(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- A series of videos planned a month at a time, with its posting times kept in
 -- the zone they were chosen in. The app also creates this table.
@@ -307,4 +308,13 @@ CREATE TABLE IF NOT EXISTS autopilots (
   PRIMARY KEY (id),
   KEY idx_autopilot_user (user_id, created_at),
   CONSTRAINT fk_autopilot_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Each account's masjid: its name, logo and imam, put on clips made in Masjid mode.
+CREATE TABLE IF NOT EXISTS masjids (
+  user_id    BIGINT UNSIGNED NOT NULL,
+  data_json  MEDIUMTEXT      NOT NULL,
+  updated_at TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id),
+  CONSTRAINT fk_masjid_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

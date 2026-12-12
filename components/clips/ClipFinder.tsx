@@ -1,33 +1,34 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { AlignmentResult, BackgroundAsset, RecitedPassage, SpokenWord, StudioSource, SurahMeta } from "@/lib/types";
-import type { FeatureTrack } from "@/lib/clips/features";
+import type { SurahMeta } from "@/lib/types";
+import { analyseUpload, type Analysis } from "@/lib/clips/analyse-upload";
 import { findClips, type Clip, type ClipLength } from "@/lib/clips/score";
 import { spanAllowed, type RangeMode, type TimeRange } from "@/lib/clips/ranges";
-import { analyseRecitation, downloadRecitation, extractSpeechPieces, videoPoster, type SpeechPiece } from "@/lib/clips/media";
-import { clipToSegments, nextSegmentId } from "@/lib/clips/to-segments";
+import { analyseRecitation, downloadRecitation } from "@/lib/clips/media";
+import { clipsProject, recordingSource, recordingVideo } from "@/lib/clips/studio-project";
 import { proxied } from "@/lib/proxy-hosts";
-import { registerLocalMedia } from "@/lib/render/media";
 import {
   DEFAULT_RECITER_ID,
   getChapterAudio,
-  getChapterTranslation,
   getReciters,
   getSurah,
   getSurahs,
 } from "@/lib/quran/api";
-import type { AyahSegment } from "@/lib/quran/segments";
 import { useStudio } from "@/lib/store";
+import { useChapterTranslations } from "@/hooks/useChapterTranslations";
+import { useClipPreview } from "@/hooks/useClipPreview";
+import { useRecordingFile } from "@/hooks/useRecordingFile";
 import { useManySurahWords } from "@/hooks/useSurahWords";
-import { clamp, cn, range } from "@/lib/utils";
+import { clamp, range } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
 import { Eyebrow, Segmented } from "@/components/ui/controls";
 import { Spinner } from "@/components/ui/Modal";
 import { pathWithParams, useUrlParams } from "@/hooks/useUrlParams";
 import { ShareLink } from "@/components/ui/ShareLink";
 import { ShareClipAudio } from "@/components/clips/ShareClipAudio";
+import { AnalysisSteps, NO_PROGRESS, type AnalysisStep } from "@/components/clips/AnalysisSteps";
 import { ClipCard, type TranslatedAyah } from "@/components/clips/ClipCard";
 import { RangePicker } from "@/components/clips/RangePicker";
 import { ClipLengthPicker, DEFAULT_CLIP_LENGTH } from "@/components/clips/ClipLengthPicker";
@@ -70,45 +71,10 @@ const CLIP_COUNT = 6;
 const MIN_CLIP_MS = 1000;
 const DETECT_SURAH = 0;
 
-type Step = "download" | "extract" | "transcribe" | "analyse";
-const STEPS: Record<Source, Step[]> = {
+const STEPS: Record<Source, AnalysisStep[]> = {
   upload: ["extract", "transcribe", "analyse"],
   reciter: ["download", "analyse"],
 };
-const NO_PROGRESS: Record<Step, number> = { download: 0, extract: 0, transcribe: 0, analyse: 0 };
-const STEP_LABEL: Record<Step, string> = {
-  download: "Downloading the recitation",
-  extract: "Extracting the audio",
-  transcribe: "Transcribing and matching ayahs",
-  analyse: "Analysing the audio",
-};
-
-interface Analysis {
-  /** Every passage recited, in recording order. */
-  passages: RecitedPassage[];
-  spoken?: SpokenWord[];
-  track: FeatureTrack;
-  warnings: string[];
-  /** Why no clips can be cut, when word timings are missing. */
-  unavailable?: string;
-}
-
-async function requestAlignment(pieces: SpeechPiece[], manual: AyahSegment | null) {
-  const body = new FormData();
-  for (const piece of pieces) {
-    body.append("audio", piece.audio);
-    body.append("offsetMs", String(piece.offsetMs));
-  }
-  if (manual) {
-    body.set("segments", JSON.stringify([manual]));
-  }
-  const res = await fetch("/api/align", { method: "POST", body });
-  if (!res.ok) {
-    const data = (await res.json().catch(() => null)) as { error?: string } | null;
-    throw new Error(data?.error ?? `Transcription failed (error ${res.status}). Try again.`);
-  }
-  return (await res.json()) as AlignmentResult;
-}
 
 interface ClipSpan {
   startMs: number;
@@ -139,8 +105,7 @@ export function ClipFinder() {
   const [shared] = useState(() => searchFromParams(params));
   const [source, setSource] = useState<Source>(shared ? "reciter" : "upload");
   const [reciterId, setReciterId] = useState(shared?.reciterId ?? DEFAULT_RECITER_ID);
-  const [file, setFile] = useState<File | null>(null);
-  const [fileUrl, setFileUrl] = useState<string | null>(null);
+  const { file, fileUrl, setFile, handToStudio } = useRecordingFile();
   const [surahChoice, setSurahChoice] = useState(shared?.surah ?? DETECT_SURAH);
   const [from, setFrom] = useState(shared?.from ?? 1);
   const [to, setTo] = useState(shared?.to ?? 1);
@@ -152,26 +117,11 @@ export function ClipFinder() {
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [rangeMode, setRangeMode] = useState<RangeMode>("all");
   const [ranges, setRanges] = useState<TimeRange[]>([]);
-  /** The clip last played or sought, by its suggestion key, and where in it. */
-  const [active, setActive] = useState<{ key: string; positionMs: number } | null>(null);
-  const [playing, setPlaying] = useState(false);
-  const [translations, setTranslations] = useState<Map<number, Map<number, string>>>(new Map());
+  const { audioRef, onPause, isPlaying, positionIn, toggle, seek, stop: stopPreview } = useClipPreview();
   const [opening, setOpening] = useState<number | "combine" | null>(null);
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
   const [adjusted, setAdjusted] = useState<Record<string, ClipSpan>>({});
   const [tourOpen, setTourOpen] = useState(false);
-  const audioRef = useRef<HTMLAudioElement>(null);
-  // Set once a clip hands the uploaded video to the Studio as its background;
-  // from then on the Studio owns the object URL, so it must not be revoked here.
-  const handedOffRef = useRef(false);
-  const stopAtRef = useRef(0);
-  const startAtRef = useRef(0);
-
-  useEffect(() => {
-    return () => {
-      if (fileUrl && !handedOffRef.current) URL.revokeObjectURL(fileUrl);
-    };
-  }, [fileUrl]);
 
   // An uploaded file can't be put in a link, so only a reciter's recording is.
   const isShareable = source === "reciter" && surahChoice !== DETECT_SURAH;
@@ -200,22 +150,7 @@ export function ClipFinder() {
   }, [analysis, surahWords, length, rangeMode, ranges]);
   const clips = suggestions.map((clip) => ({ ...clip, ...adjusted[clipKey(clip)] }));
 
-  const passageSurahs = [...new Set(analysis?.passages.map((p) => p.surah) ?? [])].join(",");
-  useEffect(() => {
-    if (!passageSurahs) return;
-    let cancelled = false;
-    const surahNumbers = passageSurahs.split(",").map(Number);
-    Promise.all(surahNumbers.map((n) => getChapterTranslation(n, translationId)))
-      .then((maps) => {
-        if (!cancelled) setTranslations(new Map(surahNumbers.map((n, i) => [n, maps[i]])));
-      })
-      .catch(() => {
-        if (!cancelled) setTranslations(new Map());
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [passageSurahs, translationId]);
+  const translations = useChapterTranslations(analysis?.passages.map((p) => p.surah) ?? [], translationId);
 
   function clipTranslation(clip: Clip): TranslatedAyah[] | null {
     const bySurah = translations.get(clip.surah);
@@ -225,11 +160,6 @@ export function ClipFinder() {
       text: bySurah.get(number) ?? "",
     }));
   }
-
-  /** Transcription reports no progress, so it shows half-full and pulsing while it runs. */
-  const transcribing = progress.extract >= 1 && progress.transcribe < 1;
-  const stepFill = (step: Step) =>
-    step === "transcribe" ? (progress.transcribe >= 1 ? 1 : transcribing ? 0.5 : 0) : progress[step];
 
   const chosenSurah = surahChoice === DETECT_SURAH ? undefined : getSurah(surahChoice);
   /** What still has to be chosen before clips can be found. */
@@ -245,10 +175,6 @@ export function ClipFinder() {
   function loadFile(picked: File | null) {
     stopPreview();
     setFile(picked);
-    handedOffRef.current = false;
-    const url = picked ? URL.createObjectURL(picked) : null;
-    if (url && picked) registerLocalMedia(url, picked);
-    setFileUrl(url);
     setAnalysis(null);
     setAdjusted({});
     setSelectedKeys([]);
@@ -276,32 +202,6 @@ export function ClipFinder() {
     setSurahChoice(n);
     setFrom(1);
     setTo(getSurah(n)?.versesCount ?? 1);
-  }
-
-  /** Match an uploaded recording to its ayahs, and listen to it. */
-  async function analyseUpload(upload: File): Promise<Analysis> {
-    const manual = chosenSurah ? { surah: chosenSurah.number, fromAyah: from, toAyah: to } : null;
-    const alignment = extractSpeechPieces(upload, (p) => setProgress((s) => ({ ...s, extract: p }))).then(
-      (pieces) => {
-        setProgress((s) => ({ ...s, extract: 1 }));
-        return requestAlignment(pieces, manual);
-      },
-    );
-    const features = analyseRecitation(upload, (p) => setProgress((s) => ({ ...s, analyse: p })));
-    const [aligned, { track }] = await Promise.all([alignment, features]);
-    const passages =
-      aligned.passages ?? (aligned.passage ? [{ ...aligned.passage, verses: aligned.verses }] : []);
-    if (passages.length === 0) throw new Error("No surah matches this recitation. Choose the surah and ayahs yourself, then try again.");
-    return {
-      passages,
-      spoken: aligned.spoken,
-      track,
-      warnings: aligned.warnings ?? [],
-      unavailable:
-        aligned.provider === "mock"
-          ? "Finding clips needs word timings from automatic transcription. Set ASSEMBLYAI_API_KEY on the server and try again."
-          : undefined,
-    };
   }
 
   /** Listen to a reciter's recording, whose word timings are already known. */
@@ -332,101 +232,21 @@ export function ClipFinder() {
     setAdjusted({});
     setSelectedKeys([]);
     setProgress(NO_PROGRESS);
+    const manual = chosenSurah ? { surah: chosenSurah.number, fromAyah: from, toAyah: to } : null;
     try {
       setAnalysis(
-        source === "reciter" ? await analyseReciter(chosenSurah!) : await analyseUpload(file!),
+        source === "reciter"
+          ? await analyseReciter(chosenSurah!)
+          : await analyseUpload(file!, {
+              manual,
+              onProgress: (step, fraction) => setProgress((s) => ({ ...s, [step]: fraction })),
+            }),
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Analysis failed. Try again.");
     } finally {
       setWorking(false);
     }
-  }
-
-  function stopPreview() {
-    audioRef.current?.pause();
-    setPlaying(false);
-  }
-
-  function positionIn(key: string): number {
-    return active?.key === key ? active.positionMs : 0;
-  }
-
-  function togglePlay(key: string, clip: Clip) {
-    const audio = audioRef.current;
-    if (!audio) return;
-    if (playing && active?.key === key) {
-      stopPreview();
-      return;
-    }
-    const durationMs = clip.endMs - clip.startMs;
-    const resumeAt = positionIn(key);
-    const positionMs = resumeAt >= durationMs ? 0 : resumeAt;
-    startAtRef.current = clip.startMs;
-    stopAtRef.current = clip.endMs / 1000;
-    audio.currentTime = (clip.startMs + positionMs) / 1000;
-    setActive({ key, positionMs });
-    void audio.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
-  }
-
-  function seek(key: string, clip: Clip, positionMs: number) {
-    const audio = audioRef.current;
-    if (playing && active?.key !== key) stopPreview();
-    setActive({ key, positionMs });
-    if (audio && playing && active?.key === key) audio.currentTime = (clip.startMs + positionMs) / 1000;
-  }
-
-  // Checked every frame so playback stops on the clip's last word and the slider moves
-  // smoothly. Browsers pause animation frames in hidden tabs, so a timer and
-  // `timeupdate` also stop playback there.
-  useEffect(() => {
-    const audio = audioRef.current;
-    if (!playing || !audio) return;
-    let frame = 0;
-    let timer = 0;
-    const check = () => {
-      const reachedEnd = audio.currentTime >= stopAtRef.current;
-      if (reachedEnd) audio.pause();
-      const positionMs = Math.min(audio.currentTime, stopAtRef.current) * 1000 - startAtRef.current;
-      setActive((current) => (current ? { ...current, positionMs } : current));
-      return reachedEnd;
-    };
-    const onFrame = () => {
-      if (!check()) frame = requestAnimationFrame(onFrame);
-    };
-    const scheduleStop = () => {
-      window.clearTimeout(timer);
-      const remainingMs = ((stopAtRef.current - audio.currentTime) * 1000) / (audio.playbackRate || 1);
-      timer = window.setTimeout(check, Math.max(0, remainingMs));
-    };
-    frame = requestAnimationFrame(onFrame);
-    scheduleStop();
-    audio.addEventListener("timeupdate", check);
-    audio.addEventListener("seeked", scheduleStop);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.clearTimeout(timer);
-      audio.removeEventListener("timeupdate", check);
-      audio.removeEventListener("seeked", scheduleStop);
-    };
-  }, [playing]);
-
-  /** The uploaded video itself, synced 1:1 with the full uncut recording, or null for audio files. */
-  async function clipBackground(clip: Clip): Promise<BackgroundAsset | null> {
-    if (!file || !fileUrl || !file.type.startsWith("video/")) return null;
-    const poster = await videoPoster(file, clip.startMs / 1000).catch(() => null);
-    if (!poster) return null;
-    return {
-      id: `clip-${clip.startMs}`,
-      source: "upload",
-      type: "video",
-      previewImage: poster.dataUrl,
-      url: fileUrl,
-      width: poster.width,
-      height: poster.height,
-      // Keep syncOffsetSec at 0 because timestamps stay in the original recording's coordinate space.
-      syncOffsetSec: 0,
-    };
   }
 
   function toggleSelectClip(key: string) {
@@ -444,51 +264,16 @@ export function ClipFinder() {
     if (!file || !fileUrl || !analysis || chosen.length === 0) return;
     setOpening(marker);
     try {
-      const sourceId = nextSegmentId("src");
-      const durationMs = Math.round(analysis.track.loudnessDb.length * analysis.track.hopSec * 1000);
-      const studioSource: StudioSource = {
-        id: sourceId,
-        kind: source === "reciter" ? "reciter" : "custom",
-        url: fileUrl,
-        name: file.name,
-        reciterId: source === "reciter" ? reciterId : undefined,
-        durationMs: durationMs > 0 ? durationMs : undefined,
-        availableTimings: analysis.passages.flatMap((p) => p.verses),
-        spoken: analysis.spoken,
-      };
-
-      const segments = chosen.flatMap((clip) => {
-        const passage = analysis.passages[clip.source];
-        if (!passage) return [];
-        return clipToSegments(clip, passage.verses, sourceId);
-      });
-      if (segments.length === 0) throw new Error("No ayah is recited between these times.");
-
-      const background = await clipBackground(chosen[0]);
-      const storedSuggestions = clips
-        .map((clip) => {
-          const passage = analysis.passages[clip.source];
-          return passage ? { clip, sourceId, passageVerses: passage.verses } : null;
-        })
-        .filter((x): x is NonNullable<typeof x> => x !== null);
-
-      const firstSurah = getSurah(chosen[0].surah);
-      const title =
-        chosen.length === 1 && firstSurah
-          ? `${firstSurah.nameSimple} ${segments[0].ayah} to ${segments[segments.length - 1].ayah}`
-          : `${chosen.length} combined clips`;
+      const studioSource = recordingSource(
+        { file, url: fileUrl, reciterId: source === "reciter" ? reciterId : undefined },
+        analysis,
+      );
+      const project = clipsProject({ chosen, suggestions: clips, passages: analysis.passages, source: studioSource });
+      const background = await recordingVideo(file, fileUrl, chosen[0].startMs);
 
       stopPreview();
-      // Hand ownership of fileUrl to the Studio so unmount cleanup does not revoke it.
-      handedOffRef.current = true;
-      setTimelineProject({
-        surahNumber: chosen[0].surah,
-        sources: [studioSource],
-        segments,
-        title,
-        clipSuggestions: storedSuggestions,
-        background: background ?? undefined,
-      });
+      handToStudio();
+      setTimelineProject({ ...project, background: background ?? undefined });
       router.push("/studio");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Preparing this clip failed. Try again.");
@@ -623,27 +408,7 @@ export function ClipFinder() {
         </div>
       </section>
 
-      {working && (
-        <section className="card space-y-3 p-5">
-          {STEPS[source].map((step) => (
-            <div key={step} className="space-y-1.5">
-              <div className="flex justify-between text-xs text-muted">
-                <span>{STEP_LABEL[step]}</span>
-                {step !== "transcribe" && <span>{Math.round(progress[step] * 100)}%</span>}
-              </div>
-              <div className="h-1 overflow-hidden rounded-full bg-surface-2">
-                <div
-                  className={cn(
-                    "h-full rounded-full bg-emerald transition-[width]",
-                    step === "transcribe" && transcribing && "animate-pulse",
-                  )}
-                  style={{ width: `${Math.round(stepFill(step) * 100)}%` }}
-                />
-              </div>
-            </div>
-          ))}
-        </section>
-      )}
+      {working && <AnalysisSteps steps={STEPS[source]} progress={progress} />}
 
       {analysis && (
         <section className="space-y-4">
@@ -711,14 +476,14 @@ export function ClipFinder() {
                       rank={index + 1}
                       clip={clip}
                       surah={getSurah(clip.surah)!}
-                      playing={playing && active?.key === key}
+                      playing={isPlaying(key)}
                       positionMs={positionIn(key)}
                       opening={opening === index}
                       selected={selectedKeys.includes(key)}
                       onToggleSelect={() => toggleSelectClip(key)}
                       translation={clipTranslation(clip)}
                       onAdjust={(span) => adjustClip(suggestions[index], span)}
-                      onPlay={() => togglePlay(key, clip)}
+                      onPlay={() => toggle(key, clip)}
                       onSeek={(positionMs) => seek(key, clip, positionMs)}
                       onOpen={() => openInStudio(index, clip)}
                       share={
@@ -742,7 +507,7 @@ export function ClipFinder() {
       )}
 
       {fileUrl && (
-        <audio ref={audioRef} src={fileUrl} onPause={() => setPlaying(false)} hidden />
+        <audio ref={audioRef} src={fileUrl} onPause={onPause} hidden />
       )}
 
       <GuidedTour

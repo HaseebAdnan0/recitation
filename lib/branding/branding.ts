@@ -38,7 +38,7 @@ const SIGNATURES: Record<string, RegExp> = {
 };
 
 /** Why an image can't be a logo, or null when it can. */
-function logoProblem(image: unknown): string | null {
+export function logoProblem(image: unknown): string | null {
   const notAnImage = "Use a PNG, JPG or WebP logo.";
   // Checked before the pattern, so a huge string is never searched.
   if (typeof image !== "string") return notAnImage;

@@ -6,6 +6,7 @@
 //   offsetMs:   number (one per audio piece: where it starts in the recording)
 //   segments:   JSON [{surah, fromAyah, toAyah}], the ayahs recited in order,
 //               or omitted to detect them from the speech
+//   feature:    the paid feature asking, refused when the plan lacks it
 //   durationMs: number (client-measured audio duration; used for the mock path)
 //
 // With OPENROUTER_API_KEY (Cohere Transcribe 2 Nano) or ASSEMBLYAI_API_KEY set →
@@ -40,6 +41,7 @@ import {
 } from "@/lib/align/detect-passage";
 import { requireUser } from "@/lib/auth/require-user";
 import { isDbConfigured } from "@/lib/db/client";
+import { planAllows, planWith } from "@/lib/plans/plans";
 import { audioSeconds } from "@/lib/usage/audio-length";
 import { quotaMessage } from "@/lib/usage/limits";
 import { reserveAiTime } from "@/lib/usage/server";
@@ -221,6 +223,10 @@ export async function POST(req: NextRequest) {
     form = await req.formData();
   } catch {
     return badRequest("Expected multipart/form-data");
+  }
+
+  if (user && form.get("feature") === "masjidMode" && !planAllows(user.plan, "masjidMode")) {
+    return NextResponse.json({ error: `Masjid mode needs the ${planWith("masjidMode").name} plan.` }, { status: 403 });
   }
 
   const audio = form.getAll("audio");

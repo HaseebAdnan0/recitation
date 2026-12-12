@@ -35,6 +35,7 @@ export function ClipCard({
   opening,
   selected,
   onToggleSelect,
+  selectLabels = { on: "Selected to combine", off: "Select to combine" },
   translation,
   onAdjust,
   onPlay,
@@ -52,9 +53,11 @@ export function ClipCard({
   /** Whether this clip is checked for combining with other clips. */
   selected?: boolean;
   onToggleSelect?: () => void;
+  selectLabels?: { on: string; off: string };
   /** Null while the translation loads. */
   translation: TranslatedAyah[] | null;
-  onAdjust: (span: { startMs: number; endMs: number }) => void;
+  /** Left out where the edges must stay at ayah ends. */
+  onAdjust?: (span: { startMs: number; endMs: number }) => void;
   onPlay: () => void;
   onSeek: (positionMs: number) => void;
   onOpen: () => void;
@@ -77,19 +80,21 @@ export function ClipCard({
         <span className="ml-auto text-xs text-muted tabular-nums">{(durationMs / 1000).toFixed(1)}s</span>
       </header>
 
-      <div className="flex items-center gap-2 text-xs text-muted">
-        <TimestampInput
-          label="Clip start"
-          valueMs={clip.startMs}
-          onChange={(startMs) => onAdjust({ startMs, endMs: clip.endMs })}
-        />
-        to
-        <TimestampInput
-          label="Clip end"
-          valueMs={clip.endMs}
-          onChange={(endMs) => onAdjust({ startMs: clip.startMs, endMs })}
-        />
-      </div>
+      {onAdjust && (
+        <div className="flex items-center gap-2 text-xs text-muted">
+          <TimestampInput
+            label="Clip start"
+            valueMs={clip.startMs}
+            onChange={(startMs) => onAdjust({ startMs, endMs: clip.endMs })}
+          />
+          to
+          <TimestampInput
+            label="Clip end"
+            valueMs={clip.endMs}
+            onChange={(endMs) => onAdjust({ startMs: clip.startMs, endMs })}
+          />
+        </div>
+      )}
 
       <div className="flex items-center gap-3">
         <Button size="sm" variant="secondary" onClick={onPlay} className="w-16 justify-center">
@@ -158,7 +163,7 @@ export function ClipCard({
             variant={selected ? "emerald" : "secondary"}
             onClick={onToggleSelect}
           >
-            {selected ? "Selected to combine" : "Select to combine"}
+            {selected ? selectLabels.on : selectLabels.off}
           </Button>
         )}
         {share}

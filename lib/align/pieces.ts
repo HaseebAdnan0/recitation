@@ -14,3 +14,9 @@ export function pieceSpans(durationMs: number): Array<{ startMs: number; endMs: 
   }
   return spans;
 }
+
+/** Minutes a recording counts for, each piece's overlap included. */
+export function billedMinutes(durationMs: number): number {
+  const billedMs = pieceSpans(durationMs).reduce((total, { startMs, endMs }) => total + endMs - startMs, 0);
+  return Math.ceil(billedMs / 60_000);
+}

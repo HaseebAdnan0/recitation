@@ -81,16 +81,19 @@ function fileNamePart(text: string): string {
   return plain.replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "");
 }
 
-/** Every video to make, all of one size, then of one translation, before the next. No two share a file name. */
+/** The videos to make from one timeline. */
 export function planJobs(
   segments: TimelineSegment[],
-  {
-    sizes,
-    ayahsPerVideo,
-    translationIds,
-  }: { sizes: AspectRatio[]; ayahsPerVideo: number | null; translationIds?: number[] },
+  { ayahsPerVideo, ...versions }: { sizes: AspectRatio[]; ayahsPerVideo: number | null; translationIds?: number[] },
 ): BatchJob[] {
-  const videos = splitByAyahs(segments, ayahsPerVideo);
+  return jobsForVideos(splitByAyahs(segments, ayahsPerVideo), versions);
+}
+
+/** Every video to make, all of one size, then of one translation, before the next. No two share a file name. */
+export function jobsForVideos(
+  videos: TimelineSegment[][],
+  { sizes, translationIds }: { sizes: AspectRatio[]; translationIds?: number[] },
+): BatchJob[] {
   const timesUsed = new Map<string, number>();
   const translations = translationIds?.flatMap((id) => getTranslation(id) ?? []);
   const languages = translations?.map((translation) => ({
