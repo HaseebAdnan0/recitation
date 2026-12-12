@@ -31,6 +31,11 @@ export function registerLocalMedia(url: string, file: Blob): void {
   localMedia.set(url, file);
 }
 
+/** Let go of a file that is no longer needed. */
+export function forgetLocalMedia(url: string): void {
+  localMedia.delete(url);
+}
+
 /** The file behind an object URL, if this app minted it. */
 export function localMediaFor(url: string): Blob | undefined {
   return localMedia.get(url);
