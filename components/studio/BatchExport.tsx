@@ -7,6 +7,7 @@ import { Button, buttonClass } from "@/components/ui/Button";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { Modal } from "@/components/ui/Modal";
 import { PlanTag } from "@/components/ui/PlanTag";
+import { TranslationChecklist } from "@/components/studio/TranslationChecklist";
 import { useBatchExport, type UseBatchExport } from "@/hooks/useBatchExport";
 import { canSplit, countAyahs, MAX_BATCH_VIDEOS, planJobs } from "@/lib/batch/jobs";
 import type { BatchItem } from "@/lib/batch/queue";
@@ -38,7 +39,7 @@ interface BatchExportProps {
   disabled: boolean;
 }
 
-/** Makes the open project in several sizes, or as several videos, and downloads them. */
+/** Makes the open project in several sizes, in several languages, or as several videos, and downloads them. */
 export function BatchExport({ getStyle, content, disabled }: BatchExportProps) {
   const { user, loading } = useSession();
   const [open, setOpen] = useState(false);
@@ -78,10 +79,18 @@ function BatchSetup({
     const current = getStyle()?.config.aspectRatio;
     return current ? [current] : [];
   });
+  const [translationIds, setTranslationIds] = useState<number[] | undefined>(() => {
+    const config = getStyle()?.config;
+    return config?.showTranslation ? [config.translationId] : undefined;
+  });
   const [split, setSplit] = useState(ONE_VIDEO);
 
   const ayahsPerVideo = split === ONE_VIDEO ? null : Number(split);
-  const jobs = planJobs(segments, { sizes: SIZES.filter((size) => sizes.includes(size)), ayahsPerVideo });
+  const jobs = planJobs(segments, {
+    sizes: SIZES.filter((size) => sizes.includes(size)),
+    ayahsPerVideo,
+    translationIds,
+  });
   const isTooMany = jobs.length > MAX_BATCH_VIDEOS;
 
   function toggle(size: AspectRatio) {
@@ -116,6 +125,7 @@ function BatchSetup({
           );
         })}
       </div>
+      {translationIds && <TranslationChecklist value={translationIds} onChange={setTranslationIds} />}
       <div className="flex items-center gap-2">
         {canSplit(segments, sources) && (
           <Dropdown
@@ -186,11 +196,12 @@ function BatchRow({
   batch: Pick<UseBatchExport, "cancel" | "retry" | "save">;
 }) {
   const { job, status, progress, error, video } = item;
-  const name = `${job.label}, ${job.aspectRatio}`;
+  const name = [job.label, job.language, job.aspectRatio].filter(Boolean).join(", ");
   return (
     <li className="relative flex items-center gap-3 px-5 py-2.5">
       <div className="min-w-0 flex-1">
         <p className="text-sm text-fg">{job.label}</p>
+        {job.language && <p className="truncate text-xs text-muted">{job.language}</p>}
         {error && <p className="text-xs text-red-300">{error}</p>}
       </div>
       <span className="shrink-0 text-xs tabular-nums text-muted">{job.aspectRatio}</span>
