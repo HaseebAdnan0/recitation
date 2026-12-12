@@ -89,13 +89,21 @@ export function formatEstimate(ms: number): string {
   return `${m}min${s ? ` ${s}s` : ""}`;
 }
 
+const INNERMOST_FOOTNOTE = /<sup[^<>]*>[^<]*<\/sup>/gi;
+
+/** Some footnote marks sit inside another one's tag, so they go from the inside out. */
+function withoutFootnotes(text: string): string {
+  const stripped = text.replace(INNERMOST_FOOTNOTE, "");
+  return stripped === text ? text : withoutFootnotes(stripped);
+}
+
 /**
  * Strip Quran.com translation footnote markup, e.g.
  *   `Praise be to Allah<sup foot_note=123>1</sup>` -> `Praise be to Allah`.
  * Also removes stray HTML tags and collapses whitespace.
  */
 export function cleanTranslation(text: string): string {
-  return text
+  return withoutFootnotes(text)
     .replace(/<sup[^>]*>.*?<\/sup>/gi, "")
     .replace(/<[^>]+>/g, "")
     .replace(/\s+/g, " ")

@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { formatTimestamp, parseTimestamp, resolveExportDimensions } from "./utils";
+import { cleanTranslation, formatTimestamp, parseTimestamp, resolveExportDimensions } from "./utils";
+
+describe("cleanTranslation", () => {
+  it("drops footnote marks, also one inside another", () => {
+    expect(cleanTranslation("Praise be to Allah<sup foot_note=123>1</sup>,  Lord")).toBe("Praise be to Allah, Lord");
+    expect(cleanTranslation("Segala puji<sup foot_note=682<sup foot_note=209772>2</sup>2>1</sup> bagi")).toBe("Segala puji bagi");
+  });
+});
 
 describe("resolveExportDimensions", () => {
   it("doubles every shape at 2160p, so text keeps its share of the frame", () => {
