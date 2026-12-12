@@ -14,6 +14,8 @@ describe("plan descriptions", () => {
       "Your own branding on videos",
       "4K videos",
       "Make many videos at once",
+      "Captions on their own, for CapCut and Premiere",
+      "Shorts picked from a long video",
       "Translation read aloud after each ayah",
       "A public page for your channel",
     ]);
