@@ -116,6 +116,7 @@ export function YouTubeForm({
     };
   }, []);
 
+  const usesManageScope = subtitles || Boolean(playlistId);
   const editOptions = (change: Partial<Options>) => setOptions((current) => ({ ...current, ...change }));
 
   async function write() {
@@ -212,7 +213,7 @@ export function YouTubeForm({
     setProgress(0);
     setStage("signing-in");
     try {
-      const token = await signInToGoogle(clientId, subtitles || Boolean(playlistId));
+      const token = await signInToGoogle(clientId, usesManageScope);
       if (signal.aborted) return;
       setStage("uploading");
       const id = await uploadToYouTube(
@@ -472,8 +473,9 @@ export function YouTubeForm({
       {stage === "finishing" && <UploadProgress label="Adding thumbnail, playlist and subtitles" progress={null} />}
       {!busy && (
         <p className="text-xs leading-relaxed text-faint">
-          By selecting Upload, you certify that you own all rights to this content or are authorized by the owner to
-          publish it on YouTube, and that it complies with the{" "}
+          Google will ask you to let AyahTV upload this video
+          {usesManageScope && " and add its subtitles and playlist"}. By selecting Upload, you certify that
+          you own all rights to this content or are authorized by the owner to publish it on YouTube, and that it complies with the{" "}
           <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer" className="underline hover:text-fg">
             YouTube Terms of Service
           </a>
