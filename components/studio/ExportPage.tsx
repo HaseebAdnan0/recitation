@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { Spinner } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { ExportResult } from "@/components/publish/ExportResult";
+import type { CaptionTrack } from "@/lib/publish/captions";
 import { useVideoExport, type ExportInput } from "@/hooks/useVideoExport";
 import type { PostSubject } from "@/lib/publish/post-text";
 import { cn, formatEstimate } from "@/lib/utils";
@@ -25,6 +26,7 @@ export function ExportPage({
   input,
   title,
   subject,
+  captions,
 }: {
   open: boolean;
   onClose: () => void;
@@ -32,6 +34,7 @@ export function ExportPage({
   /** Suggested title when publishing the video. */
   title: string;
   subject: PostSubject;
+  captions: CaptionTrack[];
 }) {
   const { status, progress, resultUrl, resultBlob, error, start, cancel, reset } = useVideoExport();
 
@@ -162,6 +165,7 @@ export function ExportPage({
             fileName={fileName}
             title={title}
             subject={subject}
+            captions={captions}
             onExportAgain={handleRenderAgain}
           />
         )}

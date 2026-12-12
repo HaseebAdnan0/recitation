@@ -9,6 +9,7 @@ import { YouTubeForm } from "@/components/publish/YouTubeForm";
 import { usePublishing } from "@/hooks/usePublishing";
 import type { VideoFacts } from "@/lib/publish/limits";
 import type { PostSubject } from "@/lib/publish/post-text";
+import type { CaptionTrack } from "@/lib/publish/captions";
 
 type View = "result" | "youtube" | "instagram";
 
@@ -19,6 +20,7 @@ export function ExportResult({
   fileName,
   title,
   subject,
+  captions,
   onExportAgain,
 }: {
   url: string;
@@ -26,6 +28,7 @@ export function ExportResult({
   fileName: string;
   title: string;
   subject: PostSubject;
+  captions: CaptionTrack[];
   onExportAgain: () => void;
 }) {
   const [view, setView] = useState<View>("result");
@@ -66,6 +69,7 @@ export function ExportResult({
           facts={facts}
           defaultTitle={title}
           subject={subject}
+          captions={captions}
           onPickThumbnail={showMoment}
           onBack={back}
         />

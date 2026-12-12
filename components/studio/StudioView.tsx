@@ -36,6 +36,7 @@ import { TimelineDock } from "@/components/studio/TimelineDock";
 import { StudioEmptyState } from "@/components/studio/StudioEmptyState";
 import { GuidedTour, HelpTourButton, tourSeen } from "@/components/tour/GuidedTour";
 import type { ExportInput } from "@/lib/render/exporter";
+import { captionTracks } from "@/lib/publish/captions";
 import type { Ayah, PassageRange, StudioSource, VerseTiming } from "@/lib/types";
 
 const STUDIO_TOUR_KEY = "ayahtv-studio-tour-v1";
@@ -325,6 +326,11 @@ export function StudioView() {
     return compileTimeline(inputs, config.fades, sourceDurations);
   }, [screens, sources, config.fades, config.highlightWords, sourceDurations]);
 
+  const captions = useMemo(
+    () => captionTracks(screens, compiledTimeline.compiledEntries, config.translationId),
+    [screens, compiledTimeline, config.translationId],
+  );
+
   const backgroundRuns = useMemo(
     () => placeBackgrounds(config.backgrounds, compiledTimeline.durationMs, config.loopBackgrounds),
     [config.backgrounds, config.loopBackgrounds, compiledTimeline.durationMs],
@@ -548,7 +554,7 @@ export function StudioView() {
         />
       )}
 
-      <ExportPage open={exportOpen} onClose={closeExport} input={exportInput} title={title || headingText} subject={postSubject} />
+      <ExportPage open={exportOpen} onClose={closeExport} input={exportInput} title={title || headingText} subject={postSubject} captions={captions} />
 
       <Modal open={guidesOpen} onClose={() => setGuidesOpen(false)} title="Guides">
         <ul className="space-y-1 p-3">
