@@ -15,8 +15,8 @@ export default function AboutPage() {
       <div className="mt-8 space-y-8">
         <LegalSection title="Who made it">
           <p>
-            {BRAND_NAME} was designed and built by {MAKER_NAME}. It is free, so anyone can share the Quran with clear
-            Arabic text and a translation.
+            {BRAND_NAME} was designed and built by {MAKER_NAME}. Making videos is free, so anyone can share the Quran
+            with clear Arabic text and a translation.
           </p>
           <p>
             Inspired by <LegalLink href="https://recitation-smoky.vercel.app">Quran Studio</LegalLink>.

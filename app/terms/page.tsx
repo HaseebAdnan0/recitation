@@ -19,7 +19,7 @@ export default function TermsPage() {
     <LegalPage title="Terms of service">
       <LegalSection title="Using AyahTV">
         <p>
-          AyahTV is a free tool for making Quran recitation videos. It is run by {MAKER_NAME}. {META_APP_MANAGER}{" "}
+          AyahTV is a tool for making Quran recitation videos. Making videos is free, and paid plans add more. It is run by {MAKER_NAME}. {META_APP_MANAGER}{" "}
           manages its Meta app for Instagram posting. By using the site, you agree to these terms and the{" "}
           <Link href="/privacy-policy" className={LEGAL_LINK_CLASS}>
             privacy policy
@@ -54,6 +54,40 @@ export default function TermsPage() {
           <LegalLink href="https://www.youtube.com/t/terms">YouTube Terms of Service</LegalLink>. Posting to Instagram
           falls under the <LegalLink href="https://help.instagram.com/581066165581870">Instagram Terms of Use</LegalLink>
           . You are responsible for the videos you post. Neither YouTube nor Instagram endorses AyahTV.
+        </p>
+      </LegalSection>
+
+      <LegalSection id="paid-plans" title="Paid plans">
+        <p>
+          The{" "}
+          <Link href="/pricing" className={LEGAL_LINK_CLASS}>
+            pricing page
+          </Link>{" "}
+          lists each plan and its price. Paddle is the merchant of record: you buy from Paddle, and the{" "}
+          <LegalLink href="https://www.paddle.com/legal/checkout-buyer-terms">Paddle Buyer Terms</LegalLink> cover the
+          payment.
+        </p>
+        <p>
+          A plan renews every month, and Paddle charges you until you cancel. If you switch plans, Paddle charges or
+          credits the difference for the rest of the month. If a payment fails, Paddle tries again for a while, and the
+          plan stops if none goes through.
+        </p>
+      </LegalSection>
+
+      <LegalSection id="refunds" title="Canceling and refunds">
+        <p>
+          Cancel at any time on your{" "}
+          <Link href="/account" className={LEGAL_LINK_CLASS}>
+            account page
+          </Link>
+          . You keep the plan until the end of the month you paid for, and are not charged again. Your account and
+          projects stay, with the limits of the Free plan.
+        </p>
+        <p>
+          To ask for a refund, email us or contact Paddle at <LegalLink href="https://paddle.net">paddle.net</LegalLink>{" "}
+          within 14 days of the payment. Paddle decides refunds under its{" "}
+          <LegalLink href="https://www.paddle.com/legal/refund-policy">refund policy</LegalLink>. Any right to a refund
+          you have by law still applies.
         </p>
       </LegalSection>
 
