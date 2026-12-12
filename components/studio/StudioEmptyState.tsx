@@ -10,6 +10,7 @@ import { nextSegmentId, timingsToSegments } from "@/lib/clips/to-segments";
 import { getSurah, getSurahs } from "@/lib/quran/api";
 import { registerLocalMedia } from "@/lib/render/media";
 import { clamp, range } from "@/lib/utils";
+import { useTranslator } from "@/components/i18n/TranslatorProvider";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { Eyebrow } from "@/components/ui/controls";
 import { Spinner } from "@/components/ui/Modal";
@@ -45,6 +46,7 @@ const LAUNCHER_TOUR_STEPS: TourStep[] = [
  * opening the Clip Finder.
  */
 export function StudioEmptyState() {
+  const t = useTranslator();
   const beginSurah = useStudio((s) => s.beginSurah);
   const setSelectedAyahs = useStudio((s) => s.setSelectedAyahs);
   const setTimelineProject = useStudio((s) => s.setTimelineProject);
@@ -131,7 +133,7 @@ export function StudioEmptyState() {
       <div className="space-y-2 text-center">
         <div className="flex items-center justify-center gap-2">
           <Eyebrow>Studio</Eyebrow>
-          <HelpTourButton onClick={() => setTourOpen(true)} />
+          <HelpTourButton onClick={() => setTourOpen(true)} label={t("tour.name")} />
         </div>
         <h1 className="font-display text-3xl text-fg sm:text-4xl">Start a recitation video</h1>
         <p className="mx-auto max-w-xl text-sm text-muted">

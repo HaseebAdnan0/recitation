@@ -2,17 +2,19 @@ import type { Metadata } from "next";
 import { SignInGate } from "@/components/auth/SignInGate";
 import { AccountPlan } from "@/components/billing/AccountPlan";
 import { TeamSection } from "@/components/team/TeamSection";
+import { getTranslator } from "@/lib/i18n/server";
 
-export const metadata: Metadata = {
-  title: "Account",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslator();
+  return { title: t("account.title"), robots: { index: false, follow: false } };
+}
 
-export default function AccountPage() {
+export default async function AccountPage() {
+  const t = await getTranslator();
   return (
     <main className="mx-auto w-full max-w-3xl px-5 pb-24 pt-10 sm:px-8">
-      <SignInGate title="Account" body="Sign in to see your plan and the minutes you have left.">
-        <h1 className="font-display text-3xl text-fg">Account</h1>
+      <SignInGate title={t("account.title")} body={t("account.signIn")}>
+        <h1 className="font-display text-3xl text-fg">{t("account.title")}</h1>
         <div className="mt-8 space-y-4">
           <AccountPlan />
           <TeamSection />

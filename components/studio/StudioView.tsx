@@ -26,6 +26,7 @@ import { useBrandKit } from "@/hooks/useBrandKit";
 import { usePlanConfig } from "@/hooks/usePlanConfig";
 import { useStudioShortcuts } from "@/hooks/useStudioShortcuts";
 import { useManySurahWords } from "@/hooks/useSurahWords";
+import { useTranslator } from "@/components/i18n/TranslatorProvider";
 import { PassageWarnings } from "@/components/passage/PassageWarnings";
 import type { PostSubject } from "@/lib/publish/post-text";
 import { proxied } from "@/lib/proxy-hosts";
@@ -53,6 +54,7 @@ function playableUrl(url: string): string {
 }
 
 export function StudioView() {
+  const t = useTranslator();
   const surahNumber = useStudio((s) => s.surahNumber);
   const selectedAyahs = useStudio((s) => s.selectedAyahs);
   const config = usePlanConfig();
@@ -398,7 +400,7 @@ export function StudioView() {
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="rtl:-scale-x-100">
               <path d="M15 18l-6-6 6-6" />
             </svg>
-            Back
+            {t("common.back")}
           </Link>
           <span className="h-4 w-px bg-border" />
           <span className="truncate text-sm font-medium text-fg">
@@ -408,7 +410,7 @@ export function StudioView() {
 
         <div className="flex shrink-0 items-center gap-2">
           <SaveControl title={title || headingText} />
-          <HelpTourButton onClick={() => setGuidesOpen(true)} label="Guides" />
+          <HelpTourButton onClick={() => setGuidesOpen(true)} label={t("studio.guides")} />
           <BatchExport getStyle={projectExport} content={content} disabled={!ready} />
           <div data-tour="studio-export">
             <Button
@@ -417,7 +419,7 @@ export function StudioView() {
               disabled={!ready}
               onClick={handleGenerate}
             >
-              Export video
+              {t("studio.export")}
             </Button>
           </div>
         </div>
@@ -430,7 +432,7 @@ export function StudioView() {
           {loading ? (
             <div className="flex flex-col items-center gap-3 text-muted">
               <Spinner className="h-6 w-6" />
-              <span className="text-sm">{audioErr ?? loadingStatus ?? "Loading recitation…"}</span>
+              <span className="text-sm">{audioErr ?? loadingStatus ?? t("studio.loading")}</span>
             </div>
           ) : ready ? (
             <div data-tour="studio-preview" className="w-full">
@@ -499,7 +501,7 @@ export function StudioView() {
 
       <ExportPage open={exportOpen} onClose={closeExport} input={exportInput} subject={postSubject} captions={captions} />
 
-      <Modal open={guidesOpen} onClose={() => setGuidesOpen(false)} title="Guides">
+      <Modal open={guidesOpen} onClose={() => setGuidesOpen(false)} title={t("studio.guides")}>
         <ul className="space-y-1 p-3">
           {STUDIO_GUIDES.map((option) => (
             <li key={option.id}>

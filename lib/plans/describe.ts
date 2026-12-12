@@ -1,53 +1,49 @@
 // Plain words for what each plan includes, taken from the plans themselves.
 
-import { PLANS, type Plan, type PlanFeature, type PlanId } from "@/lib/plans/plans";
-
-const FEATURE_LABELS: Record<PlanFeature, string> = {
-  ownBranding: "Your own branding on videos",
-  exports4k: "4K videos",
-  bulkVideos: "Make many videos at once",
-  teamSeats: "A team sharing the plan",
-  reviewLinks: "Links for others to review a video",
-  autopilot: "Autopilot: a month of videos planned for you",
-};
+import type { MessageKey } from "@/lib/i18n/dictionaries/en";
+import type { Translator } from "@/lib/i18n/translator";
+import { PLANS, type Plan, type PlanId } from "@/lib/plans/plans";
 
 /** The comparison shows seats and autopilots as numbers instead. */
 const COMPARED_FEATURES = PLANS.team.features.filter((feature) => feature !== "teamSeats" && feature !== "autopilot");
 
-const FREE_POINTS = ["Make and download videos", "Post to YouTube and Instagram"];
-
-export const FREE_FOR_EVERYONE =
-  "Making videos, downloading them, and posting to YouTube and Instagram are free on every plan.";
-
-export const PLAN_TAGLINES: Record<PlanId, string> = {
-  free: "For making videos now and then",
-  pro: "For posting every week",
-  team: "For channels and teams",
-  agency: "For many channels at once",
-};
+const FREE_POINTS: MessageKey[] = ["plans.makeVideos", "plans.post"];
 
 const PLAN_ORDER = Object.values(PLANS);
+
+export function planName(plan: PlanId, t: Translator): string {
+  return t(`plans.${plan}.name`);
+}
+
+/** The name with the word for plan, such as "Pro plan". */
+export function planLabel(plan: PlanId, t: Translator): string {
+  return t("plans.named", { plan: planName(plan, t) });
+}
+
+export function planTagline(plan: PlanId, t: Translator): string {
+  return t(`plans.${plan}.tagline`);
+}
+
+export function planPrice(plan: Plan, t: Translator): string {
+  return t("plans.price", { price: `$${plan.monthlyPrice}` });
+}
 
 /** The plan a plan builds on: the next cheaper one. */
 export function planBefore({ id }: Plan): Plan | undefined {
   return PLAN_ORDER[PLAN_ORDER.findIndex((plan) => plan.id === id) - 1];
 }
 
-function minutesText({ aiMinutes }: Plan): string {
-  return aiMinutes.toLocaleString("en-US");
-}
-
 /** What a plan adds to the one before it. */
-export function planPoints(plan: Plan): string[] {
-  const minutes = `Find ayahs in ${minutesText(plan)} minutes of recordings a month`;
+export function planPoints(plan: Plan, t: Translator): string[] {
+  const minutes = t("plans.minutes", { count: plan.aiMinutes });
   const before = planBefore(plan);
-  if (!before) return [...FREE_POINTS, minutes];
+  if (!before) return [...FREE_POINTS.map((point) => t(point)), minutes];
   const added = plan.features.filter((feature) => !before.features.includes(feature) && feature !== "teamSeats");
   return [
     minutes,
-    ...(plan.seats > before.seats ? [`${plan.seats} people sharing the plan`] : []),
-    ...added.map((feature) => FEATURE_LABELS[feature]),
-    ...(plan.autopilots > 1 ? [`${plan.autopilots} autopilots`] : []),
+    ...(plan.seats > before.seats ? [t("plans.teamSeats", { count: plan.seats })] : []),
+    ...added.map((feature) => t(`plans.${feature}`)),
+    ...(plan.autopilots > 1 ? [t("plans.autopilotCount", { count: plan.autopilots })] : []),
   ];
 }
 
@@ -62,15 +58,15 @@ const forEachPlan = (label: string, value: (plan: Plan) => string | boolean): Co
   values: PLAN_ORDER.map(value),
 });
 
-export const PLAN_COMPARISON: ComparisonRow[] = [
-  forEachPlan("Price a month", ({ monthlyPrice }) => `$${monthlyPrice}`),
-  forEachPlan("Minutes of recordings a month", minutesText),
-  forEachPlan("People", ({ seats }) => String(seats)),
-  ...FREE_POINTS.map((label) => forEachPlan(label, () => true)),
-  ...COMPARED_FEATURES.map((feature) => forEachPlan(FEATURE_LABELS[feature], ({ features }) => features.includes(feature))),
-  forEachPlan("Autopilots", ({ autopilots }) => (autopilots > 0 ? String(autopilots) : false)),
-];
-
-export function planPrice(plan: Plan): string {
-  return `$${plan.monthlyPrice} a month`;
+export function planComparison(t: Translator): ComparisonRow[] {
+  return [
+    forEachPlan(t("plans.priceRow"), ({ monthlyPrice }) => `$${monthlyPrice}`),
+    forEachPlan(t("plans.minutesRow"), ({ aiMinutes }) => t.number(aiMinutes)),
+    forEachPlan(t("plans.peopleRow"), ({ seats }) => t.number(seats)),
+    ...FREE_POINTS.map((point) => forEachPlan(t(point), () => true)),
+    ...COMPARED_FEATURES.map((feature) =>
+      forEachPlan(t(`plans.${feature}`), ({ features }) => features.includes(feature)),
+    ),
+    forEachPlan(t("plans.autopilotsRow"), ({ autopilots }) => (autopilots > 0 ? t.number(autopilots) : false)),
+  ];
 }

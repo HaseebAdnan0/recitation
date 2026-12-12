@@ -3,27 +3,30 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useBilling } from "@/components/billing/useBilling";
+import { useTranslator } from "@/components/i18n/TranslatorProvider";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { PageSpinner } from "@/components/ui/Modal";
 import { postBilling } from "@/lib/billing/client";
 import type { BillingStatus } from "@/lib/billing/types";
 import { BRAND_NAME } from "@/lib/brand";
-import { planPrice } from "@/lib/plans/describe";
+import type { Translator } from "@/lib/i18n/translator";
+import { planLabel, planName, planPrice } from "@/lib/plans/describe";
 import { PLANS, type PlanId } from "@/lib/plans/plans";
 import type { AiUsage } from "@/lib/usage/limits";
 
-function planNote(plan: PlanId, { subscription, grant }: BillingStatus): string | null {
-  if (subscription?.paused) return `Your ${PLANS[subscription.plan].name} plan is paused.`;
+function planNote(plan: PlanId, { subscription, grant }: BillingStatus, t: Translator): string | null {
+  if (subscription?.paused) return t("account.paused", { plan: planName(subscription.plan, t) });
   if (subscription?.endsAt) {
-    const day = new Date(subscription.endsAt).toLocaleDateString("en-US", { dateStyle: "long" });
-    return `Canceled. ${PLANS[subscription.plan].name} ends on ${day}.`;
+    const day = t.day(new Date(subscription.endsAt));
+    return t("account.endsOn", { plan: planName(subscription.plan, t), day });
   }
-  if (subscription) return planPrice(PLANS[subscription.plan]);
-  return grant === plan ? `Given to you free by ${BRAND_NAME}.` : null;
+  if (subscription) return planPrice(PLANS[subscription.plan], t);
+  return grant === plan ? t("account.gift", { brand: BRAND_NAME }) : null;
 }
 
 /** The signed-in user's plan and how much of the month's minutes is used. */
 export function AccountPlan() {
+  const t = useTranslator();
   const { user, status, busy, error, run, settle } = useBilling();
   const [usage, setUsage] = useState<AiUsage | null>(null);
   const plan = user?.plan;
@@ -41,10 +44,10 @@ export function AccountPlan() {
   }, [plan]);
 
   if (!status) return <PageSpinner />;
-  if (!plan) return <p className="text-sm text-muted">Accounts are not set up on this server.</p>;
+  if (!plan) return <p className="text-sm text-muted">{t("account.unavailable")}</p>;
 
   const { subscription } = status;
-  const note = planNote(plan, status);
+  const note = planNote(plan, status, t);
 
   const openPortal = () =>
     run(async () => {
@@ -61,21 +64,21 @@ export function AccountPlan() {
     <section className="space-y-5 rounded-2xl border border-border bg-surface p-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="font-medium text-fg">{PLANS[plan].name} plan</h2>
+          <h2 className="font-medium text-fg">{planLabel(plan, t)}</h2>
           {note && <p className="mt-1 text-sm text-muted">{note}</p>}
         </div>
         <div className="flex flex-wrap gap-2">
           <Link href="/pricing" className={buttonClass({ size: "sm" })}>
-            See plans
+            {t("account.seePlans")}
           </Link>
           {subscription?.endsAt && (
             <Button size="sm" variant="primary" disabled={busy} onClick={() => void keepPlan()}>
-              Keep {PLANS[subscription.plan].name}
+              {t("account.keep", { plan: planName(subscription.plan, t) })}
             </Button>
           )}
           {subscription && (
             <Button size="sm" disabled={busy} onClick={() => void openPortal()}>
-              {subscription.endsAt ? "Manage" : "Manage or cancel"}
+              {t(subscription.endsAt ? "account.manage" : "account.manageOrCancel")}
             </Button>
           )}
         </div>
@@ -84,9 +87,9 @@ export function AccountPlan() {
       {usage && (
         <label className="block space-y-2 text-sm">
           <span className="flex justify-between gap-4 text-muted">
-            Finding ayahs in recordings this month
+            {t("account.usage")}
             <span className="shrink-0 tabular-nums text-fg">
-              {usage.usedMinutes} of {usage.limitMinutes} minutes
+              {t("account.usedMinutes", { used: usage.usedMinutes, count: usage.limitMinutes })}
             </span>
           </span>
           <progress

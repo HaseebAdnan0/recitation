@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
+import { useTranslator } from "@/components/i18n/TranslatorProvider";
 import { usePlanConfig } from "@/hooks/usePlanConfig";
 import { loadLogo } from "@/lib/render/brand-logo";
 import { drawScene, ensureFontsReady } from "@/lib/render/draw";
@@ -84,6 +85,7 @@ export function StudioPreview({
   /** Something else fills the window, so nothing should play. */
   isCovered: boolean;
 }) {
+  const t = useTranslator();
   const config = usePlanConfig();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const audioElsRef = useRef<Map<string, HTMLAudioElement>>(new Map());
@@ -477,7 +479,7 @@ export function StudioPreview({
   const sourceEntries = Object.entries(audioUrls);
 
   return (
-    <div className="flex w-full flex-col items-center gap-3">
+    <div dir="ltr" className="flex w-full flex-col items-center gap-3">
       <div
         className="relative w-full overflow-hidden rounded-2xl border border-border bg-black shadow-2xl"
         style={{
@@ -519,7 +521,7 @@ export function StudioPreview({
           onClick={() => goTo(activeIndex - 1)}
           disabled={activeIndex <= 0}
           className="grid h-8 w-8 place-items-center rounded-full text-muted transition-colors hover:text-fg disabled:opacity-30"
-          aria-label="Previous screen"
+          aria-label={t("studio.previousScreen")}
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M15 18l-6-6 6-6" />
@@ -540,14 +542,14 @@ export function StudioPreview({
               <path d="M8 5v14l11-7z" />
             </svg>
           )}
-          {playing ? "Pause" : "Preview"}
+          {t(playing ? "studio.pause" : "studio.preview")}
         </button>
         <button
           type="button"
           onClick={() => goTo(activeIndex + 1)}
           disabled={activeIndex >= total - 1}
           className="grid h-8 w-8 place-items-center rounded-full text-muted transition-colors hover:text-fg disabled:opacity-30"
-          aria-label="Next screen"
+          aria-label={t("studio.nextScreen")}
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M9 18l6-6-6-6" />

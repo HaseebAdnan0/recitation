@@ -3,13 +3,15 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AuthControl } from "@/components/auth/AuthControl";
+import { useTranslator } from "@/components/i18n/TranslatorProvider";
 import { Logo } from "@/components/layout/Logo";
+import type { MessageKey } from "@/lib/i18n/dictionaries/en";
 import { cn } from "@/lib/utils";
 
-const NAV = [
-  { href: "/", label: "Library" },
-  { href: "/studio", label: "Studio" },
-  { href: "/clips", label: "Clips" },
+const NAV: { href: string; label: MessageKey }[] = [
+  { href: "/", label: "nav.library" },
+  { href: "/studio", label: "nav.studio" },
+  { href: "/clips", label: "nav.clips" },
 ];
 
 /** Pages reached from the library. */
@@ -22,6 +24,7 @@ function isActive(href: string, pathname: string): boolean {
 
 /** Global top bar: brand, primary nav, and the account control. */
 export function SiteHeader() {
+  const t = useTranslator();
   const pathname = usePathname();
 
   return (
@@ -43,7 +46,7 @@ export function SiteHeader() {
                     active ? "text-fg" : "text-muted hover:text-fg",
                   )}
                 >
-                  {item.label}
+                  {t(item.label)}
                 </Link>
               );
             })}

@@ -1,10 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslator } from "@/components/i18n/TranslatorProvider";
 import { Modal, Spinner } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { Eyebrow } from "@/components/ui/controls";
 import { isValidEmail } from "@/lib/auth/email";
+
+/** Matches how long the server keeps a sign-in link. */
+const LINK_MINUTES = 15;
 
 type Status = "idle" | "sending" | "sent" | "error";
 
@@ -22,6 +26,7 @@ export function SignInDialog({
   /** Why signing in is needed here. */
   reason?: string;
 }) {
+  const t = useTranslator();
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -41,7 +46,7 @@ export function SignInDialog({
     e.preventDefault();
     const value = email.trim().toLowerCase();
     if (!isValidEmail(value)) {
-      setError("Enter a valid email address.");
+      setError(t("signIn.invalidEmail"));
       return;
     }
     setStatus("sending");
@@ -54,17 +59,17 @@ export function SignInDialog({
       });
       if (!res.ok) {
         const data = (await res.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(data?.error ?? "Sending the sign-in link failed. Try again.");
+        throw new Error(data?.error ?? t("signIn.failed"));
       }
       setStatus("sent");
     } catch (err) {
       setStatus("error");
-      setError(err instanceof Error ? err.message : "Sending the sign-in link failed. Try again.");
+      setError(err instanceof Error ? err.message : t("signIn.failed"));
     }
   }
 
   return (
-    <Modal open={open} onClose={handleClose} title="Sign in">
+    <Modal open={open} onClose={handleClose} title={t("common.signIn")}>
       <div className="space-y-5 p-5">
         {status === "sent" ? (
           <div className="space-y-3 text-center">
@@ -75,22 +80,21 @@ export function SignInDialog({
                 <path d="M2 6h20v12H2z" />
               </svg>
             </div>
-            <div className="text-sm font-medium text-fg">Check your inbox</div>
+            <div className="text-sm font-medium text-fg">{t("signIn.sentTitle")}</div>
             <p className="text-sm text-muted">
-              We sent a sign-in link to <span className="text-fg">{email}</span>.
-              The link expires in 15 minutes.
+              {t.rich("signIn.sent", { email: <bdi className="text-fg">{email}</bdi>, count: LINK_MINUTES })}
             </p>
             <div className="flex justify-center pt-1">
               <Button variant="ghost" onClick={handleClose}>
-                Done
+                {t("common.done")}
               </Button>
             </div>
           </div>
         ) : (
           <form onSubmit={submit} className="space-y-4">
             <p className="text-sm text-muted">
-              {reason ? `${reason} ` : ""}Enter your email to get a one-time sign-in link. No password
-              needed.
+              {reason ? `${reason} ` : ""}
+              {t("signIn.intro")}
             </p>
             {error && (
               <div className="rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-300">
@@ -98,9 +102,11 @@ export function SignInDialog({
               </div>
             )}
             <div className="space-y-2">
-              <Eyebrow>Email</Eyebrow>
+              <Eyebrow>{t("signIn.email")}</Eyebrow>
               <input
                 type="email"
+                dir="ltr"
+                aria-label={t("signIn.email")}
                 autoFocus
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -110,15 +116,15 @@ export function SignInDialog({
             </div>
             <div className="flex justify-end gap-2">
               <Button type="button" variant="ghost" onClick={handleClose}>
-                Cancel
+                {t("common.cancel")}
               </Button>
               <Button type="submit" variant="emerald" disabled={status === "sending"}>
                 {status === "sending" ? (
                   <>
-                    <Spinner className="h-4 w-4" /> Sending…
+                    <Spinner className="h-4 w-4" /> {t("signIn.sending")}
                   </>
                 ) : (
-                  "Send sign-in link"
+                  t("signIn.send")
                 )}
               </Button>
             </div>
