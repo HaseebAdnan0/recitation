@@ -11,9 +11,15 @@ const RETRY_MS = 2 * 60_000;
 const TIMEOUT_MS = 10_000;
 const RECITED_KINDS: RecordingKind[] = ["prayer", "taraweeh"];
 
-let prayers: HaramPrayer[] = [];
-let nextRefresh = 0;
-let refreshing: Promise<void> | null = null;
+interface Latest {
+  prayers: HaramPrayer[];
+  nextRefresh: number;
+  refreshing: Promise<void> | null;
+}
+
+// The server's timer and the pages are built apart, and only share what is on globalThis.
+const shared = globalThis as typeof globalThis & { latestHaramPrayers?: Latest };
+const latest = (shared.latestHaramPrayers ??= { prayers: [], nextRefresh: 0, refreshing: null });
 
 const isRecited = (parsed: HaramainRecording): parsed is HaramainRecording & { date: IsoDay } =>
   parsed.date !== null && RECITED_KINDS.includes(parsed.recording.kind);
@@ -30,20 +36,20 @@ async function readFeed(): Promise<HaramPrayer[]> {
 
 async function refresh(): Promise<void> {
   try {
-    const latest = await readFeed();
-    if (latest.length > 0) prayers = latest;
-    nextRefresh = Date.now() + FRESH_MS;
+    const found = await readFeed();
+    if (found.length > 0) latest.prayers = found;
+    latest.nextRefresh = Date.now() + FRESH_MS;
   } catch (error) {
     console.warn("haramain.info feed:", error instanceof Error ? error.message : error);
-    nextRefresh = Date.now() + RETRY_MS;
+    latest.nextRefresh = Date.now() + RETRY_MS;
   } finally {
-    refreshing = null;
+    latest.refreshing = null;
   }
 }
 
 /** Newest first. The last known ones while the site is down, and none if it was never reached. */
 export async function latestPrayers(): Promise<HaramPrayer[]> {
-  if (Date.now() >= nextRefresh) refreshing ??= refresh();
-  if (prayers.length === 0) await refreshing;
-  return prayers;
+  if (Date.now() >= latest.nextRefresh) latest.refreshing ??= refresh();
+  if (latest.prayers.length === 0) await latest.refreshing;
+  return latest.prayers;
 }

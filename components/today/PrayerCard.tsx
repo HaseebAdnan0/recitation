@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/Button";
 import { Spinner } from "@/components/ui/Modal";
 import { passagesLabel, type HaramPrayer } from "@/lib/recordings/haramain/prayer";
-import { studioLimit } from "@/lib/recordings/open-in-studio";
+import { studioLimit } from "@/lib/recordings/studio-limit";
 import { RECORDING_RECITERS } from "@/lib/recordings/types";
 import { cn } from "@/lib/utils";
 

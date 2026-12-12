@@ -230,7 +230,7 @@ export default async function PrivacyPage() {
           <li>
             <span className="text-fg">Saved projects and likes:</span> the Studio projects saved to your account, meaning
             your ayah times, style choices and any logo of your own, and the recordings and reciters you like. Audio and video files you add to
-            a project stay in your browser. We also count the minutes of audio you have ayahs found in each month.
+            a project stay in your browser. We also count the minutes of audio you have ayahs found in each month and, on the Free plan, the length of each video you export.
           </li>
           <li>
             <span className="text-fg">Planned and posted videos:</span> for each video you plan, its title, surah and
@@ -569,7 +569,9 @@ export default async function PrivacyPage() {
             takes it offline but keeps what you entered.
           </li>
           <li>
-            <span className="text-fg">Audio sent for timing:</span> used for the request and not published.
+            <span className="text-fg">Audio sent for timing:</span> used for the request and not published. When you
+            open a Library recording, we keep the ayah and word times found in it, with nothing about you, so it is only
+            transcribed once.
           </li>
           <li>
             <span className="text-fg">Lectures you caption:</span> the audio is used only to make your captions. We keep

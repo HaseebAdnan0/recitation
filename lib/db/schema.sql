@@ -143,6 +143,28 @@ CREATE TABLE IF NOT EXISTS ai_usage (
   CONSTRAINT fk_usage_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Ayah and word times found in a library recording, so it is only transcribed
+-- once. `result` is gzipped JSON, or null when no ayahs were heard. The app also creates this table.
+CREATE TABLE IF NOT EXISTS recording_timings (
+  recording_id VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  duration_ms  INT UNSIGNED NOT NULL,
+  result       MEDIUMBLOB   NULL,
+  created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (recording_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Videos made on plans that limit them (month is UTC, "2026-12"). The app also
+-- creates this table.
+CREATE TABLE IF NOT EXISTS video_exports (
+  id      CHAR(36) CHARACTER SET ascii NOT NULL,
+  user_id BIGINT UNSIGNED NOT NULL,
+  month   CHAR(7)  CHARACTER SET ascii NOT NULL,
+  seconds INT UNSIGNED    NOT NULL,
+  PRIMARY KEY (id),
+  KEY idx_exports_user_month (user_id, month),
+  CONSTRAINT fk_exports_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- A paid plan, bought through Paddle or given by an admin. The app also creates
 -- this table.
 CREATE TABLE IF NOT EXISTS subscriptions (

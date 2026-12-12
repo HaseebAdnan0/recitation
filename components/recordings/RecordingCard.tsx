@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/Button";
 import { ShareLink } from "@/components/ui/ShareLink";
 import { Spinner } from "@/components/ui/Modal";
 import { recordingHeading, recordingOccasion, sourceTitle } from "@/lib/recordings/labels";
-import { studioLimit } from "@/lib/recordings/open-in-studio";
+import { studioLimit } from "@/lib/recordings/studio-limit";
 import { KIND_LABELS, RECORDING_RECITERS, reciterPath, type Recording, type RecordingLike } from "@/lib/recordings/types";
 import { cn } from "@/lib/utils";
 

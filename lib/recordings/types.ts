@@ -4,6 +4,7 @@
 // ─────────────────────────────────────────────────────────────────────────
 
 import mp3quranReciters from "@/data/recordings/mp3quran-reciters.json";
+import type { SpokenWord, VerseTiming } from "@/lib/types";
 
 export type RecordingKind =
   | "highlight"
@@ -47,6 +48,14 @@ export interface Recording {
   bytes: number | null;
   /** The recording's page on the source site. */
   pageUrl: string;
+}
+
+/** What is needed to open a recording in the Studio. */
+export interface RecordingTimings {
+  timings: VerseTiming[];
+  /** Every Quran word heard, in order. Missing when the ayah times were published. */
+  spoken?: SpokenWord[];
+  durationMs?: number;
 }
 
 export const RECORDING_RECITERS: Record<string, string> = {
