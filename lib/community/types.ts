@@ -3,18 +3,17 @@
 // recitations + upvotes). Safe to import from client and server — no secrets.
 // ─────────────────────────────────────────────────────────────────────────
 
-import type { PlanId } from "@/lib/plans/plans";
+import type { Standing } from "@/lib/plans/standing";
 import type { VerseTiming } from "@/lib/types";
 
 export type UserRole = "user" | "admin";
 
 /** The signed-in viewer, as returned by GET /api/auth/me. */
-export interface SessionUser {
+export interface SessionUser extends Standing {
   id: number;
   email: string;
   displayName: string | null;
   role: UserRole;
-  plan: PlanId;
 }
 
 /** A community recitation card (list view, public-safe). */
