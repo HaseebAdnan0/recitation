@@ -66,6 +66,7 @@ function AccountItem({ account, onDisconnect }: { account: SocialAccount; onDisc
   return (
     <div className="mt-1 flex items-center gap-2 pl-7">
       {account.picture && (
+        // eslint-disable-next-line @next/next/no-img-element
         <img src={account.picture} alt="" referrerPolicy="no-referrer" className="h-5 w-5 shrink-0 rounded-full" />
       )}
       <span className="min-w-0 flex-1">
