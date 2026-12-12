@@ -8,8 +8,9 @@ import { PostInAppButton } from "@/components/publish/PostInAppButton";
 import { useInstagramConnection } from "@/hooks/useInstagramConnection";
 import { postToInstagram } from "@/lib/publish/instagram-client";
 import { INSTAGRAM_CAPTION_MAX, instagramProblem, type VideoFacts } from "@/lib/publish/limits";
-import { composePost, type PostSubject, type WrittenPost } from "@/lib/publish/post-text";
+import { composePost, type PostSubject } from "@/lib/publish/post-text";
 import { joinCaption, readUsernames, reelProblem, type PostText, type ReelOptions } from "@/lib/publish/reel";
+import { writeWithAi } from "@/lib/publish/write-with-ai";
 
 type Stage = "form" | "uploading" | "processing" | "done";
 type Settings = Omit<ReelOptions, "caption" | "collaborators">;
@@ -21,18 +22,6 @@ const DEFAULT_SETTINGS: Settings = {
   isTrial: false,
   isAiGenerated: false,
 };
-
-async function writeWithAi(subject: PostSubject, signal: AbortSignal): Promise<WrittenPost> {
-  const res = await fetch("/api/publish/caption", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(subject),
-    signal,
-  });
-  const data = await res.json().catch(() => null);
-  if (!res.ok || !data) throw new Error(data?.error ?? "Writing with AI failed. Try again.");
-  return data;
-}
 
 export function InstagramForm({
   username,

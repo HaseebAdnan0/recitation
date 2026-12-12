@@ -4,6 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Field, FIELD_CLASS, FormError, PublishDone, UploadProgress } from "@/components/publish/PublishForm";
 import { YOUTUBE_DESCRIPTION_MAX, YOUTUBE_TITLE_MAX, youtubeText } from "@/lib/publish/limits";
+import { composePost, type PostSubject } from "@/lib/publish/post-text";
+import type { PostText } from "@/lib/publish/reel";
+import { writeWithAi } from "@/lib/publish/write-with-ai";
 import {
   forgetGoogleAccount,
   loadGoogleSignIn,
@@ -14,19 +17,26 @@ import {
 
 type Stage = "form" | "signing-in" | "uploading" | "done";
 
+function describe({ caption, hashtags }: PostText): string {
+  return youtubeText([caption.trim(), hashtags.trim()].filter(Boolean).join("\n\n"), YOUTUBE_DESCRIPTION_MAX);
+}
+
 export function YouTubeForm({
   clientId,
   file,
   defaultTitle,
+  subject,
   onBack,
 }: {
   clientId: string;
   file: File;
   defaultTitle: string;
+  subject: PostSubject;
   onBack: () => void;
 }) {
   const [title, setTitle] = useState(() => youtubeText(defaultTitle, YOUTUBE_TITLE_MAX));
-  const [description, setDescription] = useState("");
+  const [description, setDescription] = useState(() => describe(composePost(subject)));
+  const [writing, setWriting] = useState(false);
   const [privacy, setPrivacy] = useState<YouTubePrivacy>("private");
   const [madeForKids, setMadeForKids] = useState<"" | "yes" | "no">("");
   const [stage, setStage] = useState<Stage>("form");
@@ -34,11 +44,32 @@ export function YouTubeForm({
   const [link, setLink] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const writingRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     loadGoogleSignIn().catch((err: Error) => setError(err.message));
-    return () => abortRef.current?.abort();
+    return () => {
+      abortRef.current?.abort();
+      writingRef.current?.abort();
+    };
   }, []);
+
+  async function write() {
+    const controller = new AbortController();
+    writingRef.current = controller;
+    setError(null);
+    setWriting(true);
+    try {
+      const written = await writeWithAi(subject, controller.signal);
+      if (controller.signal.aborted) return;
+      const post = composePost(subject, written);
+      setTitle(youtubeText(post.title, YOUTUBE_TITLE_MAX));
+      setDescription(describe(post));
+    } catch (err) {
+      if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "Writing with AI failed. Try again.");
+    }
+    if (!controller.signal.aborted) setWriting(false);
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -94,7 +125,7 @@ export function YouTubeForm({
   const busy = stage !== "form";
   return (
     <form onSubmit={submit} className="space-y-4">
-      <fieldset disabled={busy} className="space-y-4">
+      <fieldset disabled={busy || writing} className="space-y-4">
         <Field label="Title">
           <input
             value={title}
@@ -109,10 +140,18 @@ export function YouTubeForm({
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             maxLength={YOUTUBE_DESCRIPTION_MAX}
-            rows={3}
+            rows={7}
             className={FIELD_CLASS}
           />
         </Field>
+        <div className="flex items-center justify-between gap-3">
+          <Button type="button" size="sm" variant="secondary" onClick={() => void write()} disabled={writing}>
+            {writing ? "Writing…" : "Write with AI"}
+          </Button>
+          <span className="text-xs tabular-nums text-muted">
+            {description.length} / {YOUTUBE_DESCRIPTION_MAX}
+          </span>
+        </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Who sees the video">
             <select
