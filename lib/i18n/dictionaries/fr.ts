@@ -176,6 +176,8 @@ export const fr: Dictionary = {
   "plans.ownBranding": "Votre propre marque sur les vidéos",
   "plans.exports4k": "Vidéos 4K",
   "plans.bulkVideos": "Créer plusieurs vidéos à la fois",
+  "plans.captionExport": "Sous-titres seuls, pour CapCut et Premiere",
+  "plans.shorts": "Shorts tirés d’une longue vidéo",
   "plans.teamSeats": { one: "{count} personne sur le forfait", other: "{count} personnes sur le même forfait" },
   "plans.reviewLinks": "Liens pour faire relire une vidéo",
   "plans.spokenTranslation": "Traduction lue à voix haute après chaque verset",

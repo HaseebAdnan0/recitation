@@ -171,6 +171,8 @@ export const ar: Dictionary = {
   "plans.ownBranding": "شعارك وهويتك على الفيديوهات",
   "plans.exports4k": "فيديوهات بدقة 4K",
   "plans.bulkVideos": "إنشاء عدة فيديوهات دفعة واحدة",
+  "plans.captionExport": "النصوص وحدها لبرامج CapCut وPremiere",
+  "plans.shorts": "مقاطع قصيرة مختارة من فيديو طويل",
   "plans.teamSeats": {
     one: "شخص واحد في الباقة",
     two: "شخصان يتشاركان الباقة",

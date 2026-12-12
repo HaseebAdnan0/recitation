@@ -171,6 +171,8 @@ const messages = {
   "plans.ownBranding": "Your own branding on videos",
   "plans.exports4k": "4K videos",
   "plans.bulkVideos": "Make many videos at once",
+  "plans.captionExport": "Captions on their own, for CapCut and Premiere",
+  "plans.shorts": "Shorts picked from a long video",
   "plans.teamSeats": { one: "{count} person on the plan", other: "{count} people sharing the plan" },
   "plans.reviewLinks": "Links for others to review a video",
   "plans.spokenTranslation": "Translation read aloud after each ayah",

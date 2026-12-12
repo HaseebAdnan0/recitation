@@ -16,6 +16,8 @@ export interface VideoFile extends KeptVideo {
 }
 
 export interface VideoFiles {
+  /** An empty file to write to. Fails where the disk can't be used. */
+  create: (name: string) => Promise<FileSystemFileHandle>;
   keep: (name: string, video: Blob) => Promise<VideoFile>;
   clear: () => void;
 }
@@ -38,11 +40,12 @@ async function removeFolder(name: string): Promise<void> {
 /** A place for one batch's videos. Where the disk can't be used, or is full, they stay in memory. */
 export function createVideoFiles(): VideoFiles {
   const folderName = `${Date.now()}-${crypto.randomUUID()}`;
+  const create = async (name: string) => (await openFolder(folderName)).getFileHandle(name, { create: true });
   return {
+    create,
     keep: async (name, video) => {
       try {
-        const folder = await openFolder(folderName);
-        const handle = await folder.getFileHandle(name, { create: true });
+        const handle = await create(name);
         const writable = await handle.createWritable();
         await writable.write(video);
         await writable.close();

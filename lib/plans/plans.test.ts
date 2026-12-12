@@ -12,6 +12,14 @@ describe("plans", () => {
     expect(planAllows("pro", "reviewLinks")).toBe(false);
   });
 
+  it("gives captions and Shorts to Pro and up", () => {
+    for (const feature of ["captionExport", "shorts"] as const) {
+      expect(planAllows("free", feature)).toBe(false);
+      expect(planAllows("pro", feature)).toBe(true);
+      expect(planAllows("agency", feature)).toBe(true);
+    }
+  });
+
   it("keeps Masjid mode for Team and up", () => {
     expect(planAllows("pro", "masjidMode")).toBe(false);
     expect(planAllows("team", "masjidMode")).toBe(true);

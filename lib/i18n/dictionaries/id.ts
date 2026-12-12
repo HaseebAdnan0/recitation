@@ -153,6 +153,8 @@ export const id: Dictionary = {
   "plans.ownBranding": "Merek Anda sendiri di video",
   "plans.exports4k": "Video 4K",
   "plans.bulkVideos": "Buat banyak video sekaligus",
+  "plans.captionExport": "Teks saja, untuk CapCut dan Premiere",
+  "plans.shorts": "Shorts dipilih dari video panjang",
   "plans.teamSeats": "{count} orang dalam satu paket",
   "plans.reviewLinks": "Tautan agar orang lain bisa meninjau video",
   "plans.spokenTranslation": "Terjemahan dibacakan setelah setiap ayat",

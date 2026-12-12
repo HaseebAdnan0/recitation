@@ -152,6 +152,8 @@ export const ur: Dictionary = {
   "plans.ownBranding": "ویڈیوز پر آپ کی اپنی برانڈنگ",
   "plans.exports4k": "4K ویڈیوز",
   "plans.bulkVideos": "ایک ساتھ کئی ویڈیوز بنائیں",
+  "plans.captionExport": "صرف کیپشنز، CapCut اور Premiere کے لیے",
+  "plans.shorts": "لمبی ویڈیو سے منتخب شارٹس",
   "plans.teamSeats": { one: "پلان میں {count} فرد", other: "ایک پلان میں {count} افراد" },
   "plans.reviewLinks": "دوسروں سے ویڈیو پر رائے لینے کے لنکس",
   "plans.spokenTranslation": "ہر آیت کے بعد ترجمہ آواز میں",

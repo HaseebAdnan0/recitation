@@ -159,6 +159,8 @@ interface StudioState {
   }) => void;
   /** Replace only the active timeline segments (e.g. picking another suggested clip), keeping sources. */
   replaceSegments: (segments: TimelineSegment[], title?: string) => void;
+  /** Start a new project from part of the open one. */
+  startFromPart: (input: { segments: TimelineSegment[]; title: string; config: Partial<StudioConfig> }) => void;
   /** Append one or more segments (and optionally a new source) to combine clips. */
   appendClip: (input: { source?: StudioSource; segments: TimelineSegment[] }) => void;
   /** Hydrate or update a source's metadata (e.g. loaded duration or newly detected timings). */
@@ -529,6 +531,18 @@ export const useStudio = create<StudioState>((set) => ({
       segments,
       selectedSegmentId: segments[0]?.id ?? null,
       ...(title !== undefined ? { title } : {}),
+    })),
+
+  startFromPart: ({ segments, title, config }) =>
+    set((s) => ({
+      projectId: null,
+      history: [],
+      future: [],
+      segments,
+      selectedSegmentId: segments[0]?.id ?? null,
+      surahNumber: segments[0]?.surah ?? s.surahNumber,
+      title,
+      config: { ...s.config, ...config },
     })),
 
   appendClip: ({ source, segments: added }) =>

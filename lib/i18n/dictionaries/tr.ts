@@ -153,6 +153,8 @@ export const tr: Dictionary = {
   "plans.ownBranding": "Videolarda kendi markanız",
   "plans.exports4k": "4K videolar",
   "plans.bulkVideos": "Tek seferde çok sayıda video",
+  "plans.captionExport": "CapCut ve Premiere için yalnızca yazılar",
+  "plans.shorts": "Uzun videodan seçilen Shorts",
   "plans.teamSeats": "Aynı planda {count} kişi",
   "plans.reviewLinks": "Videoyu başkalarına inceletme bağlantıları",
   "plans.spokenTranslation": "Her ayetten sonra sesli okunan meal",

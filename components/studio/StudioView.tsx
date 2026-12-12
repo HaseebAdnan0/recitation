@@ -39,6 +39,8 @@ import { StudioPreview } from "@/components/studio/StudioPreview";
 import { BACKGROUND_SECTION_ID } from "@/components/studio/BackgroundSection";
 import { ControlPanel, type InspectorTab } from "@/components/studio/ControlPanel";
 import { BatchExport } from "@/components/studio/BatchExport";
+import { CaptionExport } from "@/components/studio/CaptionExport";
+import { MakeShorts } from "@/components/studio/MakeShorts";
 import { SaveControl } from "@/components/studio/SaveControl";
 import { EXPORT_HASH, ExportPage } from "@/components/studio/ExportPage";
 import { STUDIO_GUIDES, STUDIO_TOUR } from "@/components/studio/guides";
@@ -401,7 +403,7 @@ export function StudioView() {
   return (
     <div className="flex flex-col lg:h-[calc(100dvh-3.5rem)] lg:overflow-hidden">
       {/* Studio top bar */}
-      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-bg-soft px-4 py-2.5 max-sm:flex-wrap">
+      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-bg-soft px-4 py-2.5 max-lg:flex-wrap">
         <div className="flex min-w-0 items-center gap-3">
           <Link
             href={singlePassage && primarySurah && !isCustom ? `/surah/${primarySurah.number}` : "/"}
@@ -418,10 +420,12 @@ export function StudioView() {
           </span>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex items-center gap-2 max-lg:flex-wrap lg:shrink-0">
           <SaveControl title={title || headingText} />
           <HelpTourButton onClick={() => setGuidesOpen(true)} label={t("studio.guides")} />
           <BatchExport getStyle={projectExport} content={content} disabled={!canExport} />
+          <MakeShorts getStyle={projectExport} content={content} ayahsBySurah={wordsBySurah} disabled={!canExport} />
+          <CaptionExport getInput={projectExport} tracks={captions} disabled={!canExport} />
           <div data-tour="studio-export">
             <Button
               variant="primary"
