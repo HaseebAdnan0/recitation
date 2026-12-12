@@ -132,10 +132,10 @@ export function StudioEmptyState() {
     <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col justify-center px-5 py-12 sm:px-8">
       <div className="space-y-2 text-center">
         <div className="flex items-center justify-center gap-2">
-          <Eyebrow>Studio</Eyebrow>
+          <Eyebrow>{t("nav.studio")}</Eyebrow>
           <HelpTourButton onClick={() => setTourOpen(true)} label={t("tour.name")} />
         </div>
-        <h1 className="font-display text-3xl text-fg sm:text-4xl">Start a recitation video</h1>
+        <h1 className="font-display text-3xl text-fg sm:text-4xl">{t("studio.startTitle")}</h1>
         <p className="mx-auto max-w-xl text-sm text-muted">
           Choose a surah and reciter, upload your own audio or video to auto-detect ayahs, or open
           the clip finder to pick the strongest moments.
@@ -156,14 +156,14 @@ export function StudioEmptyState() {
         {/* Start from surah */}
         <section data-tour="launcher-surah" className="card flex flex-col justify-between space-y-4 p-5">
           <div className="space-y-4">
-            <Eyebrow>Choose a surah</Eyebrow>
+            <Eyebrow>{t("studio.chooseSurah")}</Eyebrow>
             <div className="space-y-2">
               <span className="text-xs text-muted">Reciter or Haramain Taraweeh by year</span>
               <ReciterSelect />
               <ArchiveYearSelect />
             </div>
             <div className="space-y-2">
-              <span className="text-xs text-muted">Surah</span>
+              <span className="text-xs text-muted">{t("studio.surah")}</span>
               <select
                 value={surahNum}
                 onChange={(e) => pickSurah(Number(e.target.value))}
@@ -178,7 +178,7 @@ export function StudioEmptyState() {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <label className="space-y-1 text-xs text-muted">
-                From ayah
+                {t("studio.fromAyah")}
                 <input
                   type="number"
                   min={1}
@@ -193,7 +193,7 @@ export function StudioEmptyState() {
                 />
               </label>
               <label className="space-y-1 text-xs text-muted">
-                To ayah
+                {t("studio.toAyah")}
                 <input
                   type="number"
                   min={fromAyah}
@@ -208,14 +208,14 @@ export function StudioEmptyState() {
             </div>
           </div>
           <Button variant="gold" className="w-full" onClick={startFromSurah}>
-            Open on timeline
+            {t("studio.openTimeline")}
           </Button>
         </section>
 
         {/* Upload audio/video or open Clip Finder */}
         <section className="card flex flex-col justify-between space-y-4 p-5">
           <div data-tour="launcher-upload" className="space-y-4">
-            <Eyebrow>Upload your recording</Eyebrow>
+            <Eyebrow>{t("studio.uploadTitle")}</Eyebrow>
             <p className="text-sm leading-relaxed text-muted">
               Drop or select an audio or video file. AyahTV detects every surah, ayah, and repeat
               automatically, keeps the full original recording, and opens it on the timeline.
@@ -236,10 +236,10 @@ export function StudioEmptyState() {
             >
               {uploading ? (
                 <>
-                  <Spinner className="h-4 w-4" /> Detecting ayahs…
+                  <Spinner className="h-4 w-4" /> {t("studio.detecting")}
                 </>
               ) : (
-                "Upload audio or video"
+                t("studio.upload")
               )}
             </Button>
           </div>
@@ -248,7 +248,7 @@ export function StudioEmptyState() {
               Want AyahTV to score and suggest the best short clips from a long recording first?
             </p>
             <Link href="/clips" className={buttonClass({ variant: "secondary", size: "md", className: "w-full" })}>
-              Open Clip Finder
+              {t("studio.openClips")}
             </Link>
           </div>
         </section>

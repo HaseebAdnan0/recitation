@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useSession } from "@/components/auth/SessionProvider";
+import { useTranslator } from "@/components/i18n/TranslatorProvider";
 import { OpenProjectError } from "@/components/studio/OpenProjectError";
 import { SavedProjects } from "@/components/studio/SavedProjects";
 import { Button } from "@/components/ui/Button";
@@ -17,6 +18,7 @@ type Status = "saving" | "saved" | "error";
 
 /** Saves the open project to the user's account as they work. */
 export function SaveControl({ title }: { title: string }) {
+  const t = useTranslator();
   const { user, refresh } = useSession();
   const userId = user?.id;
   const project = useStudio(
@@ -76,8 +78,8 @@ export function SaveControl({ title }: { title: string }) {
   return (
     <>
       <span aria-live="polite" className="hidden text-xs text-muted sm:inline">
-        {status === "saving" && "Saving…"}
-        {status === "saved" && "Saved"}
+        {status === "saving" && t("studio.saving")}
+        {status === "saved" && t("studio.saved")}
       </span>
       {isStale && <StaleProject projectId={conflict.projectId} error={conflict.error} onResolved={resolveConflict} />}
       {status === "error" && !isStale && (
@@ -90,13 +92,13 @@ export function SaveControl({ title }: { title: string }) {
             setAttempt((n) => n + 1);
           }}
         >
-          Not saved. Try again
+          {t("studio.saveFailed")}
         </Button>
       )}
       <Button size="sm" variant="ghost" onClick={() => setProjectsOpen(true)}>
-        Projects
+        {t("studio.projects")}
       </Button>
-      <Modal open={projectsOpen} onClose={() => setProjectsOpen(false)} title="Your projects">
+      <Modal open={projectsOpen} onClose={() => setProjectsOpen(false)} title={t("studio.yourProjects")}>
         <div className="max-h-[70dvh] overflow-y-auto p-5">
           <SavedProjects emptyText="No other projects yet." onOpened={() => setProjectsOpen(false)} />
         </div>
