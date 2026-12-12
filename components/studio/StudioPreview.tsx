@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef } from "react";
 import { useStudio } from "@/lib/store";
-import { drawScene, ensureFontsReady, type TextContent } from "@/lib/render/draw";
+import { drawScene, ensureFontsReady } from "@/lib/render/draw";
 import { END_SCREEN_MS } from "@/lib/render/timing";
 import { textStateAt } from "@/lib/render/text-state";
 import {
@@ -19,12 +19,8 @@ import {
 } from "@/lib/render/media";
 import { backgroundOpacityAt, backgroundSwitches, runAt, type BackgroundRun } from "@/lib/render/backgrounds";
 import { ASPECT_CSS, ASPECT_DIMENSIONS, clamp, formatTimestamp } from "@/lib/utils";
+import type { DisplayVerse } from "@/lib/render/assemble-video";
 import type { BackgroundAsset } from "@/lib/types";
-
-export interface DisplayVerse extends TextContent {
-  number: number;
-  verseKey: string;
-}
 
 /** A synced background drifting further than this from the audio is re-seeked. */
 const SYNC_TOLERANCE_SEC = 0.25;

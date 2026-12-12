@@ -32,13 +32,13 @@ async function prepareTimed(recording: Recording): Promise<StudioRecording> {
   const res = await fetch(`/api/recordings/timings?id=${encodeURIComponent(recording.id)}`);
   const data = (await res.json().catch(() => null)) as { timings?: VerseTiming[]; error?: string } | null;
   if (!res.ok || !data?.timings?.length) throw new Error(data?.error ?? "The ayah times did not load. Try again.");
-  return studioRecording(recording, data.timings, { url: proxied(recording.audioUrl) });
+  return studioRecording(recording, data.timings, { url: proxied(recording.audioUrl), hasPublishedTimes: true });
 }
 
 function studioRecording(
   recording: Recording,
   timings: VerseTiming[],
-  audio: Pick<StudioSource, "url" | "remoteUrl" | "spoken" | "durationMs">,
+  audio: Pick<StudioSource, "url" | "remoteUrl" | "spoken" | "durationMs" | "hasPublishedTimes">,
 ): StudioRecording {
   const title = recordingHeading(recording);
   const sourceId = nextSegmentId("src");
