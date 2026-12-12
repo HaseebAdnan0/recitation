@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PlanCards } from "@/components/billing/PlanCards";
 import { PlanComparison } from "@/components/billing/PlanComparison";
-import { BRAND_NAME } from "@/lib/brand";
+import { BRAND_NAME, CONTACT_EMAIL } from "@/lib/brand";
 import { FREE_FOR_EVERYONE } from "@/lib/plans/describe";
 import { PLANS, REFUND_DAYS } from "@/lib/plans/plans";
 
@@ -53,6 +53,12 @@ export default function PricingPage() {
         <Link href="/refunds" className="text-fg underline underline-offset-4">
           {REFUND_DAYS}-day refund policy
         </Link>
+      </p>
+      <p className="mt-2 text-center text-sm text-muted">
+        Can&apos;t pay? Email{" "}
+        <a href={`mailto:${CONTACT_EMAIL}`} className="text-fg underline underline-offset-4">
+          {CONTACT_EMAIL}
+        </a>
       </p>
 
       <section className="mt-20">
