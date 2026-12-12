@@ -1,17 +1,20 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import { useSession } from "@/components/auth/SessionProvider";
+import { ReviewLinkForm } from "@/components/review/ReviewLinkForm";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { FormError } from "@/components/publish/PublishForm";
 import { InstagramForm } from "@/components/publish/InstagramForm";
 import { ShareButton } from "@/components/publish/ShareButton";
 import { YouTubeForm } from "@/components/publish/YouTubeForm";
 import { usePublishing } from "@/hooks/usePublishing";
+import { planAllows } from "@/lib/plans/plans";
 import type { VideoFacts } from "@/lib/publish/limits";
 import type { PostSubject } from "@/lib/publish/post-text";
 import type { CaptionTrack } from "@/lib/publish/captions";
 
-type View = "result" | "youtube" | "instagram";
+type View = "result" | "youtube" | "instagram" | "review";
 
 /** The finished video, with every way to save or publish it. */
 export function ExportResult({
@@ -33,6 +36,7 @@ export function ExportResult({
   const [facts, setFacts] = useState<VideoFacts | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { youtubeClientId, instagram } = usePublishing();
+  const { user } = useSession();
   const file = useMemo(() => new File([blob], fileName, { type: "video/mp4" }), [blob, fileName]);
 
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -81,6 +85,7 @@ export function ExportResult({
           onBack={back}
         />
       )}
+      {view === "review" && <ReviewLinkForm file={file} onBack={back} />}
       {view === "result" && (
         <div className="space-y-4">
           {error && <FormError>{error}</FormError>}
@@ -103,6 +108,11 @@ export function ExportResult({
               Export again
             </Button>
             <div className="flex flex-wrap items-center gap-2">
+              {user && planAllows(user.plan, "reviewLinks") && (
+                <Button variant="secondary" onClick={() => setView("review")}>
+                  Get review link
+                </Button>
+              )}
               <ShareButton file={file} onError={setError} />
               <a href={url} download={fileName} className={buttonClass({ variant: "primary" })}>
                 Download MP4
