@@ -6,12 +6,14 @@ import { ReciterSelect } from "@/components/ui/ReciterSelect";
 import { ArchiveYearSelect } from "@/components/ui/ArchiveYearSelect";
 import { Eyebrow, Segmented, Slider, Toggle } from "@/components/ui/controls";
 import { TranslationPicker } from "@/components/studio/TranslationPicker";
+import { SpokenVoicePicker } from "@/components/studio/SpokenVoicePicker";
 import { BackgroundSection } from "@/components/studio/BackgroundSection";
 import { BrandingControls } from "@/components/studio/BrandingControls";
 import { VideoFormat } from "@/components/studio/VideoFormat";
 import { FadeControls } from "@/components/studio/FadeControls";
 import { StudioClipsPanel } from "@/components/studio/StudioClipsPanel";
 import { usePlanConfig } from "@/hooks/usePlanConfig";
+import type { SpokenTranslation } from "@/hooks/useSpokenClips";
 import { cn, formatEstimate } from "@/lib/utils";
 import type { ArabicScript, TextSplit, TranslationFont } from "@/lib/types";
 
@@ -31,6 +33,7 @@ export function ControlPanel({
   selectedCount,
   estimateMs,
   isCustom,
+  spoken,
   sources,
 }: {
   tab: InspectorTab;
@@ -40,6 +43,7 @@ export function ControlPanel({
   selectedCount: number;
   estimateMs: number;
   isCustom: boolean;
+  spoken: SpokenTranslation;
   sources: StudioSource[];
 }) {
   const config = usePlanConfig();
@@ -204,6 +208,8 @@ export function ControlPanel({
               </div>
             )}
           </div>
+
+          <SpokenVoicePicker config={config} spoken={spoken} onChange={updateConfig} />
 
           {/* Text colour */}
           <div className="space-y-2">

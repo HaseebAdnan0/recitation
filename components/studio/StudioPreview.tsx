@@ -9,6 +9,7 @@ import { textStateAt } from "@/lib/render/text-state";
 import {
   activeEntryAtSceneMs,
   fadeGainAtSceneMs,
+  recitationPositionAtSceneMs,
   sourcePositionAtSceneMs,
   type CompiledTimeline,
 } from "@/lib/render/audio-fades";
@@ -176,6 +177,15 @@ export function StudioPreview({
     [],
   );
 
+  /** Play the background along with the recitation, holding it while a translation is read. */
+  const followRecitation = useCallback(
+    (atSceneMs: number) => {
+      const recitation = recitationPositionAtSceneMs(timelineRef.current, atSceneMs);
+      if (recitation) syncBackground(recitation.sourceMs / 1000, !recitation.inSilence);
+    },
+    [syncBackground],
+  );
+
   // Keep refs in sync post-commit.
   useEffect(() => {
     configRef.current = config;
@@ -212,7 +222,7 @@ export function StudioPreview({
       }
       drawables.set(bg.url, drawable);
       if (bg.syncOffsetSec !== undefined) {
-        const pos = sourcePositionAtSceneMs(timelineRef.current, sceneMsRef.current);
+        const pos = recitationPositionAtSceneMs(timelineRef.current, sceneMsRef.current);
         syncBackground((pos?.sourceMs ?? 0) / 1000, playingRef.current, repaint);
       }
       repaint();
@@ -244,7 +254,7 @@ export function StudioPreview({
     activeSliceRef.current = null;
     pastEndMsRef.current = 0;
     cancelAnimationFrame(rafRef.current);
-    const pos = sourcePositionAtSceneMs(timelineRef.current, sceneMsRef.current);
+    const pos = recitationPositionAtSceneMs(timelineRef.current, sceneMsRef.current);
     if (pos) syncBackground(pos.sourceMs / 1000, false);
     onPlayingChange(false);
   }, [pauseAllAudio, syncBackground, onPlayingChange]);
@@ -270,7 +280,7 @@ export function StudioPreview({
           wallStartPerf: performance.now(),
           wallStartSceneMs: targetSceneMs,
         };
-        syncBackground(pos.sourceMs / 1000, false);
+        followRecitation(targetSceneMs);
         return true;
       }
 
@@ -292,10 +302,10 @@ export function StudioPreview({
         activeSliceRef.current = null;
         return false;
       }
-      syncBackground(pos.sourceMs / 1000, true);
+      followRecitation(targetSceneMs);
       return true;
     },
-    [pauseAllAudio, syncBackground],
+    [pauseAllAudio, followRecitation],
   );
 
   const loop = useCallback(() => {
@@ -333,7 +343,7 @@ export function StudioPreview({
       onSceneMsChange(tl.durationMs);
       const lastIdx = Math.max(0, tl.compiledEntries.length - 1);
       paint(lastIdx);
-      const endPos = sourcePositionAtSceneMs(tl, tl.durationMs);
+      const endPos = recitationPositionAtSceneMs(tl, tl.durationMs);
       if (endPos) syncBackground(endPos.sourceMs / 1000, false);
       if (!configRef.current.showEndScreen) {
         onPlayingChange(false);
@@ -379,10 +389,10 @@ export function StudioPreview({
 
     sceneMsRef.current = nextSceneMs;
     onSceneMsChange(nextSceneMs);
-    syncBackground(pos.sourceMs / 1000, !pos.inSilence);
+    followRecitation(nextSceneMs);
     paint(activeEntryAtSceneMs(tl, nextSceneMs));
     rafRef.current = requestAnimationFrame(() => loopRef.current());
-  }, [pause, pauseAllAudio, engagePlaybackAt, onSceneMsChange, onPlayingChange, paint, syncBackground]);
+  }, [pause, pauseAllAudio, engagePlaybackAt, onSceneMsChange, onPlayingChange, paint, syncBackground, followRecitation]);
 
   useEffect(() => {
     loopRef.current = loop;
@@ -431,7 +441,8 @@ export function StudioPreview({
             /* metadata may still be loading */
           }
         }
-        syncBackground(pos.sourceMs / 1000, false, () => paint(idx));
+        const recitation = recitationPositionAtSceneMs(tl, clamped);
+        if (recitation) syncBackground(recitation.sourceMs / 1000, false, () => paint(idx));
       }
       paint(idx);
     },

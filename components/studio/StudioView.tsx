@@ -24,10 +24,13 @@ import { segmentReference, segmentsLabel, segmentsOfTimings } from "@/lib/quran/
 import { nextSegmentId, timingsToSegments } from "@/lib/clips/to-segments";
 import { useBrandKit } from "@/hooks/useBrandKit";
 import { usePlanConfig } from "@/hooks/usePlanConfig";
+import { useSpokenClips } from "@/hooks/useSpokenClips";
 import { useStudioShortcuts } from "@/hooks/useStudioShortcuts";
 import { useManySurahWords } from "@/hooks/useSurahWords";
 import { PassageWarnings } from "@/components/passage/PassageWarnings";
 import type { PostSubject } from "@/lib/publish/post-text";
+import { spokenUrls } from "@/lib/spoken/clips";
+import { voiceOf } from "@/lib/spoken/voices";
 import { proxied } from "@/lib/proxy-hosts";
 import { Button } from "@/components/ui/Button";
 import { Modal, Spinner } from "@/components/ui/Modal";
@@ -254,18 +257,20 @@ export function StudioView() {
     [wordsBySurah],
   );
 
+  const spoken = useSpokenClips(voiceOf(config), segments);
+
   // Playable URLs for every source referenced by the timeline.
   const audioUrls = useMemo(() => {
     const urls: Record<string, string> = {};
     for (const src of Object.values(sources)) {
       urls[src.id] = playableUrl(src.url);
     }
-    return urls;
-  }, [sources]);
+    return { ...urls, ...spokenUrls(spoken.clips) };
+  }, [sources, spoken.clips]);
 
   const content = useMemo<VideoContent>(
-    () => ({ segments, sources, ayahs: ayahByKey, translations: translationMap }),
-    [segments, sources, ayahByKey, translationMap],
+    () => ({ segments, sources, ayahs: ayahByKey, translations: translationMap, spoken: spoken.clips }),
+    [segments, sources, ayahByKey, translationMap, spoken.clips],
   );
 
   const screens = useMemo(() => projectScreens(content, config.textSplit), [content, config.textSplit]);
@@ -320,13 +325,14 @@ export function StudioView() {
   );
   const primarySource = Object.values(sources)[0];
   const postSubject = useMemo<PostSubject>(() => {
+    const recited = screens.filter(({ isSpoken }) => !isSpoken);
     const reciter = primarySource?.kind === "reciter" ? getReciter(primarySource.reciterId ?? 0) : undefined;
     return {
       passage: passageSummarySegments.map(segmentReference).join(", "),
-      translation: [...new Set(displayVerses.map(({ translation }) => translation).filter(Boolean))].join(" "),
+      translation: [...new Set(recited.map(({ translation }) => translation).filter(Boolean))].join(" "),
       reciter: reciter?.name ?? null,
     };
-  }, [primarySource, passageSummarySegments, displayVerses]);
+  }, [primarySource, passageSummarySegments, screens]);
   const timedAyahs = useMemo(
     () => new Set((primarySource?.availableTimings ?? []).map((t) => t.number)),
     [primarySource],
@@ -354,6 +360,7 @@ export function StudioView() {
 
   const loading = (segments.length === 0 && Boolean(loadingStatus)) || !wordsBySurah;
   const ready = displayVerses.length > 0 && compiledTimeline.durationMs > 0 && Object.keys(audioUrls).length > 0;
+  const canExport = ready && (spoken.status === "off" || spoken.status === "ready");
   const headingText =
     passageSummarySegments.length > 1
       ? segmentsLabel(passageSummarySegments)
@@ -367,7 +374,7 @@ export function StudioView() {
 
   function projectExport(): ExportInput | null {
     const primaryUrl = Object.values(audioUrls)[0];
-    if (!ready || !primaryUrl) return null;
+    if (!canExport || !primaryUrl) return null;
     const fileBase = (title || headingText || "ayahtv-recitation").replace(/[^\w-]+/g, "");
     const endScreenMs = config.showEndScreen ? END_SCREEN_MS : undefined;
     return {
@@ -409,12 +416,12 @@ export function StudioView() {
         <div className="flex shrink-0 items-center gap-2">
           <SaveControl title={title || headingText} />
           <HelpTourButton onClick={() => setGuidesOpen(true)} label="Guides" />
-          <BatchExport getStyle={projectExport} content={content} disabled={!ready} />
+          <BatchExport getStyle={projectExport} content={content} disabled={!canExport} />
           <div data-tour="studio-export">
             <Button
               variant="primary"
               size="sm"
-              disabled={!ready}
+              disabled={!canExport}
               onClick={handleGenerate}
             >
               Export video
@@ -469,6 +476,7 @@ export function StudioView() {
               selectedCount={segments.length}
               estimateMs={compiledTimeline.durationMs}
               isCustom={isCustom}
+              spoken={spoken}
               sources={Object.values(sources)}
             />
           </div>
