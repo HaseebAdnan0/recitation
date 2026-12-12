@@ -4,6 +4,7 @@
 // ─────────────────────────────────────────────────────────────────────────
 
 import { BRAND_NAME } from "@/lib/brand";
+import { emailHtml } from "@/lib/mail/email-html";
 import nodemailer, { type Transporter } from "nodemailer";
 
 let transport: Transporter | null = null;
@@ -48,22 +49,13 @@ export async function sendMagicLink(to: string, url: string): Promise<void> {
     "If you did not request this link, ignore this email.",
   ].join("\n");
 
-  const html = `
-    <div style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#0f172a">
-      <h1 style="font-size:18px;margin:0 0 16px">Sign in to ${BRAND_NAME}</h1>
-      <p style="font-size:14px;line-height:1.6;margin:0 0 20px">
-        Click the button below to finish signing in.
-      </p>
-      <p style="margin:0 0 24px">
-        <a href="${url}" style="display:inline-block;background:#059669;color:#fff;text-decoration:none;font-size:14px;font-weight:600;padding:10px 18px;border-radius:10px">
-          Sign in
-        </a>
-      </p>
-      <p style="font-size:12px;line-height:1.6;color:#64748b;margin:0">
-        This link expires in 15 minutes and works once. If you did not
-        request this link, ignore this email.
-      </p>
-    </div>`;
+  const html = emailHtml({
+    heading: `Sign in to ${BRAND_NAME}`,
+    body: "Click the button below to finish signing in.",
+    button: "Sign in",
+    url,
+    note: "This link expires in 15 minutes and works once. If you did not request this link, ignore this email.",
+  });
 
   await getTransport().sendMail({
     from: fromAddress(),
@@ -71,5 +63,19 @@ export async function sendMagicLink(to: string, url: string): Promise<void> {
     subject: `Your sign-in link for ${BRAND_NAME}`,
     text,
     html,
+  });
+}
+
+/** Invite someone to a team. They answer on the site, signed in with this address. */
+export async function sendTeamInvitation(to: string, ownerEmail: string, url: string): Promise<void> {
+  const heading = `Join ${ownerEmail} on ${BRAND_NAME}`;
+  const body = `${ownerEmail} invited you to their ${BRAND_NAME} team. Sign in with ${to} to answer.`;
+  const note = "If you do not know this person, ignore this email.";
+  await getTransport().sendMail({
+    from: fromAddress(),
+    to,
+    subject: `${ownerEmail} invited you to their ${BRAND_NAME} team`,
+    text: [body, "", url, "", note].join("\n"),
+    html: emailHtml({ heading, body, button: "See the invitation", url, note }),
   });
 }
