@@ -18,7 +18,6 @@ export function ExportResult({
   url,
   blob,
   fileName,
-  title,
   subject,
   captions,
   onExportAgain,
@@ -26,7 +25,6 @@ export function ExportResult({
   url: string;
   blob: Blob;
   fileName: string;
-  title: string;
   subject: PostSubject;
   captions: CaptionTrack[];
   onExportAgain: () => void;
@@ -67,7 +65,6 @@ export function ExportResult({
           clientId={youtubeClientId}
           file={file}
           facts={facts}
-          defaultTitle={title}
           subject={subject}
           captions={captions}
           onPickThumbnail={showMoment}

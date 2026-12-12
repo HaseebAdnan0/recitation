@@ -23,6 +23,15 @@ function shorten(text: string): string {
   return `${text.slice(0, QUOTE_MAX).replace(/\s+\S*$/, "")}…`;
 }
 
+/** Such as "Surah Al-'Asr 103:1-3, Mishari Rashid al-`Afasy | Time and what we lose". */
+export function videoTitle({ passage, reciter }: PostSubject, about: string | undefined, max: number): string {
+  const surah = `Surah ${passage}`;
+  const credited = [surah, reciter].filter(Boolean).join(", ");
+  const choices = [[credited, about], [surah, about], [credited], [surah]];
+  const titles = choices.map((parts) => parts.filter(Boolean).join(" | "));
+  return titles.find((title) => title.length <= max) ?? surah.slice(0, max);
+}
+
 /** A post about the video, with AI's words when there are any. */
 export function composePost({ passage, translation, reciter }: PostSubject, written?: WrittenPost): PostText {
   const quote = translation && `“${shorten(translation)}”`;

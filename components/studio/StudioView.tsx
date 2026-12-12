@@ -554,7 +554,7 @@ export function StudioView() {
         />
       )}
 
-      <ExportPage open={exportOpen} onClose={closeExport} input={exportInput} title={title || headingText} subject={postSubject} captions={captions} />
+      <ExportPage open={exportOpen} onClose={closeExport} input={exportInput} subject={postSubject} captions={captions} />
 
       <Modal open={guidesOpen} onClose={() => setGuidesOpen(false)} title="Guides">
         <ul className="space-y-1 p-3">

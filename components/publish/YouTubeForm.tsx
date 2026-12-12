@@ -5,7 +5,7 @@ import { Button, buttonClass } from "@/components/ui/Button";
 import { Slider, Toggle } from "@/components/ui/controls";
 import { Field, FIELD_CLASS, FormError, PublishDone, UploadProgress } from "@/components/publish/PublishForm";
 import { YOUTUBE_DESCRIPTION_MAX, YOUTUBE_TITLE_MAX, youtubeText, type VideoFacts } from "@/lib/publish/limits";
-import { composePost, type PostSubject } from "@/lib/publish/post-text";
+import { composePost, videoTitle, type PostSubject } from "@/lib/publish/post-text";
 import { readHashtags, type PostText } from "@/lib/publish/reel";
 import { toSrt, type CaptionTrack } from "@/lib/publish/captions";
 import { captureThumbnail, thumbnailProblem } from "@/lib/publish/thumbnail";
@@ -73,7 +73,6 @@ export function YouTubeForm({
   clientId,
   file,
   facts,
-  defaultTitle,
   subject,
   captions,
   onPickThumbnail,
@@ -82,13 +81,12 @@ export function YouTubeForm({
   clientId: string;
   file: File;
   facts: VideoFacts | null;
-  defaultTitle: string;
   subject: PostSubject;
   captions: CaptionTrack[];
   onPickThumbnail: (seconds: number) => void;
   onBack: () => void;
 }) {
-  const [title, setTitle] = useState(() => youtubeText(defaultTitle, YOUTUBE_TITLE_MAX));
+  const [title, setTitle] = useState(() => videoTitle(subject, undefined, YOUTUBE_TITLE_MAX));
   const [description, setDescription] = useState(() => describe(composePost(subject)));
   const [tags, setTags] = useState(() => tagsFrom(composePost(subject)));
   const [options, setOptions] = useState(DEFAULT_OPTIONS);
@@ -129,7 +127,7 @@ export function YouTubeForm({
       const written = await writeWithAi(subject, controller.signal);
       if (controller.signal.aborted) return;
       const post = composePost(subject, written);
-      setTitle(youtubeText(post.title, YOUTUBE_TITLE_MAX));
+      setTitle(videoTitle(subject, written.title, YOUTUBE_TITLE_MAX));
       setDescription(describe(post));
       setTags(tagsFrom(post));
     } catch (err) {

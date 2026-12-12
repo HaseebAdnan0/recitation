@@ -24,15 +24,12 @@ export function ExportPage({
   open,
   onClose,
   input,
-  title,
   subject,
   captions,
 }: {
   open: boolean;
   onClose: () => void;
   input: ExportInput | null;
-  /** Suggested title when publishing the video. */
-  title: string;
   subject: PostSubject;
   captions: CaptionTrack[];
 }) {
@@ -163,7 +160,6 @@ export function ExportPage({
             url={resultUrl}
             blob={resultBlob}
             fileName={fileName}
-            title={title}
             subject={subject}
             captions={captions}
             onExportAgain={handleRenderAgain}
