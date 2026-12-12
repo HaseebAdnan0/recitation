@@ -4,6 +4,7 @@
 // ─────────────────────────────────────────────────────────────────────────
 
 import type { AyahPart, Quote } from "@/lib/lectures/find-quotes";
+import { isAllEnglish } from "@/lib/lectures/languages";
 import type { AlignmentWord } from "@/lib/types";
 
 /** Two lines of subtitles. */
@@ -128,6 +129,9 @@ export function buildCaptions(words: AlignmentWord[], quotes: Quote[]): LectureC
   captions.push(...splitSpeech(words.slice(next)));
   return timed(captions);
 }
+
+/** Captions a translation is needed for: ayahs get a published one, and English needs none. */
+export const needsTranslation = ({ quote, text }: LectureCaption) => !quote && !isAllEnglish(text);
 
 export const surahOf = ({ verseKey }: AyahQuote) => Number(verseKey.split(":")[0]);
 export const ayahOf = ({ verseKey }: AyahQuote) => Number(verseKey.split(":")[1]);

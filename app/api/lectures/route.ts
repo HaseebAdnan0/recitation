@@ -5,9 +5,9 @@ import { badRequest, chargeForAudio, readAudioPieces } from "@/lib/align/request
 import { transcribeLecturePieces } from "@/lib/align/transcribe";
 import { requireUser } from "@/lib/auth/require-user";
 import { isDbConfigured } from "@/lib/db/client";
-import { buildCaptions, type LectureCaption } from "@/lib/lectures/captions";
+import { buildCaptions, needsTranslation, type LectureCaption } from "@/lib/lectures/captions";
 import { buildQuoteIndex, findQuotes, type QuoteIndex } from "@/lib/lectures/find-quotes";
-import { needsTranslation, translateCaptions } from "@/lib/lectures/translate";
+import { translateCaptions } from "@/lib/lectures/translate";
 import type { LectureResult } from "@/lib/lectures/types";
 import { planAllows, planWith } from "@/lib/plans/plans";
 

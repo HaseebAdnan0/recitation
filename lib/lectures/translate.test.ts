@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { needsTranslation, readTranslatedLines } from "@/lib/lectures/translate";
+import { needsTranslation } from "@/lib/lectures/captions";
+import { readTranslatedLines } from "@/lib/lectures/translate";
 
 describe("readTranslatedLines", () => {
   it("puts lines back in order", () => {

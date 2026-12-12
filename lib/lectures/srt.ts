@@ -1,8 +1,8 @@
 // Captions as SubRip (.srt) files. Pure + unit-testable.
 
 import { quoteText, type AyahLibrary } from "@/lib/lectures/ayah-text";
-import type { LectureCaption } from "@/lib/lectures/captions";
-import { isAllEnglish, languageOf, type LectureLanguage } from "@/lib/lectures/languages";
+import { needsTranslation, type LectureCaption } from "@/lib/lectures/captions";
+import { languageOf, type LectureLanguage } from "@/lib/lectures/languages";
 
 /** The talk as spoken, or in English. */
 export type CaptionTrack = "spoken" | "english";
@@ -36,8 +36,8 @@ export function toSrt(cues: Array<{ startMs: number; endMs: number; text: string
 }
 
 /** Whether a caption's words on this track were translated by a machine. */
-export function isMachineTranslated({ quote, text, english }: LectureCaption, track: CaptionTrack): boolean {
-  return track === "english" && !quote && Boolean(english?.trim()) && !isAllEnglish(text);
+export function isMachineTranslated(caption: LectureCaption, track: CaptionTrack): boolean {
+  return track === "english" && Boolean(caption.english?.trim()) && needsTranslation(caption);
 }
 
 /** Ordinary speech as a track shows it. */
