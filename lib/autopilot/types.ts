@@ -41,7 +41,7 @@ export interface AutopilotOverview {
   limit: number;
 }
 
-/** What the browser reports about a planned video. */
+/** What the browser did with a planned video. */
 export type ItemProgress = Exclude<PlanStatus, "planned">;
 
 const ID_PATTERN = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;

@@ -4,13 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { FIELD_CLASS, FormError, UploadProgress } from "@/components/publish/PublishForm";
 import { Button } from "@/components/ui/Button";
 import { usePublishing } from "@/hooks/usePublishing";
-import { setItemProgress } from "@/lib/autopilot/client";
 import { youtubeDetails } from "@/lib/autopilot/youtube-details";
 import type { BatchItem } from "@/lib/batch/queue";
 import type { VideoFile } from "@/lib/batch/video-files";
+import { addPostedVideo } from "@/lib/content-plan/client";
 import type { PlanItem } from "@/lib/content-plan/types";
 import type { PostSubject } from "@/lib/publish/post-text";
-import { isSignedInToGoogle, loadGoogleSignIn, signInToGoogle, uploadToYouTube } from "@/lib/publish/youtube";
+import { isSignedInToGoogle, loadGoogleSignIn, signInToGoogle, uploadToYouTube, youtubeLink } from "@/lib/publish/youtube";
 import { messageOf } from "@/lib/request-json";
 import { cn } from "@/lib/utils";
 
@@ -26,6 +26,25 @@ interface YouTubeUploadsProps {
   batchItems: BatchItem<VideoFile>[];
   subjects: Map<string, PostSubject>;
   onPosted: (itemId: string) => void;
+}
+
+/** Keep the video in the user's history. The upload stands even when this fails. */
+async function recordUpload({ id, title, passage, reciter, postAt }: PlanItem, videoId: string): Promise<void> {
+  try {
+    await addPostedVideo({
+      platform: "youtube",
+      url: youtubeLink(videoId),
+      externalId: videoId,
+      title,
+      passage,
+      reciter,
+      durationMs: null,
+      planItemId: id,
+      postedAt: postAt,
+    });
+  } catch (err) {
+    console.warn("The upload was not added to your videos:", err);
+  }
 }
 
 /** Uploads finished videos to YouTube, each set to go public at its planned time. */
@@ -64,11 +83,10 @@ export function YouTubeUploads({ items, batchItems, subjects, onPosted }: YouTub
     const showProgress = (progress: number) => setCurrent({ title: item.title, progress });
     showProgress(0);
     const details = youtubeDetails(subject, item.postAt, madeForKids === "yes");
-    await uploadToYouTube(token, await video.open(), details, { onProgress: showProgress, signal });
+    const videoId = await uploadToYouTube(token, await video.open(), details, { onProgress: showProgress, signal });
     setUploadedIds((ids) => [...ids, item.id]);
-    if (item.platforms.length > 1) return;
-    await setItemProgress(item.id, "posted");
     onPosted(item.id);
+    await recordUpload(item, videoId);
   }
 
   async function uploadAll(clientId: string) {

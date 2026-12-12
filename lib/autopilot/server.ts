@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import type { RowDataPacket } from "mysql2/promise";
 import { nextPassages, passagesOfSet, passageTitle, type PassageSet } from "@/lib/autopilot/passages";
 import { addDays, canPlanNextMonth, moveLateItems, PLAN_DAYS, postingSlots } from "@/lib/autopilot/schedule";
-import { reciterName, type Autopilot, type AutopilotInput, type ItemProgress } from "@/lib/autopilot/types";
+import { reciterName, type Autopilot, type AutopilotInput } from "@/lib/autopilot/types";
 import { createPlanItems, ensurePlanItems } from "@/lib/content-plan/plan-items";
 import type { NewPlanItem, PlanItem, PlanStatus, PostPlatform, VideoPassage } from "@/lib/content-plan/types";
 import { dbExecute, dbQuery, withTransaction } from "@/lib/db/client";
@@ -272,12 +272,12 @@ export async function deleteAutopilot(id: string, userId: number): Promise<boole
   return affectedRows > 0;
 }
 
-/** Note that an autopilot's video was made or posted. A posted one never goes back to made. */
-export async function setItemProgress(itemId: string, userId: number, progress: ItemProgress): Promise<void> {
+/** Note that an autopilot's video was made. A posted one never goes back to made. */
+export async function markMade(itemId: string, userId: number): Promise<void> {
   await ensureAutopilotTables();
   await dbExecute(
-    `UPDATE plan_items SET status = ?
+    `UPDATE plan_items SET status = 'made'
       WHERE id = ? AND user_id = ? AND autopilot_id IS NOT NULL AND status <> 'posted'`,
-    [progress, itemId, userId],
+    [itemId, userId],
   );
 }

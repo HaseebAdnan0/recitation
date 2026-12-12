@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useBatchExport, type UseBatchExport } from "@/hooks/useBatchExport";
 import { usePlan } from "@/hooks/usePlanConfig";
-import { setItemProgress } from "@/lib/autopilot/client";
+import { markMade } from "@/lib/autopilot/client";
 import { prepareVideos } from "@/lib/autopilot/prepare-videos";
 import type { Autopilot } from "@/lib/autopilot/types";
 import type { PlanItem } from "@/lib/content-plan/types";
@@ -40,7 +40,7 @@ export function useAutopilotMaker(onMade: (itemId: string) => void): AutopilotMa
     for (const { job, status } of batch.items) {
       if (status !== "done" || noted.current.has(job.id)) continue;
       noted.current.add(job.id);
-      setItemProgress(job.id, "made").then(
+      markMade(job.id).then(
         () => onMade(job.id),
         (err) => setError(messageOf(err)),
       );
