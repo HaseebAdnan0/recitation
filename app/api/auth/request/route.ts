@@ -6,11 +6,10 @@ import {
   recentTokenCount,
   isRateLimited,
 } from "@/lib/auth/server";
+import { isValidEmail } from "@/lib/auth/email";
 import { safeNextPath } from "@/lib/auth/next-path";
 
 export const runtime = "nodejs";
-
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** POST { email } — email a one-time magic sign-in link. */
 export async function POST(req: NextRequest) {
@@ -31,7 +30,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid request. Reload the page and try again." }, { status: 400 });
   }
 
-  if (!EMAIL_RE.test(email) || email.length > 255) {
+  if (!isValidEmail(email)) {
     return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
   }
 
