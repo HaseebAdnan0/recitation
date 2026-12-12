@@ -23,6 +23,8 @@
 
 import { resolveExportDimensions } from "@/lib/utils";
 import { drawScene, ensureFontsReady } from "@/lib/render/draw";
+import { loadLogo } from "@/lib/render/brand-logo";
+import { exportableConfig } from "@/lib/render/export-4k";
 import { videoDurationMs } from "@/lib/render/timing";
 import { textStateAt } from "@/lib/render/text-state";
 import {
@@ -80,9 +82,10 @@ export {
  * abort, which must surface as a cancellation.
  */
 export async function exportVideo(
-  input: ExportInput,
+  requested: ExportInput,
   opts: ExportOptions,
 ): Promise<Blob> {
+  const input = { ...requested, config: await exportableConfig(requested.config) };
   if (isWorkerWebCodecsSupported()) {
     try {
       return await exportVideoWebCodecsWorker(input, opts);
@@ -178,11 +181,16 @@ async function exportVideoRealtime(
   const { onProgress, signal } = opts;
 
   if (signal?.aborted) throw new ExportAbortError();
+  // Recording 2160p as it plays drops frames, and ffmpeg.wasm runs out of memory on it.
+  if (config.resolution === "2160p") {
+    throw new Error("This browser could not export at 2160p. Choose 1440p and export again.");
+  }
 
   // ── Stage: preparing ──────────────────────────────────────────────────
   onProgress({ stage: "preparing", progress: 0 });
 
   await ensureFontsReady(verses);
+  await loadLogo(config.branding);
   onProgress({ stage: "preparing", progress: 0.2 });
 
   const { width, height } = resolveExportDimensions(config.aspectRatio, config.resolution);

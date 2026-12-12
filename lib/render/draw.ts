@@ -1,5 +1,7 @@
 import { BRAND_SITE } from "@/lib/brand";
+import { AYAHTV_BRANDING, endScreenText, type BrandCorner, type Branding } from "@/lib/branding/branding";
 import { loadArabicFamilies, scriptFamily } from "@/lib/render/arabic-fonts";
+import { readyLogo } from "@/lib/render/brand-logo";
 import type { TextState } from "@/lib/render/text-state";
 import type { StudioConfig, TranslationFont } from "@/lib/types";
 
@@ -15,14 +17,18 @@ const BRAND_DARK = "#07090b";
 const BRAND_OPACITY = 0.9;
 const LOGO_PX = 78;
 const LOGO_GAP_PX = 16;
+/** The most room a user's own logo takes in its corner. */
+const OWN_LOGO_BOX = { width: 280, height: 110 };
 const FOOTER_PX = 44;
 const FOOTER_OPACITY = 0.75;
 const FOOTER_SHADOW = { shadowOpacity: 0.55, shadowBlur: 10 };
 const END_SCREEN = {
-  callToAction: "Make Quran videos like this",
   callPx: 46,
   sitePx: 84,
   logoPx: 220,
+  ownLogoBox: { width: 560, height: 220 },
+  /** Share of the width its text can fill. */
+  textWidth: 0.88,
   /** How much smaller it starts. */
   growth: 0.08,
 };
@@ -211,19 +217,22 @@ function setShadow(
 }
 
 interface Corner {
-  /** Share of the width left empty on the right. */
-  right: number;
+  /** Share of the width left empty beside the logo. */
+  side: number;
   /** Share of the height above the logo's middle. */
   top: number;
 }
 
 /** Reels, TikTok and Shorts put buttons over the top of a tall video, and down the lower right. */
-const BRAND_CORNER_TALL: Corner = { right: 0.045, top: 0.105 };
-const BRAND_CORNER: Corner = { right: 0.04, top: 0.065 };
+const BRAND_CORNER_TALL: Corner = { side: 0.045, top: 0.105 };
+const BRAND_CORNER: Corner = { side: 0.04, top: 0.065 };
 const FOOTER_TOP_TALL = 0.84;
 const FOOTER_TOP = 0.95;
+/** A bottom logo sits this far above the footer, so a long surah name never runs into it. */
+const ABOVE_FOOTER_PX = 115;
 
 const isTall = (cw: number, ch: number) => ch / cw > TALL_RATIO;
+const footerY = (cw: number, ch: number) => ch * (isTall(cw, ch) ? FOOTER_TOP_TALL : FOOTER_TOP);
 
 /** The logo mark of components/layout/Logo.tsx, centered on a point. */
 function drawLogoMark(ctx: Canvas2DContext, centerX: number, centerY: number, size: number) {
@@ -258,29 +267,75 @@ function drawLogoMark(ctx: Canvas2DContext, centerX: number, centerY: number, si
   ctx.stroke();
 }
 
-/** The logo and site address, in the top right corner. */
-function drawBrand(ctx: Canvas2DContext, cw: number, ch: number, scale: number) {
-  const { right, top } = isTall(cw, ch) ? BRAND_CORNER_TALL : BRAND_CORNER;
-  const rightX = cw * (1 - right);
-  const centerY = ch * top;
+/** The user's own logo, as large as fits a box, at `align` of the way from its left edge. */
+function drawOwnLogo(
+  ctx: Canvas2DContext,
+  logo: HTMLImageElement,
+  x: number,
+  centerY: number,
+  box: { width: number; height: number },
+  align: 0 | 0.5 | 1,
+) {
+  const fit = Math.min(box.width / logo.naturalWidth, box.height / logo.naturalHeight);
+  const width = logo.naturalWidth * fit;
+  const height = logo.naturalHeight * fit;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(logo, x - width * align, centerY - height / 2, width, height);
+}
+
+/** The middle of a logo in a corner, and the edge it lines up with. */
+function cornerPlace(cw: number, ch: number, scale: number, corner: BrandCorner) {
+  const { side, top } = isTall(cw, ch) ? BRAND_CORNER_TALL : BRAND_CORNER;
+  const isLeft = corner.endsWith("left");
+  return {
+    isLeft,
+    edgeX: isLeft ? cw * side : cw * (1 - side),
+    centerY: corner.startsWith("bottom") ? footerY(cw, ch) - ABOVE_FOOTER_PX * scale : ch * top,
+  };
+}
+
+/** AyahTV's logo and site address, or the user's own logo, in a corner. */
+function drawBrand(ctx: Canvas2DContext, cw: number, ch: number, scale: number, { logo, image, corner }: Branding) {
+  if (logo === "none") return;
+  const { isLeft, edgeX, centerY } = cornerPlace(cw, ch, scale, corner);
   ctx.globalAlpha = BRAND_OPACITY;
   setShadow(ctx, scale, FOOTER_SHADOW);
+  if (logo === "own") {
+    const own = readyLogo(image);
+    const box = { width: OWN_LOGO_BOX.width * scale, height: OWN_LOGO_BOX.height * scale };
+    if (own) drawOwnLogo(ctx, own, edgeX, centerY, box, isLeft ? 0 : 1);
+    ctx.globalAlpha = 1;
+    return;
+  }
   ctx.font = `600 ${FOOTER_PX * scale}px ${TRANSLATION_FAMILY.sans}`;
   ctx.fillStyle = "#ffffff";
   setDirection(ctx, "ltr");
   ctx.textAlign = "right";
   ctx.textBaseline = "middle";
-  ctx.fillText(BRAND_SITE, rightX, centerY);
   const textWidth = ctx.measureText(BRAND_SITE).width;
+  const rightX = isLeft ? edgeX + (LOGO_PX + LOGO_GAP_PX) * scale + textWidth : edgeX;
+  ctx.fillText(BRAND_SITE, rightX, centerY);
   drawLogoMark(ctx, rightX - textWidth - (LOGO_GAP_PX + LOGO_PX / 2) * scale, centerY, LOGO_PX * scale);
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
   ctx.globalAlpha = 1;
 }
 
+const RTL_LETTERS = /[\u0590-\u08ff]/;
+
+/** A centered line of the end screen, smaller when it would not fit. */
+function drawEndLine(ctx: Canvas2DContext, text: string, y: number, weight: number, px: number, maxWidth: number) {
+  const fontAt = (size: number) => `${weight} ${size}px ${TRANSLATION_FAMILY.sans}`;
+  setDirection(ctx, RTL_LETTERS.test(text) ? "rtl" : "ltr");
+  ctx.font = fontAt(px);
+  const { width } = ctx.measureText(text);
+  if (width > maxWidth) ctx.font = fontAt((px * maxWidth) / width);
+  ctx.fillText(text, 0, y);
+}
+
 /** The closing invitation, coming in as `shown` goes from 0 to 1. */
-function drawEndScreen(ctx: Canvas2DContext, cw: number, ch: number, scale: number, shown: number) {
-  const { callToAction, callPx, sitePx, logoPx, growth } = END_SCREEN;
+function drawEndScreen(ctx: Canvas2DContext, cw: number, ch: number, scale: number, shown: number, branding: Branding) {
+  const { callPx, sitePx, logoPx, ownLogoBox, textWidth, growth } = END_SCREEN;
   ctx.save();
   // The ayah is gone before the invitation appears, so neither covers the other.
   const covered = Math.min(1, shown * 2);
@@ -293,16 +348,23 @@ function drawEndScreen(ctx: Canvas2DContext, cw: number, ch: number, scale: numb
   const size = scale * (1 - growth * (1 - invited) ** 2);
   ctx.translate(cw / 2, ch / 2);
   ctx.scale(size, size);
-  drawLogoMark(ctx, 0, -logoPx * 0.75, logoPx);
-  setDirection(ctx, "ltr");
+
+  const { line, site } = endScreenText(branding);
+  const own = branding.logo === "own" ? readyLogo(branding.image) : null;
+  const logoY = line || site ? -logoPx * 0.75 : 0;
+  if (branding.logo === "ayahtv") drawLogoMark(ctx, 0, logoY, logoPx);
+  if (own) drawOwnLogo(ctx, own, 0, logoY, ownLogoBox, 0.5);
+
+  const maxWidth = (cw / scale) * textWidth;
+  const siteGap = sitePx * 1.25;
+  const isTextOnly = branding.logo === "none";
+  const firstY = isTextOnly ? (line && site ? -siteGap / 2 : 0) : callPx * 1.7;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = `400 ${callPx}px ${TRANSLATION_FAMILY.sans}`;
   ctx.fillStyle = "#ffffff";
-  ctx.fillText(callToAction, 0, callPx * 1.7);
-  ctx.font = `700 ${sitePx}px ${TRANSLATION_FAMILY.sans}`;
+  if (line) drawEndLine(ctx, line, firstY, 400, callPx, maxWidth);
   ctx.fillStyle = BRAND_GOLD;
-  ctx.fillText(BRAND_SITE, 0, callPx * 1.7 + sitePx * 1.25);
+  if (site) drawEndLine(ctx, site, line ? firstY + siteGap : firstY, 700, sitePx, maxWidth);
   ctx.restore();
 }
 
@@ -312,7 +374,7 @@ function drawFooter(ctx: Canvas2DContext, cw: number, ch: number, scale: number,
   ctx.fillStyle = "#ffffff";
   ctx.font = `600 ${FOOTER_PX * scale}px ${TRANSLATION_FAMILY.sans}`;
   setDirection(ctx, "ltr");
-  ctx.fillText(reference, cw / 2, ch * (isTall(cw, ch) ? FOOTER_TOP_TALL : FOOTER_TOP));
+  ctx.fillText(reference, cw / 2, footerY(cw, ch));
   ctx.globalAlpha = 1;
 }
 
@@ -360,6 +422,7 @@ export function drawBackground(
  */
 export function drawTextLayer(ctx: Canvas2DContext, cw: number, ch: number, { config, content, state }: TextLayer) {
   const scale = Math.min(cw, ch) / REF;
+  const branding = config.branding ?? AYAHTV_BRANDING;
 
   const maxWidth = cw * 0.84;
   const arabicPx = config.arabicSize * scale;
@@ -412,13 +475,13 @@ export function drawTextLayer(ctx: Canvas2DContext, cw: number, ch: number, { co
   }
 
   if (config.showReference && content?.reference) drawFooter(ctx, cw, ch, scale, content.reference);
-  drawBrand(ctx, cw, ch, scale);
+  drawBrand(ctx, cw, ch, scale, branding);
 
   ctx.shadowColor = "transparent";
   ctx.shadowBlur = 0;
   ctx.shadowOffsetY = 0;
 
-  if (state.endScreen) drawEndScreen(ctx, cw, ch, scale, state.endScreen);
+  if (state.endScreen) drawEndScreen(ctx, cw, ch, scale, state.endScreen, branding);
 }
 
 /**

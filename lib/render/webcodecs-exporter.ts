@@ -23,6 +23,8 @@ import { Muxer, ArrayBufferTarget } from "mp4-muxer";
 import { AUDIO_BITRATE } from "@/lib/render/webcodecs-worker-protocol";
 import { resolveExportDimensions } from "@/lib/utils";
 import { drawBackground, drawTextLayer, ensureFontsReady } from "@/lib/render/draw";
+import { loadLogo } from "@/lib/render/brand-logo";
+import { FPS, pickVideoCodec, videoBitrate } from "@/lib/render/h264";
 import { videoDurationMs } from "@/lib/render/timing";
 import { textStateAt, textStateKey, type TextState } from "@/lib/render/text-state";
 import {
@@ -57,7 +59,6 @@ import type {
   WorkerToHost,
 } from "@/lib/render/webcodecs-worker-protocol";
 
-const FPS = 30;
 const FRAME_DUR_US = 1_000_000 / FPS;
 /**
  * Keyframe every 5 seconds. Recitation video is near-static (slow background +
@@ -65,15 +66,6 @@ const FRAME_DUR_US = 1_000_000 / FPS;
  * download-and-watch playback.
  */
 const KEYFRAME_INTERVAL = FPS * 5;
-/**
- * Target bits-per-pixel-per-frame. Starfield and textured backgrounds are fine
- * noise that a starved encoder smears, and YouTube re-encodes on top, so this
- * follows YouTube's upload guidance: ~6 Mbps at 1080p, ~11 Mbps at 1440p.
- */
-const BITS_PER_PIXEL_FRAME = 0.1;
-const MIN_VIDEO_BITRATE = 1_200_000;
-/** YouTube's recommended ceiling for 1440p at 30fps. */
-const MAX_VIDEO_BITRATE = 16_000_000;
 /** Cap encoder queue depth so we don't buffer the whole video in RAM. */
 const MAX_QUEUE = 12;
 /**
@@ -92,11 +84,6 @@ const BG_CACHE_MAX_EDGE = 1920;
  * ~4s 30fps loop — long enough to read as continuous decorative motion.
  */
 const BG_CACHE_BUDGET_BYTES = 768 * 1024 * 1024;
-
-function videoBitrate(width: number, height: number): number {
-  const target = Math.round(width * height * FPS * BITS_PER_PIXEL_FRAME);
-  return Math.min(MAX_VIDEO_BITRATE, Math.max(MIN_VIDEO_BITRATE, target));
-}
 
 /** Feature-detect the WebCodecs + VideoFrame/AudioData surface we rely on. */
 export function isWebCodecsExportSupported(): boolean {
@@ -120,60 +107,6 @@ export function isWorkerWebCodecsSupported(): boolean {
     typeof OffscreenCanvas !== "undefined" &&
     isWebCodecsExportSupported()
   );
-}
-
-/**
- * H.264 profiles to try, widest-compatibility first. Level 4.0 covers up to
- * ~1920×1080 (8192 macroblocks); 720p/1080p exports use these.
- */
-const AVC_CODECS = [
-  "avc1.640028", // High @ 4.0
-  "avc1.4d0028", // Main @ 4.0
-  "avc1.42e028", // Baseline @ 4.0
-  "avc1.640020", // High @ 3.2
-  "avc1.4d0020", // Main @ 3.2
-  "avc1.42e01f", // Baseline @ 3.1
-  "avc1.42001f", // Constrained Baseline @ 3.1
-];
-
-/**
- * Level 5.x profiles for frames that exceed level 4.0's 8192-macroblock limit
- * (e.g. 1440p = 2560×1440 = 14400 macroblocks). Tried first for big frames.
- */
-const AVC_CODECS_HIGH_LEVEL = [
-  "avc1.640032", // High @ 5.0
-  "avc1.4d0032", // Main @ 5.0
-  "avc1.640033", // High @ 5.1
-  "avc1.4d0033", // Main @ 5.1
-];
-
-async function pickVideoCodec(
-  width: number,
-  height: number,
-  bitrate: number,
-): Promise<string | null> {
-  const macroblocks = Math.ceil(width / 16) * Math.ceil(height / 16);
-  // Frames larger than level 4.0 allows (≈1080p) must use a level-5.x profile,
-  // so try those first; otherwise prefer the widely-compatible 4.0 profiles.
-  const candidates =
-    macroblocks > 8192
-      ? [...AVC_CODECS_HIGH_LEVEL, ...AVC_CODECS]
-      : [...AVC_CODECS, ...AVC_CODECS_HIGH_LEVEL];
-  for (const codec of candidates) {
-    try {
-      const support = await VideoEncoder.isConfigSupported({
-        codec,
-        width,
-        height,
-        bitrate,
-        framerate: FPS,
-      });
-      if (support.supported) return codec;
-    } catch {
-      /* try next */
-    }
-  }
-  return null;
 }
 
 /** Resolve once the encoder dequeues a frame — an event, so it isn't throttled. */
@@ -381,6 +314,7 @@ export async function exportVideoWebCodecs(
   onProgress({ stage: "preparing", progress: 0.1 });
 
   await ensureFontsReady(verses);
+  await loadLogo(config.branding);
   onProgress({ stage: "preparing", progress: 0.2 });
 
   const canvas = document.createElement("canvas");
@@ -779,6 +713,7 @@ export async function exportVideoWebCodecsWorker(
   onProgress({ stage: "preparing", progress: 0.1 });
 
   await ensureFontsReady(verses);
+  await loadLogo(config.branding);
   onProgress({ stage: "preparing", progress: 0.15 });
 
   let staticBitmap: ImageBitmap | null = null;

@@ -3,6 +3,7 @@
 // ─────────────────────────────────────────────────────────────────────────
 
 /** Lightweight surah metadata (for the library grid + pickers). */
+import type { Branding } from "@/lib/branding/branding";
 import type { PlatformId } from "@/lib/platforms";
 
 export interface SurahMeta {
@@ -125,7 +126,7 @@ export interface TranslationResource {
 export type AspectRatio = "16:9" | "9:16" | "1:1" | "4:5";
 
 /** Output resolution tier (vertical-pixel class of the 16:9 reference). */
-export type ExportResolution = "720p" | "1080p" | "1440p";
+export type ExportResolution = "720p" | "1080p" | "1440p" | "2160p";
 
 export type TextSplit = "ayah" | "phrase";
 
@@ -262,6 +263,8 @@ export interface StudioConfig {
   showReference: boolean;
   /** Close the video with an invitation to make one. */
   showEndScreen: boolean;
+  /** Logo and end screen text. Null is AyahTV's; undefined, the account's own once it loads. */
+  branding?: Branding | null;
   translationId: number;
   translationSize: number;
   translationFont: TranslationFont;

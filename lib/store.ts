@@ -14,6 +14,7 @@ import type {
   TimelineSegment,
   VerseTiming,
 } from "@/lib/types";
+import { readBranding, type Branding } from "@/lib/branding/branding";
 import type { Clip } from "@/lib/clips/score";
 import type { StudioProject } from "@/lib/projects/types";
 import { DEFAULT_RECITER_ID, DEFAULT_TRANSLATION_ID } from "@/lib/quran/api";
@@ -106,6 +107,10 @@ interface StudioState {
   future: StudioSnapshot[];
 
   config: StudioConfig;
+
+  /** The branding the account's new projects start with. */
+  brandKit: Branding | null;
+  setBrandKit: (kit: Branding | null) => void;
 
   /** Identifies the project once it is saved. */
   projectId: string | null;
@@ -260,6 +265,12 @@ function pushHistory(history: StudioSnapshot[], current: StudioSnapshot): Studio
   return next.length > MAX_HISTORY ? next.slice(next.length - MAX_HISTORY) : next;
 }
 
+/** Branding saved in a project, or null for AyahTV's, as in projects older than the choice. */
+function savedBranding({ branding }: StudioConfig): Branding | null {
+  const read = readBranding(branding);
+  return "branding" in read ? read.branding : null;
+}
+
 const NO_TRIM = { startWord: null, endWord: null };
 
 export const useStudio = create<StudioState>((set) => ({
@@ -278,14 +289,22 @@ export const useStudio = create<StudioState>((set) => ({
   history: [],
   future: [],
   config: { ...DEFAULT_CONFIG },
+  brandKit: null,
   projectId: null,
+
+  setBrandKit: (brandKit) =>
+    set((s) => ({
+      brandKit,
+      // A project started before the kit loaded still gets it.
+      ...(brandKit && s.config.branding === undefined ? { config: { ...s.config, branding: brandKit } } : {}),
+    })),
 
   openProject: (projectId, project) => {
     const [primary] = Object.values(project.sources);
     set({
       ...project,
       title: project.title,
-      config: { ...DEFAULT_CONFIG, ...project.config },
+      config: { ...DEFAULT_CONFIG, ...project.config, branding: savedBranding(project.config) },
       projectId,
       customAudio: primary?.kind === "custom" ? { kind: "custom", url: primary.url, name: primary.name } : null,
       customTimings: null,
@@ -321,6 +340,7 @@ export const useStudio = create<StudioState>((set) => ({
         title: undefined,
         config: {
           ...s.config,
+          branding: s.brandKit ?? undefined,
           backgrounds: withoutSyncedVideo(s.config.backgrounds),
         },
       };
@@ -449,6 +469,7 @@ export const useStudio = create<StudioState>((set) => ({
         title,
         config: {
           ...s.config,
+          branding: s.brandKit ?? undefined,
           backgrounds: withoutSyncedVideo(s.config.backgrounds),
         },
       };
@@ -495,6 +516,7 @@ export const useStudio = create<StudioState>((set) => ({
         title,
         config: {
           ...s.config,
+          branding: sameProject ? s.config.branding : (s.brandKit ?? undefined),
           backgrounds,
         },
       };
@@ -733,7 +755,7 @@ export const useStudio = create<StudioState>((set) => ({
     }),
 
   reset: () =>
-    set({
+    set((s) => ({
       projectId: null,
       surahNumber: null,
       selectedAyahs: [],
@@ -748,6 +770,6 @@ export const useStudio = create<StudioState>((set) => ({
       clipSuggestions: [],
       history: [],
       future: [],
-      config: { ...DEFAULT_CONFIG },
-    }),
+      config: { ...DEFAULT_CONFIG, branding: s.brandKit ?? undefined },
+    })),
 }));

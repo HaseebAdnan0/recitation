@@ -118,10 +118,12 @@ export function exportScene(
   endScreenMs: number | undefined,
 ): Pick<ExportInput, "config" | "background" | "backgroundRuns" | "verses" | "timeline" | "compiledTimeline"> {
   const timeline = endScreenMs === undefined ? compiled : { ...compiled, endScreenMs };
+  // Runs are decoded a frame at a time, at full size. A single looping video otherwise sits in memory, made smaller.
+  const isLargeVideo = config.resolution === "2160p" && backgroundRuns[0]?.background?.type === "video";
   return {
     config,
     background: backgroundRuns[0]?.background ?? null,
-    backgroundRuns: backgroundRuns.length > 1 ? backgroundRuns : undefined,
+    backgroundRuns: backgroundRuns.length > 1 || isLargeVideo ? backgroundRuns : undefined,
     verses,
     timeline,
     compiledTimeline: timeline,

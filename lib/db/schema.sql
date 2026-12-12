@@ -159,3 +159,13 @@ CREATE TABLE IF NOT EXISTS subscriptions (
   UNIQUE KEY uq_subscription_paddle (paddle_subscription_id),
   CONSTRAINT fk_subscription_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- The logo and end screen text an account starts new projects with. The logo is
+-- a small image inside the JSON. The app also creates this table.
+CREATE TABLE IF NOT EXISTS brand_kits (
+  user_id    BIGINT UNSIGNED NOT NULL,
+  data_json  MEDIUMTEXT      NOT NULL,
+  updated_at TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id),
+  CONSTRAINT fk_brand_kit_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
