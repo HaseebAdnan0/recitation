@@ -30,7 +30,7 @@ export function SiteHeader() {
 
   const nav =
     user?.role === "admin"
-      ? [...NAV, { href: "/admin/reports", label: "Reports" }]
+      ? [...NAV, { href: "/admin/reports", label: "Reports" }, { href: "/admin/plans", label: "Plans" }]
       : NAV;
 
   return (

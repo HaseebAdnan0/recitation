@@ -17,13 +17,13 @@ export default function PrivacyPage() {
         <p>
           This privacy policy describes how AyahTV (&quot;AyahTV&quot;, &quot;we&quot;, &quot;us&quot; or
           &quot;our&quot;) collects, uses, stores, shares and deletes personal information when you visit ayahtv.com,
-          make or download a video, create an account, publish a recitation, upload a video to YouTube, post a reel to
-          Instagram, or contact us (together, the &quot;Services&quot;). In this policy, &quot;you&quot; and
+          make or download a video, create an account, buy a plan, publish a recitation, upload a video to YouTube, post
+          a reel to Instagram, or contact us (together, the &quot;Services&quot;). In this policy, &quot;you&quot; and
           &quot;your&quot; mean anyone who uses the Services.
         </p>
         <p>
-          AyahTV is a free website for making Quran recitation videos with the Arabic text and a translation of each
-          ayah. Your browser builds each video on your own device. We do not receive a copy unless you post the video to
+          AyahTV is a website for making Quran recitation videos with the Arabic text and a translation of each ayah.
+          Making videos is free, and paid plans add more. Your browser builds each video on your own device. We do not receive a copy unless you post the video to
           Instagram.
         </p>
         <p>
@@ -41,6 +41,10 @@ export default function PrivacyPage() {
           <li>
             <span className="text-fg">No selling:</span> we do not sell or rent personal information, and we do not show
             ads.
+          </li>
+          <li>
+            <span className="text-fg">Payments:</span> Paddle sells our paid plans and takes the payment. We never see
+            or store your full card number.
           </li>
           <li>
             <span className="text-fg">No AI training:</span> we do not use your data, including data from Google, to
@@ -182,6 +186,11 @@ export default function PrivacyPage() {
           <li>
             <span className="text-fg">Messages:</span> your email address and whatever you write when you contact us.
           </li>
+          <li>
+            <span className="text-fg">Paid plans:</span> if you buy a plan, we give Paddle your email address and account
+            number, and store your plan, its end date, and your Paddle customer and subscription IDs. If we give you a
+            plan for free, we store which one.
+          </li>
         </ul>
         <p>Information collected automatically:</p>
         <ul className="list-disc space-y-2 pl-5">
@@ -211,7 +220,8 @@ export default function PrivacyPage() {
           </li>
         </ul>
         <p>
-          We do not ask for payment details, government identifiers, precise location, contacts, or biometric
+          You enter payment details, such as your card and billing address, only in Paddle&apos;s checkout, and they go
+          straight to Paddle. We do not ask for government identifiers, precise location, contacts, or biometric
           identifiers. We do not collect Google passwords or Instagram passwords: you enter those only on the Google or
           Meta sign-in page.
         </p>
@@ -224,6 +234,10 @@ export default function PrivacyPage() {
             <span className="text-fg">To provide the Services:</span> to sign you in, find which ayahs are recited and
             when, store and play published recitations, count upvotes and likes, and save
             your Studio projects.
+          </li>
+          <li>
+            <span className="text-fg">To run paid plans:</span> to start your purchase, give you what your plan
+            includes, and open your billing page at Paddle.
           </li>
           <li>
             <span className="text-fg">To post videos at your request:</span> to upload a video to your YouTube channel
@@ -271,8 +285,8 @@ export default function PrivacyPage() {
         </p>
         <ul className="list-disc space-y-2 pl-5">
           <li>
-            <span className="text-fg">Contract:</span> to provide the features you ask for, such as signing in or
-            publishing a recitation.
+            <span className="text-fg">Contract:</span> to provide the features you ask for, such as signing in,
+            publishing a recitation or using a paid plan.
           </li>
           <li>
             <span className="text-fg">Consent:</span> to connect your YouTube or Instagram account. You are free to
@@ -309,6 +323,10 @@ export default function PrivacyPage() {
             <span className="text-fg">Browser storage:</span> remembers which guided tours you have finished, and keeps the audio and
             video files you add to your Studio projects.
           </li>
+          <li>
+            <span className="text-fg">Paddle:</span> its checkout loads only when you buy a plan or open a payment link,
+            and may set its own cookies to take the payment and stop fraud.
+          </li>
         </ul>
         <p>
           Your browser settings let you block or delete cookies. If you block them, signing in, making videos and
@@ -328,6 +346,10 @@ export default function PrivacyPage() {
             there.
           </li>
           <li>
+            <span className="text-fg">With Paddle:</span> when you buy a plan, as described under &quot;Payments&quot;
+            below.
+          </li>
+          <li>
             <span className="text-fg">With the public:</span> recitations you choose to publish on the Community page,
             along with your account label unless you publish anonymously.
           </li>
@@ -343,6 +365,19 @@ export default function PrivacyPage() {
         </ul>
         <p>
           These situations do not widen how we use or share Google user data. The stricter Google sections above always apply to Google data.
+        </p>
+      </LegalSection>
+
+      <LegalSection id="payments" title="Payments">
+        <p>
+          Paddle is the merchant of record for our paid plans. This means you buy from Paddle, and Paddle takes the
+          payment, handles tax, sends invoices and handles refunds. Paddle collects your email address, billing address,
+          payment details and IP address, and uses them under the{" "}
+          <LegalLink href="https://www.paddle.com/legal/privacy">Paddle privacy policy</LegalLink>.
+        </p>
+        <p>
+          Paddle tells us which plan you bought, when it changes or ends, and your Paddle customer and subscription IDs.
+          We can also look up your purchases and billing address in Paddle, to help you with a payment.
         </p>
       </LegalSection>
 
@@ -392,6 +427,10 @@ export default function PrivacyPage() {
             <span className="text-fg">Published recitations:</span> until you or an admin removes them.
           </li>
           <li>
+            <span className="text-fg">Paid plan records:</span> your plan and Paddle IDs, until your account is deleted.
+            Paddle keeps its own payment records under its policy.
+          </li>
+          <li>
             <span className="text-fg">Audio sent for timing:</span> used for the request and not published.
           </li>
           <li>
@@ -426,7 +465,7 @@ export default function PrivacyPage() {
           </li>
           <li>
             <span className="text-fg">Account and recitations:</span> delete your own recitations on the Community page.
-            To delete your account, contact us.
+            To delete your account, contact us. Cancel any paid plan on your account page first.
           </li>
         </ul>
       </LegalSection>
@@ -472,8 +511,8 @@ export default function PrivacyPage() {
       <LegalSection title="Notice for United States residents">
         <p>
           Some states, including California, give residents specific privacy rights. In the past 12 months we have
-          collected identifiers (such as email and IP addresses), audio you upload, and activity on the Services, for
-          the purposes described above. We do not sell personal information, and we do not share personal information
+          collected identifiers (such as email and IP addresses), audio you upload, plans you buy, and activity
+          on the Services, for the purposes described above. We do not sell personal information, and we do not share personal information
           for cross-context behavioral advertising. With no such sale or sharing, there is nothing to opt out of.
           Residents, or an agent they authorize, are welcome to send requests to the email address below.
         </p>

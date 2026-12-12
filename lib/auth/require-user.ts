@@ -10,3 +10,10 @@ export async function requireUser(signInMessage: string): Promise<SessionUser | 
   }
   return (await getSessionUser()) ?? NextResponse.json({ error: signInMessage }, { status: 401 });
 }
+
+/** The signed-in admin, or the response to send to anyone else. */
+export async function requireAdmin(): Promise<SessionUser | NextResponse> {
+  const user = await requireUser("Sign in with an admin account.");
+  if (user instanceof NextResponse || user.role === "admin") return user;
+  return NextResponse.json({ error: "This page is for administrators." }, { status: 403 });
+}

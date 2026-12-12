@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { useSession } from "@/components/auth/SessionProvider";
 import { SignInDialog } from "@/components/auth/SignInDialog";
@@ -17,9 +18,10 @@ export function AuthControl() {
   if (user) {
     return (
       <div className="flex items-center gap-2">
-        <span className="hidden max-w-[14rem] truncate text-xs text-muted sm:inline">
-          {user.displayName ?? user.email}
-        </span>
+        <Link href="/account" className="max-w-[14rem] truncate text-xs text-muted hover:text-fg">
+          <span className="hidden sm:inline">{user.displayName ?? user.email}</span>
+          <span className="sm:hidden">Account</span>
+        </Link>
         <Button size="sm" variant="ghost" onClick={() => void signOut()}>
           Sign out
         </Button>
