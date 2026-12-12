@@ -1,6 +1,8 @@
 import archiveOrg from "@/data/recordings/archive-org.json";
+import haramain from "@/data/recordings/haramain.json";
 import mp3quran from "@/data/recordings/mp3quran.json";
 import yasserAlDosari from "@/data/recordings/yasser-al-dosari.json";
+import { expand } from "@/lib/recordings/haramain/compact";
 import type { Recording } from "@/lib/recordings/types";
 
 const SURAH_FILE_DIGITS = 3;
@@ -26,7 +28,7 @@ const MP3QURAN: Recording[] = mp3quran.flatMap(({ id, reciter, set, folderUrl, s
   })),
 );
 
-export const CATALOG = [yasserAlDosari, MP3QURAN, archiveOrg].flat() as unknown as Recording[];
+export const CATALOG = [yasserAlDosari, MP3QURAN, archiveOrg, expand(haramain)].flat() as unknown as Recording[];
 
 const BY_ID = new Map(CATALOG.map((r) => [r.id, r]));
 
