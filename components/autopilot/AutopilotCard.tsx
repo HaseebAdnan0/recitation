@@ -11,6 +11,7 @@ import { WEEKDAY_NAMES } from "@/lib/autopilot/labels";
 import { canPlanNextMonth } from "@/lib/autopilot/schedule";
 import { autopilotTitle, reciterName, type Autopilot } from "@/lib/autopilot/types";
 import type { PlanItem } from "@/lib/content-plan/types";
+import { YOUTUBE_APPROVED } from "@/lib/publish/reviews";
 
 const countOf = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
 
@@ -113,7 +114,7 @@ export function AutopilotCard({ autopilot, isAllowed, isBusy, maker, onChange, o
       )}
       {isOwnBatch && maker.error && <FormError>{maker.error}</FormError>}
 
-      {canWork && <YouTubeUploads items={items} batchItems={batchItems} subjects={maker.subjects} onPosted={onPosted} />}
+      {canWork && YOUTUBE_APPROVED && <YouTubeUploads items={items} batchItems={batchItems} subjects={maker.subjects} onPosted={onPosted} />}
 
       <ul className="max-h-[60dvh] divide-y divide-border overflow-y-auto">
         {items.map((item) => (

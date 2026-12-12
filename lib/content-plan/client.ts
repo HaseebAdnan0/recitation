@@ -9,6 +9,7 @@ import {
   type PostedVideo,
   type PostPlatform,
 } from "@/lib/content-plan/types";
+import { YOUTUBE_APPROVED } from "@/lib/publish/reviews";
 import type { PostSubject } from "@/lib/publish/post-text";
 import { requestJson } from "@/lib/request-json";
 
@@ -45,6 +46,7 @@ export function recordPost(
     postedAt: Date;
   },
 ): void {
+  if (post.platform === "youtube" && !YOUTUBE_APPROVED) return;
   addPostedVideo({
     platform: post.platform,
     title: (post.title.trim() || passage || "Untitled").slice(0, VIDEO_TITLE_MAX),

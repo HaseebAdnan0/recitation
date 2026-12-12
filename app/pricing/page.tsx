@@ -6,6 +6,7 @@ import { BRAND_NAME, CONTACT_EMAIL } from "@/lib/brand";
 import { getTranslator } from "@/lib/i18n/server";
 import type { Translator } from "@/lib/i18n/translator";
 import { PLANS, REFUND_DAYS } from "@/lib/plans/plans";
+import { YOUTUBE_APPROVED } from "@/lib/publish/reviews";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslator();
@@ -35,6 +36,7 @@ export default async function PricingPage() {
       <div className="mt-10">
         <PlanCards />
       </div>
+      {!YOUTUBE_APPROVED && <p className="mt-6 text-center text-sm text-muted">{t("plans.reviewNote")}</p>}
       <p className="mt-6 text-center text-sm text-muted">
         {t.rich("pricing.terms", {
           refunds: (

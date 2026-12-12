@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { SignInDialog } from "@/components/auth/SignInDialog";
+import { PointStatusTag } from "@/components/billing/PointStatusTag";
 import { useBilling } from "@/components/billing/useBilling";
 import { useTranslator } from "@/components/i18n/TranslatorProvider";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { CheckIcon } from "@/components/ui/CheckIcon";
 import { Modal, Spinner } from "@/components/ui/Modal";
 import { loadPaddle, postBilling } from "@/lib/billing/client";
+import { CONTACT_EMAIL } from "@/lib/brand";
 import { planBefore, planName, planPoints, planPrice, planTagline } from "@/lib/plans/describe";
 import { isPaidPlan, PLANS, type PaidPlanId, type Plan, type PlanId } from "@/lib/plans/plans";
 import { cn } from "@/lib/utils";
@@ -75,7 +77,7 @@ export function PlanCards() {
 
     if (user?.plan === id) return note(t("plans.yours"));
     if (!isPaidPlan(id)) return link("/studio", t("hero.makeVideo"));
-    if (status && !paddle?.plansForSale.includes(id)) return note(t("plans.notOpenYet"));
+    if (status && !paddle?.plansForSale.includes(id)) return note(t("plans.comingSoon"));
     if (subscription?.paused || subscription?.endsAt) return link("/account", t("plans.manage"));
     if (!subscription && user && PLANS[user.plan].monthlyPrice > PLANS[id].monthlyPrice) {
       return note(t("plans.includedIn", { plan: planName(user.plan, t) }));
@@ -91,6 +93,17 @@ export function PlanCards() {
   return (
     <>
       {error && <p className="mb-4 text-sm text-red-300">{error}</p>}
+      {status && !paddle && (
+        <p className="mb-6 text-center text-sm text-fg">
+          {t.rich("plans.notOpen", {
+            email: (
+              <a href={`mailto:${CONTACT_EMAIL}`} className="underline underline-offset-4">
+                <bdi>{CONTACT_EMAIL}</bdi>
+              </a>
+            ),
+          })}
+        </p>
+      )}
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {Object.values(PLANS).map((plan) => {
           const isRecommended = plan.id === RECOMMENDED;
@@ -125,10 +138,13 @@ export function PlanCards() {
                   {before ? t("plans.everythingIn", { plan: planName(before.id, t) }) : t("plans.includes")}
                 </p>
                 <ul className={cn("mt-3 space-y-2.5", quiet)}>
-                  {planPoints(plan, t).map((point) => (
-                    <li key={point} className="flex gap-2.5">
+                  {planPoints(plan, t).map(({ label, status: pointStatus }) => (
+                    <li key={label} className="flex gap-2.5">
                       <CheckIcon className="mt-0.5" />
-                      {point}
+                      <span>
+                        {label}
+                        {pointStatus && <PointStatusTag status={pointStatus} />}
+                      </span>
                     </li>
                   ))}
                 </ul>
@@ -137,7 +153,6 @@ export function PlanCards() {
           );
         })}
       </div>
-      {status && !paddle && <p className="mt-4 text-sm text-muted">{t("plans.notOpen")}</p>}
       <Modal
         open={switchingTo !== null}
         onClose={() => setSwitchingTo(null)}
