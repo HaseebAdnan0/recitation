@@ -7,7 +7,7 @@ export type PaidPlanId = Exclude<PlanId, "free">;
 export const REFUND_DAYS = 14;
 
 /** Things only some plans can do. Posting to YouTube and Instagram is never one of them. */
-export type PlanFeature = "ownBranding" | "exports4k" | "bulkVideos" | "teamSeats" | "reviewLinks";
+export type PlanFeature = "ownBranding" | "exports4k" | "bulkVideos" | "teamSeats" | "reviewLinks" | "autopilot";
 
 export interface Plan {
   id: PlanId;
@@ -32,7 +32,7 @@ export const PLANS: Record<PlanId, Plan> = {
     monthlyPrice: 20,
     aiMinutes: 3000,
     seats: 5,
-    features: [...PRO_FEATURES, "teamSeats", "reviewLinks"],
+    features: [...PRO_FEATURES, "teamSeats", "reviewLinks", "autopilot"],
   },
 };
 

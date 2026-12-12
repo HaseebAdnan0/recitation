@@ -238,3 +238,24 @@ CREATE TABLE IF NOT EXISTS review_comments (
   KEY idx_review_comment (link_id, at_ms),
   CONSTRAINT fk_review_comment FOREIGN KEY (link_id) REFERENCES review_links(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- A video someone plans to post. The app also creates this table.
+CREATE TABLE IF NOT EXISTS plan_items (
+  id           CHAR(36)        CHARACTER SET ascii NOT NULL,
+  user_id      BIGINT UNSIGNED NOT NULL,
+  title        VARCHAR(160)    NOT NULL,
+  surah        SMALLINT UNSIGNED NULL,
+  from_ayah    SMALLINT UNSIGNED NULL,
+  to_ayah      SMALLINT UNSIGNED NULL,
+  reciter      VARCHAR(120)    NULL,
+  platforms    VARCHAR(80)     CHARACTER SET ascii NOT NULL,
+  post_at      DATETIME        NOT NULL,
+  status       ENUM('planned','made','posted') NOT NULL DEFAULT 'planned',
+  project_id   CHAR(36)        CHARACTER SET ascii NULL,
+  autopilot_id CHAR(36)        CHARACTER SET ascii NULL,
+  created_at   TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_plan_item_user (user_id, post_at),
+  KEY idx_plan_item_autopilot (autopilot_id),
+  CONSTRAINT fk_plan_item_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

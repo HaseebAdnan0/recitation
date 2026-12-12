@@ -8,6 +8,7 @@ const FEATURE_LABELS: Record<PlanFeature, string> = {
   bulkVideos: "Make many videos at once",
   teamSeats: `${PLANS.team.seats} people sharing the plan`,
   reviewLinks: "Links for others to review a video",
+  autopilot: "Autopilot: a month of videos planned for you",
 };
 
 /** The comparison shows seats as a number instead. */
