@@ -7,7 +7,7 @@ import {
   LegalPage,
   LegalSection,
 } from "@/components/legal/LegalPage";
-import { BRAND_NAME, BRAND_OPERATOR } from "@/lib/brand";
+import { BRAND_NAME, MAKER_NAME, META_APP_MANAGER } from "@/lib/brand";
 
 export const metadata: Metadata = {
   title: "Terms of service",
@@ -19,7 +19,8 @@ export default function TermsPage() {
     <LegalPage title="Terms of service">
       <LegalSection title="Using AyahTV">
         <p>
-          AyahTV is a free tool for making Quran recitation videos, operated by {BRAND_OPERATOR}. By using the site, you agree to these terms and the{" "}
+          AyahTV is a free tool for making Quran recitation videos. It is run by {MAKER_NAME}. {META_APP_MANAGER}{" "}
+          manages its Meta app for Instagram posting. By using the site, you agree to these terms and the{" "}
           <Link href="/privacy-policy" className={LEGAL_LINK_CLASS}>
             privacy policy
           </Link>

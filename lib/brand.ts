@@ -1,5 +1,5 @@
 export const BRAND_NAME = "AyahTV";
-export const BRAND_OPERATOR = "Digitalise Agency LLC";
+export const META_APP_MANAGER = "Digitalise Agency LLC";
 export const BRAND_SITE = "ayahtv.com";
 export const CONTACT_EMAIL = "salam@ayahtv.com";
 export const MAKER_NAME = "Haseeb Adnan";
