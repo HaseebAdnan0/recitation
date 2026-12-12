@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ContactSection, LEGAL_LINK_CLASS, LegalLink, LegalPage, LegalSection } from "@/components/legal/LegalPage";
 import { BRAND_NAME, CONTACT_EMAIL, MAKER_NAME, META_APP_MANAGER } from "@/lib/brand";
+import { APPROVAL_DAYS } from "@/lib/approval/types";
 import { REVIEW_DAYS } from "@/lib/review/types";
 
 export const metadata: Metadata = {
@@ -189,6 +190,14 @@ export default function PrivacyPage() {
             account, and we store the name, comments and approval they enter.
           </li>
           <li>
+            <span className="text-fg">Channel pages:</span> if you make one, its handle, name, logo, bio and links, and which
+            of your posted videos show on it.
+          </li>
+          <li>
+            <span className="text-fg">Approval links:</span> if you make one, its name, the month it covers and the review videos you
+            add to it. Clients need no account, and we store the name, decisions and comments they enter.
+          </li>
+          <li>
             <span className="text-fg">Community activity:</span> your upvotes, and any reports you send about a
             recitation, including the reason and details you write.
           </li>
@@ -369,8 +378,17 @@ export default function PrivacyPage() {
             video, and see every name, comment and approval on it.
           </li>
           <li>
+            <span className="text-fg">With people who have your approval link:</span> anyone with the link can see that month&apos;s planned
+            videos, with their titles, passages, reciters, dates, platforms and any review video you add, and every
+            name, decision and comment on them.
+          </li>
+          <li>
             <span className="text-fg">With the public:</span> recitations you choose to publish in the Library,
             along with your account label unless you publish anonymously.
+          </li>
+          <li>
+            <span className="text-fg">On your channel page:</span> if you publish one, anyone can see its handle, name, logo, bio, links and
+            the posted videos you pick. It never shows your email address. You can hide the page at any time.
           </li>
           <li>
             <span className="text-fg">For legal reasons:</span> when the law requires disclosure, or to protect the
@@ -422,6 +440,10 @@ export default function PrivacyPage() {
             supply fonts, recitations, backgrounds and video software straight to your browser. They see your IP address
             when your browser contacts them.
           </li>
+          <li>
+            <span className="text-fg">YouTube:</span> supplies the video pictures on channel pages straight to your browser, and sees your IP
+            address when it does.
+          </li>
         </ul>
         <p>
           None of these providers receives Google user data from us. Each one handles information under its own privacy
@@ -457,6 +479,14 @@ export default function PrivacyPage() {
           <li>
             <span className="text-fg">Review links:</span> a link stops working {REVIEW_DAYS} days after you make it, or
             when you delete it. We then delete its video, viewer names and comments.
+          </li>
+          <li>
+            <span className="text-fg">Approval links:</span> a link stops working {APPROVAL_DAYS} days after you make it, or when you delete
+            it. We then delete its client names, decisions and comments.
+          </li>
+          <li>
+            <span className="text-fg">Channel pages:</span> until your account is deleted. Hiding the page, or moving to a plan without one,
+            takes it offline but keeps what you entered.
           </li>
           <li>
             <span className="text-fg">Audio sent for timing:</span> used for the request and not published.
