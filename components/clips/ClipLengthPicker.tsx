@@ -1,5 +1,6 @@
 "use client";
 
+import { WHOLE_RECITATION } from "@/lib/clips/salah";
 import type { ClipLength } from "@/lib/clips/score";
 import { clamp } from "@/lib/utils";
 import { Eyebrow, Segmented } from "@/components/ui/controls";
@@ -20,10 +21,12 @@ const PRESET_LABEL: Record<PresetKey, string> = {
 };
 const PRESET_KEYS = Object.keys(PRESETS) as PresetKey[];
 const OPTIONS = PRESET_KEYS.map((value) => ({
-  value: value as PresetKey | "custom",
+  value: value as PresetKey | "whole" | "custom",
   label: PRESET_LABEL[value],
   sub: `${PRESETS[value].minSec} to ${PRESETS[value].maxSec}s`,
 }));
+
+const WHOLE_OPTION = { value: "whole" as const, label: "Whole", sub: "recitation" };
 
 const SHORTEST_SEC = 3;
 const LONGEST_SEC = 600;
@@ -52,7 +55,17 @@ function SecondsInput({ label, value, onCommit }: { label: string; value: number
 }
 
 /** Clip length as an editable range in seconds, with presets that fill it in. */
-export function ClipLengthPicker({ value, onChange }: { value: ClipLength; onChange: (length: ClipLength) => void }) {
+export function ClipLengthPicker({
+  value,
+  onChange,
+  allowWhole = false,
+}: {
+  value: ClipLength;
+  onChange: (length: ClipLength) => void;
+  /** Offer each recitation uncut. */
+  allowWhole?: boolean;
+}) {
+  const isWhole = value === WHOLE_RECITATION;
   const preset = PRESET_KEYS.find(
     (key) => PRESETS[key].minSec === value.minSec && PRESETS[key].maxSec === value.maxSec,
   );
@@ -71,15 +84,17 @@ export function ClipLengthPicker({ value, onChange }: { value: ClipLength; onCha
     <div className="space-y-2">
       <Eyebrow>Clip length</Eyebrow>
       <Segmented
-        options={OPTIONS}
-        value={preset ?? "custom"}
-        onChange={(key) => key !== "custom" && onChange(PRESETS[key])}
+        options={allowWhole ? [...OPTIONS, WHOLE_OPTION] : OPTIONS}
+        value={isWhole ? "whole" : (preset ?? "custom")}
+        onChange={(key) => key !== "custom" && onChange(key === "whole" ? WHOLE_RECITATION : PRESETS[key])}
       />
-      <div className="flex flex-wrap items-center gap-4">
-        <span className="text-xs text-faint">{preset ? "Or set your own range:" : "Custom length:"}</span>
-        <SecondsInput label="From" value={value.minSec} onCommit={commitMin} />
-        <SecondsInput label="To" value={value.maxSec} onCommit={commitMax} />
-      </div>
+      {!isWhole && (
+        <div className="flex flex-wrap items-center gap-4">
+          <span className="text-xs text-faint">{preset ? "Or set your own range:" : "Custom length:"}</span>
+          <SecondsInput label="From" value={value.minSec} onCommit={commitMin} />
+          <SecondsInput label="To" value={value.maxSec} onCommit={commitMax} />
+        </div>
+      )}
     </div>
   );
 }

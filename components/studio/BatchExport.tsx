@@ -151,7 +151,7 @@ function BatchSetup({
   );
 }
 
-function BatchProgress({ batch }: { batch: UseBatchExport }) {
+export function BatchProgress({ batch }: { batch: UseBatchExport }) {
   const { items, isRunning, cancelAll, clear } = batch;
   const doneCount = items.filter(({ status }) => status === "done").length;
   return (

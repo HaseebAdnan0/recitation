@@ -3,7 +3,7 @@ import type { AlignmentWord, VerseTiming } from "@/lib/types";
 /** Nobody recites faster than this; an ayah timed shorter was never recited. */
 const MIN_MS_PER_WORD = 150;
 
-function wasRecited({ startMs, endMs, words }: VerseTiming): boolean {
+export function wasRecited({ startMs, endMs, words }: VerseTiming): boolean {
   return endMs - startMs >= MIN_MS_PER_WORD * Math.max(1, words?.length ?? 1);
 }
 
