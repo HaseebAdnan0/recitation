@@ -23,6 +23,7 @@ const LINKS: MenuLink[] = [
   { href: "/masjid", label: "menu.masjid" },
   { href: "/channel", label: "menu.channel" },
   { href: "/approvals", label: "menu.approvals" },
+  { href: "/lectures", label: "menu.lectures" },
   { href: "/pricing", label: "menu.plans" },
 ];
 

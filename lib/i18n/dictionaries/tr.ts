@@ -42,6 +42,7 @@ export const tr: Dictionary = {
   "menu.masjid": "Cami modu",
   "menu.channel": "Kanal sayfası",
   "menu.approvals": "Müşteri onayları",
+  "menu.lectures": "Ders altyazıları",
   "menu.admin": "Yönetim",
 
   "signIn.intro": "Tek kullanımlık giriş bağlantısı almak için e-postanızı yazın. Parola gerekmez.",
@@ -158,6 +159,7 @@ export const tr: Dictionary = {
   "plans.masjidMode": "Cami modu: namaz kayıtlarınızdan klipler",
   "plans.channelPage": "Kanalınız için herkese açık sayfa",
   "plans.clientApproval": "Müşterilerin bir aylık videoyu onaylaması için bağlantılar",
+  "plans.lectureCaptions": "Dersler ve hutbeler için altyazı",
   "plans.accountsRow": "Her platformda hesap",
   "plans.autopilot": "Otopilot: sizin için planlanmış bir aylık video",
   "plans.autopilotCount": "{count} otopilot",

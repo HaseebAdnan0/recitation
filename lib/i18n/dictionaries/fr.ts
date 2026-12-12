@@ -42,6 +42,7 @@ export const fr: Dictionary = {
   "menu.masjid": "Mode mosquée",
   "menu.channel": "Page de la chaîne",
   "menu.approvals": "Validations clients",
+  "menu.lectures": "Sous-titres de conférences",
   "menu.admin": "Administration",
 
   "signIn.intro": "Saisissez votre e-mail pour recevoir un lien de connexion à usage unique. Aucun mot de passe requis.",
@@ -181,6 +182,7 @@ export const fr: Dictionary = {
   "plans.masjidMode": "Mode mosquée : des extraits de vos enregistrements de prière",
   "plans.channelPage": "Une page publique pour votre chaîne",
   "plans.clientApproval": "Liens pour faire valider un mois de vidéos par vos clients",
+  "plans.lectureCaptions": "Sous-titres pour conférences et khutbas",
   "plans.accountsRow": "Comptes par plateforme",
   "plans.autopilot": "Pilote automatique : un mois de vidéos planifié pour vous",
   "plans.autopilotCount": { one: "{count} pilote automatique", other: "{count} pilotes automatiques" },

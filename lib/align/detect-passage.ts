@@ -24,7 +24,7 @@ export interface VerseText {
   arabic: string;
 }
 
-const NGRAM = 3;
+export const NGRAM = 3;
 /** Phrases found more often than this are too common to locate anything. */
 const MAX_HITS_PER_NGRAM = 12;
 /** Matched ayahs further apart than this start a separate run. */

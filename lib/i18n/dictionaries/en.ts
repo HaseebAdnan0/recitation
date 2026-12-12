@@ -46,6 +46,7 @@ const messages = {
   "menu.masjid": "Masjid mode",
   "menu.channel": "Channel page",
   "menu.approvals": "Client approvals",
+  "menu.lectures": "Lecture captions",
   "menu.admin": "Admin",
 
   "signIn.intro": "Enter your email to get a one-time sign-in link. No password needed.",
@@ -176,6 +177,7 @@ const messages = {
   "plans.masjidMode": "Masjid mode: clips from your salah recordings",
   "plans.channelPage": "A public page for your channel",
   "plans.clientApproval": "Links for clients to approve a month of videos",
+  "plans.lectureCaptions": "Captions for lectures and khutbahs",
   "plans.accountsRow": "Accounts on each platform",
   "plans.autopilot": "Autopilot: a month of videos planned for you",
   "plans.autopilotCount": { one: "{count} autopilot", other: "{count} autopilots" },

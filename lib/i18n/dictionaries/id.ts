@@ -42,6 +42,7 @@ export const id: Dictionary = {
   "menu.masjid": "Mode masjid",
   "menu.channel": "Halaman kanal",
   "menu.approvals": "Persetujuan klien",
+  "menu.lectures": "Teks kajian",
   "menu.admin": "Admin",
 
   "signIn.intro": "Masukkan email Anda untuk menerima tautan masuk sekali pakai. Tanpa kata sandi.",
@@ -158,6 +159,7 @@ export const id: Dictionary = {
   "plans.masjidMode": "Mode masjid: klip dari rekaman salat Anda",
   "plans.channelPage": "Halaman publik untuk kanal Anda",
   "plans.clientApproval": "Tautan agar klien menyetujui video sebulan",
+  "plans.lectureCaptions": "Teks untuk kajian dan khutbah",
   "plans.accountsRow": "Akun di setiap platform",
   "plans.autopilot": "Autopilot: rencana video untuk sebulan",
   "plans.autopilotCount": "{count} autopilot",

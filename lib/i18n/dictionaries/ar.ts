@@ -42,6 +42,7 @@ export const ar: Dictionary = {
   "menu.masjid": "وضع المسجد",
   "menu.channel": "صفحة القناة",
   "menu.approvals": "موافقات العملاء",
+  "menu.lectures": "ترجمة المحاضرات",
   "menu.admin": "الإدارة",
 
   "signIn.intro": "أدخل بريدك الإلكتروني ليصلك رابط دخول يُستخدم مرة واحدة، دون كلمة مرور.",
@@ -181,6 +182,7 @@ export const ar: Dictionary = {
   "plans.masjidMode": "وضع المسجد: مقاطع من تسجيلات صلواتكم",
   "plans.channelPage": "صفحة عامة لقناتك",
   "plans.clientApproval": "روابط ليوافق العملاء على فيديوهات شهر كامل",
+  "plans.lectureCaptions": "ترجمة نصية للمحاضرات والخطب",
   "plans.accountsRow": "الحسابات على كل منصة",
   "plans.autopilot": "الوضع التلقائي: خطة فيديوهات لشهر كامل",
   "plans.autopilotCount": { one: "خطة تلقائية واحدة", two: "خطتان تلقائيتان", few: "{count} خطط تلقائية", other: "{count} خطة تلقائية" },

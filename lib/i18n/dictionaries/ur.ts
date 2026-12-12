@@ -42,6 +42,7 @@ export const ur: Dictionary = {
   "menu.masjid": "مسجد موڈ",
   "menu.channel": "چینل کا صفحہ",
   "menu.approvals": "کلائنٹ کی منظوری",
+  "menu.lectures": "بیان کے کیپشنز",
   "menu.admin": "ایڈمن",
 
   "signIn.intro": "اپنا ای میل لکھیں، ہم آپ کو ایک بار استعمال ہونے والا سائن اِن لنک بھیجیں گے۔ پاس ورڈ کی ضرورت نہیں۔",
@@ -157,6 +158,7 @@ export const ur: Dictionary = {
   "plans.masjidMode": "مسجد موڈ: آپ کی نمازوں کی ریکارڈنگ سے کلپس",
   "plans.channelPage": "آپ کے چینل کا عوامی صفحہ",
   "plans.clientApproval": "کلائنٹس سے مہینے بھر کی ویڈیوز منظور کرانے کے لنکس",
+  "plans.lectureCaptions": "بیانات اور خطبات کے کیپشنز",
   "plans.accountsRow": "ہر پلیٹ فارم پر اکاؤنٹس",
   "plans.autopilot": "آٹو پائلٹ: مہینے بھر کی ویڈیوز کا تیار منصوبہ",
   "plans.autopilotCount": "{count} آٹو پائلٹ",
