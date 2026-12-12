@@ -2,46 +2,94 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
+import { Slider, Toggle } from "@/components/ui/controls";
 import { Field, FIELD_CLASS, FormError, PublishDone, UploadProgress } from "@/components/publish/PublishForm";
-import { YOUTUBE_DESCRIPTION_MAX, YOUTUBE_TITLE_MAX, youtubeText } from "@/lib/publish/limits";
+import { YOUTUBE_DESCRIPTION_MAX, YOUTUBE_TITLE_MAX, youtubeText, type VideoFacts } from "@/lib/publish/limits";
 import { composePost, type PostSubject } from "@/lib/publish/post-text";
-import type { PostText } from "@/lib/publish/reel";
+import { readHashtags, type PostText } from "@/lib/publish/reel";
+import { captureThumbnail, thumbnailProblem } from "@/lib/publish/thumbnail";
 import { writeWithAi } from "@/lib/publish/write-with-ai";
 import {
   forgetGoogleAccount,
   loadGoogleSignIn,
+  setYouTubeThumbnail,
   signInToGoogle,
   uploadToYouTube,
+  youtubeLink,
+  YOUTUBE_CATEGORIES,
+  YOUTUBE_LANGUAGES,
+  type YouTubeDetails,
+  type YouTubeLicense,
   type YouTubePrivacy,
 } from "@/lib/publish/youtube";
 
-type Stage = "form" | "signing-in" | "uploading" | "done";
+type Stage = "form" | "signing-in" | "uploading" | "thumbnail" | "done";
+type Options = Omit<YouTubeDetails, "title" | "description" | "tags" | "publishAt" | "madeForKids">;
+
+/** YouTube caps all tags together at 500 characters. */
+const TAGS_MAX = 500;
+const DEFAULT_OPTIONS: Options = {
+  categoryId: "27",
+  language: "en",
+  audioLanguage: "ar",
+  privacy: "private",
+  notifySubscribers: true,
+  embeddable: true,
+  license: "youtube",
+  alteredContent: false,
+};
 
 function describe({ caption, hashtags }: PostText): string {
   return youtubeText([caption.trim(), hashtags.trim()].filter(Boolean).join("\n\n"), YOUTUBE_DESCRIPTION_MAX);
 }
 
+function tagsFrom({ hashtags }: PostText): string {
+  return readHashtags(hashtags)
+    .map((tag) => tag.replace(/^#/, ""))
+    .join(", ");
+}
+
+function readTags(text: string): string[] {
+  const tags: string[] = [];
+  let length = 0;
+  for (const tag of text.split(",").map((t) => youtubeText(t.replace(/^#/, ""), TAGS_MAX))) {
+    if (!tag || length + tag.length > TAGS_MAX) continue;
+    tags.push(tag);
+    length += tag.length;
+  }
+  return tags;
+}
+
 export function YouTubeForm({
   clientId,
   file,
+  facts,
   defaultTitle,
   subject,
+  onPickThumbnail,
   onBack,
 }: {
   clientId: string;
   file: File;
+  facts: VideoFacts | null;
   defaultTitle: string;
   subject: PostSubject;
+  onPickThumbnail: (seconds: number) => void;
   onBack: () => void;
 }) {
   const [title, setTitle] = useState(() => youtubeText(defaultTitle, YOUTUBE_TITLE_MAX));
   const [description, setDescription] = useState(() => describe(composePost(subject)));
-  const [writing, setWriting] = useState(false);
-  const [privacy, setPrivacy] = useState<YouTubePrivacy>("private");
+  const [tags, setTags] = useState(() => tagsFrom(composePost(subject)));
+  const [options, setOptions] = useState(DEFAULT_OPTIONS);
   const [madeForKids, setMadeForKids] = useState<"" | "yes" | "no">("");
+  const [publishAt, setPublishAt] = useState("");
+  const [thumbnailAt, setThumbnailAt] = useState(0);
+  const [thumbnailImage, setThumbnailImage] = useState<File | null>(null);
+  const [writing, setWriting] = useState(false);
   const [stage, setStage] = useState<Stage>("form");
   const [progress, setProgress] = useState(0);
   const [link, setLink] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const writingRef = useRef<AbortController | null>(null);
@@ -54,6 +102,8 @@ export function YouTubeForm({
     };
   }, []);
 
+  const editOptions = (change: Partial<Options>) => setOptions((current) => ({ ...current, ...change }));
+
   async function write() {
     const controller = new AbortController();
     writingRef.current = controller;
@@ -65,39 +115,65 @@ export function YouTubeForm({
       const post = composePost(subject, written);
       setTitle(youtubeText(post.title, YOUTUBE_TITLE_MAX));
       setDescription(describe(post));
+      setTags(tagsFrom(post));
     } catch (err) {
       if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "Writing with AI failed. Try again.");
     }
     if (!controller.signal.aborted) setWriting(false);
   }
 
+  function pickThumbnail(seconds: number) {
+    setThumbnailAt(seconds);
+    setThumbnailImage(null);
+    onPickThumbnail(seconds);
+  }
+
+  function pickThumbnailImage(image: File | undefined) {
+    if (!image) return;
+    const problem = thumbnailProblem(image);
+    if (problem) return setError(problem);
+    setError(null);
+    setThumbnailImage(image);
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     const cleanTitle = youtubeText(title, YOUTUBE_TITLE_MAX);
     if (!cleanTitle) return setError("Enter a title.");
+    const publishTime = publishAt ? new Date(publishAt) : null;
+    if (publishTime && publishTime.getTime() <= Date.now()) return setError("Pick a publish time in the future.");
 
     const controller = new AbortController();
     abortRef.current = controller;
     const { signal } = controller;
     setError(null);
+    setNotice(null);
     setProgress(0);
     setStage("signing-in");
     try {
       const token = await signInToGoogle(clientId);
       if (signal.aborted) return;
       setStage("uploading");
-      const url = await uploadToYouTube(
+      const videoId = await uploadToYouTube(
         token,
         file,
         {
+          ...options,
           title: cleanTitle,
           description: youtubeText(description, YOUTUBE_DESCRIPTION_MAX),
-          privacy,
+          tags: readTags(tags),
+          publishAt: publishTime?.toISOString() ?? null,
           madeForKids: madeForKids === "yes",
         },
         { onProgress: setProgress, signal },
       );
-      setLink(url);
+      setLink(youtubeLink(videoId));
+      setStage("thumbnail");
+      try {
+        await setYouTubeThumbnail(token, videoId, thumbnailImage ?? (await captureThumbnail(file, thumbnailAt)));
+      } catch (err) {
+        setNotice(err instanceof Error ? err.message : "YouTube did not take the thumbnail.");
+      }
       setStage("done");
     } catch (err) {
       if (signal.aborted) return;
@@ -112,20 +188,24 @@ export function YouTubeForm({
   }
 
   if (stage === "done") {
+    const scheduled = publishAt ? ` It goes public ${new Date(publishAt).toLocaleString()}.` : "";
     return (
-      <PublishDone
-        message="Uploaded to YouTube. Processing takes a few minutes."
-        link={link}
-        linkLabel="Open on YouTube"
-        onBack={onBack}
-      />
+      <div className="space-y-3">
+        {notice && <FormError>Video uploaded, but the thumbnail was not set: {notice}</FormError>}
+        <PublishDone
+          message={`Uploaded to YouTube. HD versions appear after YouTube finishes processing, which can take an hour.${scheduled}`}
+          link={link}
+          linkLabel="Open on YouTube"
+          onBack={onBack}
+        />
+      </div>
     );
   }
 
   const busy = stage !== "form";
   return (
     <form onSubmit={submit} className="space-y-4">
-      <fieldset disabled={busy || writing} className="space-y-4">
+      <fieldset disabled={busy || writing} className="min-w-0 space-y-3">
         <Field label="Title">
           <input
             value={title}
@@ -140,7 +220,7 @@ export function YouTubeForm({
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             maxLength={YOUTUBE_DESCRIPTION_MAX}
-            rows={7}
+            rows={6}
             className={FIELD_CLASS}
           />
         </Field>
@@ -152,13 +232,43 @@ export function YouTubeForm({
             {description.length} / {YOUTUBE_DESCRIPTION_MAX}
           </span>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Tags">
+          <input
+            value={tags}
+            onChange={(e) => setTags(e.target.value)}
+            placeholder="quran, recitation"
+            className={FIELD_CLASS}
+          />
+        </Field>
+
+        <Slider
+          label={thumbnailImage ? `Thumbnail: ${thumbnailImage.name}` : "Thumbnail"}
+          value={thumbnailAt}
+          min={0}
+          max={Math.max(0.1, Math.floor((facts?.seconds ?? 0) * 10) / 10)}
+          step={0.1}
+          suffix="s"
+          onChange={pickThumbnail}
+        />
+        <label className="block text-xs text-muted">
+          <span className="underline hover:text-fg">Or upload an image</span>
+          <input
+            type="file"
+            accept="image/jpeg,image/png"
+            onChange={(e) => pickThumbnailImage(e.target.files?.[0])}
+            className="sr-only"
+          />
+        </label>
+
+        <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Who sees the video">
             <select
-              value={privacy}
-              onChange={(e) => setPrivacy(e.target.value as YouTubePrivacy)}
+              value={publishAt ? "scheduled" : options.privacy}
+              onChange={(e) => editOptions({ privacy: e.target.value as YouTubePrivacy })}
+              disabled={Boolean(publishAt)}
               className={FIELD_CLASS}
             >
+              {publishAt && <option value="scheduled">Scheduled</option>}
               <option value="private">Private: only you</option>
               <option value="unlisted">Unlisted: anyone with the link</option>
               <option value="public">Public: everyone</option>
@@ -178,14 +288,86 @@ export function YouTubeForm({
               <option value="yes">Yes</option>
             </select>
           </Field>
+          <Field label="Schedule">
+            <input
+              type="datetime-local"
+              value={publishAt}
+              onChange={(e) => setPublishAt(e.target.value)}
+              className={FIELD_CLASS}
+            />
+          </Field>
+          <Field label="Category">
+            <select
+              value={options.categoryId}
+              onChange={(e) => editOptions({ categoryId: e.target.value })}
+              className={FIELD_CLASS}
+            >
+              {YOUTUBE_CATEGORIES.map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Title language">
+            <select
+              value={options.language}
+              onChange={(e) => editOptions({ language: e.target.value })}
+              className={FIELD_CLASS}
+            >
+              {YOUTUBE_LANGUAGES.map(({ code, name }) => (
+                <option key={code} value={code}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Audio language">
+            <select
+              value={options.audioLanguage}
+              onChange={(e) => editOptions({ audioLanguage: e.target.value })}
+              className={FIELD_CLASS}
+            >
+              {YOUTUBE_LANGUAGES.map(({ code, name }) => (
+                <option key={code} value={code}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="License">
+            <select
+              value={options.license}
+              onChange={(e) => editOptions({ license: e.target.value as YouTubeLicense })}
+              className={FIELD_CLASS}
+            >
+              <option value="youtube">Standard YouTube license</option>
+              <option value="creativeCommon">Creative Commons</option>
+            </select>
+          </Field>
         </div>
+        <Toggle
+          label="Notify subscribers"
+          checked={options.notifySubscribers}
+          onChange={(notifySubscribers) => editOptions({ notifySubscribers })}
+        />
+        <Toggle
+          label="Allow embedding"
+          checked={options.embeddable}
+          onChange={(embeddable) => editOptions({ embeddable })}
+        />
+        <Toggle
+          label="Altered or synthetic content"
+          checked={options.alteredContent}
+          onChange={(alteredContent) => editOptions({ alteredContent })}
+        />
       </fieldset>
 
       {error && <FormError>{error}</FormError>}
 
-      {stage === "uploading" ? (
-        <UploadProgress label="Uploading to YouTube" progress={progress} />
-      ) : (
+      {stage === "uploading" && <UploadProgress label="Uploading to YouTube" progress={progress} />}
+      {stage === "thumbnail" && <UploadProgress label="Setting the thumbnail" progress={null} />}
+      {!busy && (
         <p className="text-xs leading-relaxed text-faint">
           By selecting Upload, you certify that you own all rights to this content or are authorized by the owner to
           publish it on YouTube, and that it complies with the{" "}
@@ -205,10 +387,10 @@ export function YouTubeForm({
       )}
 
       <div className="flex justify-end gap-2">
-        <Button type="button" variant="ghost" onClick={busy ? cancel : onBack}>
+        <Button type="button" variant="ghost" onClick={busy ? cancel : onBack} disabled={stage === "thumbnail"}>
           {busy ? "Cancel" : "Back"}
         </Button>
-        <Button type="submit" variant="primary" disabled={busy}>
+        <Button type="submit" variant="primary" disabled={busy || writing}>
           {stage === "signing-in" ? "Waiting for Google…" : "Upload"}
         </Button>
       </div>

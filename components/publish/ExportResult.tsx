@@ -60,7 +60,15 @@ export function ExportResult({
       </div>
 
       {view === "youtube" && youtubeClientId && (
-        <YouTubeForm clientId={youtubeClientId} file={file} defaultTitle={title} subject={subject} onBack={back} />
+        <YouTubeForm
+          clientId={youtubeClientId}
+          file={file}
+          facts={facts}
+          defaultTitle={title}
+          subject={subject}
+          onPickThumbnail={showMoment}
+          onBack={back}
+        />
       )}
       {view === "instagram" && instagram && (
         <InstagramForm
